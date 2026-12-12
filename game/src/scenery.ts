@@ -19,6 +19,22 @@ export function crossRoads(s: Section) {
 }
 /** Half-width of a cross road along the path. */
 export const crossHalf = 4
+/** Length of a zebra along the street, and the gap between it and the cross road. */
+export const zebraLength = 3.5
+const zebraGap = 0.8
+/**
+ * Zebra bars of a crossing at cross road zc as [x0, x1, z0, z1]: two sets on the runner's own street (before and
+ * after the cross road). Each bar is long along the street and narrow across it, like a real zebra.
+ */
+export function zebraBars(zc: number) {
+  const bars: [number, number, number, number][] = []
+  for (const e of [-1, 1]) {
+    const near = zc + e * (crossHalf + zebraGap),
+      far = zc + e * (crossHalf + zebraGap + zebraLength)
+    for (let x = 0.6 - carriageway; x + 0.5 <= carriageway - 0.5; x += 1) bars.push([x, x + 0.5, Math.min(near, far), Math.max(near, far)])
+  }
+  return bars
+}
 /**
  * Route sections as places: each type has its own cross-section, ground height, walls, ceiling and landmark,
  * built in a local path frame and rebuilt only when the section window changes. Lite draws the same shapes
@@ -383,15 +399,17 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
         }
       if (kind === 'crossing')
         for (const zc of roads) {
-          // The road runs across the path: side streets left and right, the zebra under the runner, traffic
+          // The road runs across the path: side streets left and right, the zebra before it, traffic
           // lights and signs at the corners. Cars on it move sideways (crowd), never along the zebra.
           flat(road, -carriageway, carriageway, zc - crossHalf, zc + crossHalf, 0.006, photo ? 0xd0d0d0 : 0x3a4450, [0, 0, 2, 1])
           for (const e of [-1, 1]) sideStreet(e, zc, carriageway)
-          for (let k = 0; k < 7; k++) {
-            const d = zc - 3.25 + k * 1.0
-            flat(paint, 0.4 - carriageway, carriageway - 0.4, d, d + 0.5, 0.02, 0xf6f4ee)
+          // Zebras on the runner's own street, before and after the junction, never on the cross road where cars
+          // cross. Bars run along the street (long in z), as on a real crossing; a stop line sits before each.
+          for (const [x0, x1, z0, z1] of zebraBars(zc)) flat(paint, x0, x1, z0, z1, 0.02, 0xf6f4ee)
+          for (const e of [-1, 1]) {
+            const z = zc + e * (crossHalf + zebraLength + 1.3)
+            flat(paint, 0.4 - carriageway, carriageway - 0.4, z - 0.1, z + 0.1, 0.02, 0xf6f4ee)
           }
-          for (const e of [-1, 1]) flat(paint, 0.4 - carriageway, carriageway - 0.4, zc + e * (crossHalf - 0.3) - 0.1, zc + e * (crossHalf - 0.3) + 0.1, 0.02, 0xf6f4ee)
           for (const e of [-1, 1]) signal(e * 6.0, zc - crossHalf - 0.9)
           if (!lite) for (const e of [-1, 1]) signal(e * 6.0, zc + crossHalf + 0.9)
         }
