@@ -1,5 +1,8 @@
 // Screenshots of menu, run, orbit at 0/90/180/270 degrees and result, per tier and viewport.
-// Usage: npm run build && node tools/shots.mjs [outDir] [tiers]   (default ../docs/v3, "lite,medium,max")
+// Usage: npm run build && node tools/shots.mjs [outDir] [tiers] [feel]   (default ../docs/v3, "lite,medium,max")
+// With "feel" as the third argument only the route-feel set is captured (phone size, every tier): each place,
+// its transitions, the crossing with cross traffic, the van before and after the doors open (both roles) and
+// the background runners. Files go to <outDir>/<tier>-*.jpg and <outDir>/transitions/.
 // Needs Playwright with Chromium (not a project dependency). Uses the ?debug hooks from src/debug.ts.
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
@@ -10,6 +13,7 @@ import { preview } from 'vite'
 const here = dirname(fileURLToPath(import.meta.url))
 const out = resolve(process.argv[2] ?? join(here, '../../docs/v3'))
 const tiers = (process.argv[3] ?? 'lite,medium,max').split(',')
+const feel = process.argv[4] === 'feel'
 const { chromium } = createRequire(import.meta.url)('playwright')
 mkdirSync(out, { recursive: true })
 
@@ -24,6 +28,10 @@ mkdirSync(join(out, 'characters'), { recursive: true })
 for (const tier of tiers)
   for (const role of ['runner', 'chaser']) {
     if (role === 'chaser' && tier !== 'medium') continue
+    if (feel) {
+      await routeFeel(tier, role)
+      continue
+    }
     const page = await browser.newPage({ viewport: viewports[0], deviceScaleFactor: 2, locale: 'uk-UA' })
     page.on('pageerror', (e) => console.error(e.message))
     await page.goto(base + '?tier=' + tier + '&debug')
@@ -89,3 +97,84 @@ for (const tier of tiers)
   }
 await browser.close()
 await server.close()
+
+/** Route-feel captures for one tier and role (see the usage line). */
+async function routeFeel(tier, role) {
+  const page = await browser.newPage({ viewport: viewports[0], deviceScaleFactor: 2, locale: 'en-GB' })
+  page.on('pageerror', (e) => console.error(e.message))
+  await page.goto(base + '?tier=' + tier + '&debug')
+  await page.waitForFunction((t) => window.tagChain?.stats.tier === t, tier, { timeout: 60000 })
+  await page.evaluate((role) => document.querySelector('#' + role).click(), role)
+  await page.waitForSelector('aside')
+  await page.waitForFunction(() => window.tagChain.endurance !== null && window.tagChain.stats.tick > 0 && window.tagChain.route)
+  await page.evaluate(() => (window.tagChain.paused = true))
+  mkdirSync(join(out, 'transitions'), { recursive: true })
+  const shot = async (name, options) => {
+    await page.evaluate(async (opts) => {
+      Object.assign(window.tagChain, { angle: 0, tick: null }, opts)
+      for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
+    }, options)
+    await page.screenshot({ path: join(out, name + '.jpg'), quality: 80 })
+    console.log(name)
+  }
+  // Section types, the first van of each kind and the first crossing car without a van, from the run's route.
+  const plan = await page.evaluate(() => {
+    const r = window.tagChain.route
+    const types = []
+    const vans = {}
+    let crossing
+    for (let i = 0; i < 400; i++) {
+      r.focus(i * 108)
+      const s = r.at(i)
+      types.push(s.type.id)
+      if (s.van && !vans[s.type.id]) vans[s.type.id] = { ...s.van, officers: s.van.officers.map((o) => ({ z: o.z, enter: o.enter })) }
+      const car = s.items.find((a) => a.vehicle)
+      if (!crossing && s.type.id === 'crossing' && car) crossing = { z: car.z, traffic: car.traffic }
+    }
+    r.focus(0)
+    return { types, vans, crossing }
+  })
+  if (role === 'runner') {
+    const first = {}
+    const local = { crossing: 3, underpass: 40, turn: 44, pavement: 20 }
+    plan.types.slice(1, 120).forEach((name, i) => (first[name] ??= i + 1))
+    for (const [name, i] of Object.entries(first)) await shot(tier + '-' + name, { distance: i * 108 + (local[name] ?? 26) })
+    const u = first.underpass
+    if (u !== undefined) {
+      await shot(tier + '-underpass-stairs-down', { distance: u * 108 + 3 })
+      await shot(tier + '-underpass-stairs-up', { distance: u * 108 + 101 })
+    }
+    // Transitions: medium every ordered pair met, the other tiers one entry and one exit per type.
+    const pairs = new Set(),
+      into = new Set(),
+      from = new Set()
+    for (let i = 1; i < 120; i++) {
+      const a = plan.types[i - 1],
+        b = plan.types[i],
+        pair = a + '-to-' + b
+      if (pairs.has(pair)) continue
+      if (tier !== 'medium' && into.has(b) && from.has(a)) continue
+      pairs.add(pair)
+      into.add(b)
+      from.add(a)
+      await shot('transitions/' + tier + '-' + pair, { distance: i * 108 - 10 })
+    }
+    if (plan.crossing) {
+      // The cross road's car in the middle lane, seen from 18 m before the zebra.
+      const t = plan.crossing.traffic + 75 + 210 * Math.ceil((40 - plan.crossing.traffic) / 210)
+      await shot(tier + '-crossing-traffic', { distance: plan.crossing.z - 18, tick: t })
+      await shot(tier + '-crossing-traffic-side', { distance: plan.crossing.z - 18, tick: t - 50 })
+    }
+  }
+  for (const [kind, v] of Object.entries(plan.vans)) {
+    if (role === 'chaser' && kind !== 'crossing') continue
+    const prefix = tier + (role === 'chaser' ? '-chaser' : '') + '-van-' + kind
+    await shot(prefix + '-1-rolling', { distance: v.z - 30, tick: Math.round((v.roll + v.stop) / 2) })
+    await shot(prefix + '-2-stopped', { distance: v.z - 20, tick: v.stop + 20 })
+    await shot(prefix + '-3-doors-open', { distance: v.z - 16, tick: v.open + 40 })
+    await shot(prefix + '-4-runners-flee', { distance: v.z - 12, tick: v.open + 110 })
+    const last = v.officers[v.officers.length - 1]
+    await shot(prefix + '-5-posted', { distance: v.z + 4, tick: last.enter + 30 })
+  }
+  await page.close()
+}

@@ -158,14 +158,16 @@ export function result(
   }
 }
 /** Announce each transition two seconds before the seam. */
-export function sign(route: Route, z: number) {
+export function sign(route: Route, z: number, tick = 0) {
   const node = main.querySelector<HTMLElement>('#sign')
   if (!node) return
   const i = Math.floor(z / length)
   const next = route.at(i + 1)
   const name = next.turn ? (next.turn < 0 ? 'left' : 'right') : next.type.id
   const labels: Record<string, string> = strings[lang].signs
-  node.textContent = (i + 1) * length - z < 24 ? labels[name] : ''
+  // A van that has stopped ahead (doors still shut or just opening) outranks the place sign.
+  const van = [route.at(i), next].find((s) => s.van && s.van.z > z && tick >= s.van.stop && tick < s.van.open + 60)
+  node.textContent = van ? labels.van : (i + 1) * length - z < 24 ? (labels[name] ?? '') : ''
 }
 
 // Caught sequence assets (lazy, result screen only)

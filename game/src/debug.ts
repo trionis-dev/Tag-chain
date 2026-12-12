@@ -1,6 +1,6 @@
 /**
  * Test hooks, active only with `?debug` in the URL (used by tools/shots.mjs and tools/budget.mjs).
- * angle fixes the orbit angle, paused stops the simulation clock, timeScale speeds it up.
+ * angle fixes the orbit angle, tick fixes the drawn tick, paused stops the simulation clock, timeScale speeds it up.
  * stats holds the last frame's draw calls and triangles and recent frame times.
  */
 export const debug = {
@@ -9,6 +9,10 @@ export const debug = {
   distance: null as number | null,
   pose: null as import('./look').Pose | null,
   angle: null as number | null,
+  /** Overrides the drawn tick (traffic, van, officers) without running the simulation. */
+  tick: null as number | null,
+  /** Route of the current run, for tools that look up sections, cars and vans. */
+  route: null as import('./routes').Route | null,
   paused: false,
   timeScale: 1,
   stats: {

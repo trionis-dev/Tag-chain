@@ -8,6 +8,10 @@ import { pose, type Item } from './world'
 import type { Obstacle } from './registry'
 
 import {batch,atlasMaterial,bundleGeometry,looks,type Cell} from './skins/cast'
+import { patchColors, pixelSquares } from './pixel'
+import { ground, placeAt } from './places'
+import { ambush, sample, type Van } from './routes'
+import { crossHalf, crossRoads, pavementRoad } from './scenery'
 const clamp = (x: number) => Math.max(0, Math.min(1, x))
 
 /** Batches and the person builder shared by the run and the cast preview (tools/cast.html). */
@@ -32,7 +36,9 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
     if(camera&&location&&Math.hypot(location.x-camera.x,location.z-camera.z)<1.55)return
     const { id } = def
     const look = looks[id]
-    const police = def.kind === 'officer'
+    const police = def.kind === 'officer',
+      jogger = def.kind === 'runner',
+      pixel = id === 'pixel' || id === 'hoodie-pixel'
     const head = x + lean * 0.34 + fall * 0.55
     const top = 1.69 - Math.abs(fall) * 0.36
     const body = x + lean * 0.15 + fall * 0.3
@@ -46,6 +52,7 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
       for(const s of [-1,1])round(body+s*.26,1.15,z,.15,.78,.18,coat,coatCell,s*.11,s*.26*Math.sin(walk))
       if(lean)add(head+lean*.27,2.13,z,.25,.09,.11,0xffbf22)
       for(const s of [-1,1])round(x+s*.115,.46,z,.21,1,.26,look.legs[0],look.legs[1],0,s*.22*Math.sin(walk))
+      if(pixel)for(const q of pixelSquares(4))add(body+q.x*.08,1.14+q.y*.07,at(.23),.12,.1,.02,q.color)
       return
     }
     // Legs and shoes.
@@ -66,7 +73,7 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
     add(head, top - 0.21, z, 0.3, look.collar, 0.3, coat, coatCell, angle)
     if (look.inner) add(body, 1.15, at(0.19), 0.2, 0.6, 0.02, look.inner[0], look.inner[1], angle)
     // Head, hair and face.
-    const faceId=2+['leather','cap','navy','scarf','beret','trench','puffer'].indexOf(id)
+    const faceId=2+['leather','cap','navy','scarf','beret','trench','puffer'].indexOf(({pixel:'leather',hoodie:'navy','hoodie-pixel':'cap'} as Record<string,string>)[id]??id)
     heads.put(head,top,z,.24,.31,.25,faces?0xffffff:skin,'plain',angle,0,f>0?Math.PI:0)
     heads.mesh.geometry.getAttribute('cell').setXY(heads.mesh.count-1,faceId%3,2-Math.floor(faceId/3))
     round(head,top+.068,at(-.048),.257,.224,.198,look.hair,'hair')
@@ -79,11 +86,27 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
       for(let j=0;j<4;j++)add(body+s*.34,.758,at(-stride*.5+(j-1.5)*.021),.032,.073,.018,skin)
     }
     arm(-1)
+    if (pixel)
+      // Pixel-pattern uniform: the chaser's squares on chest, back and thighs (same palette and layout).
+      for (const f2 of [-1, 1]) {
+        for (const q of pixelSquares(9)) add(body + q.x * 0.07, 1.16 + q.y * 0.075, z + f2 * 0.2, 0.1, 0.08, 0.02, q.color)
+        for (const s of [-1, 1]) for (const q of pixelSquares(3)) add(x + s * 0.12 + q.x * 0.03, 0.62 + q.y * 0.07, z + f2 * look.legW * 0.66, 0.07, 0.07, 0.02, q.color)
+      }
+    if (jogger) {
+      // Background runner: both arms pump, hood down on the back.
+      arm(1)
+      round(head, top - 0.18, at(-0.2), 0.36, 0.2, 0.14, look.coat[0], look.coat[1])
+      return
+    }
     if (police) {
       arm(1)
+      if (pixel)
+        // The small blue-yellow sleeve patch, the only insignia.
+        for (const [k, tint] of patchColors.entries()) add(body - 0.39, 1.36 - k * 0.07, z, 0.02, 0.07, 0.13, tint)
       add(body, 0.92, at(0.19), 0.54, 0.08, 0.04, 0x1c1c22)
       add(body + 0.14, 0.92, at(0.215), 0.09, 0.11, 0.02, 0xc9ccd2)
       add(head + 0.17, top - 0.02, at(0.02), 0.03, 0.13, 0.03, 0xf2f2ee)
+      if (pixel) round(head, top + 0.16, at(0.01), 0.29, 0.12, 0.3, 0x5f6b45, 'ripstop')
       if (id === 'leather') {
         add(head, top + 0.2, at(0.08), 0.32, 0.05, 0.12, 0x141521)
         add(body + 0.035, 1.15, at(0.195), 0.012, 0.56, 0.01, 0x9a9ea6)
@@ -158,10 +181,10 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
     person,
     add,
     money,
-    begin(path?:ReturnType<typeof frame>,eye?:{x:number;z:number},at=0) {
+    begin(path?:ReturnType<typeof frame>,eye?:{x:number;z:number},at=0,lift?:(d:number)=>number) {
       camera=eye;transform=path;origin=at
       heads.mesh.count=0
-      if(path)for(const b of [blocks,curves,money,heads])b.turn(path)
+      if(path)for(const b of [blocks,curves,money,heads])b.turn(path,lift)
       blocks.mesh.count = curves.mesh.count = money.mesh.count = 0
     },
     end() {
@@ -172,33 +195,82 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
     },
   }
 }
+/**
+ * Visual x of a crossing car: inside the lanes exactly where the simulation has it, outside them it drives on
+ * along the cross road to 40 m either side, so it comes out of a side street and disappears into the other.
+ */
+export function crossX(item: Item, tick: number, lane: number) {
+  const t = (((tick - item.traffic!) % 210) + 210) % 210
+  const xs = (t - 75) / 36,
+    k = 1.6,
+    far = 40
+  let x = xs * lane
+  if (xs < -k) x = -(k * lane + ((xs + k) / (-75 / 36 + k)) * (far - k * lane))
+  if (xs > k) x = k * lane + ((xs - k) / (134 / 36 - k)) * (far - k * lane)
+  return x * (item.dir ?? 1)
+}
+/** Van position across the path (centre x) and door opening share, from the seeded ticks alone. */
+export function vanState(v: Van, tick: number) {
+  if (tick < v.roll) return
+  const u = Math.min(1, (tick - v.roll) / (v.stop - v.roll))
+  const ease = 1 - (1 - u) * (1 - u)
+  return { x: v.side * (40 + (ambush.side - 40) * ease), door: clamp((tick - v.open) / 18) }
+}
 /** One shared animated cast for both street looks, batched by material: three draw calls for everyone. */
 export function crowd(scene: T.Scene, route:Route, photo: boolean, map?: T.Texture, cast?: T.Texture,faces?:T.Texture,tier="medium") {
   const { person, add, money, begin, end } = people(scene, photo, map, cast,faces,tier)
   const cream = 0xffecd4
+  const lift = (d: number) => ground(route, d)
+  const reach = tier === 'max' ? 67 : tier === 'medium' ? 39 : 31
+  /** A car at world z (minus path distance): across the path (cross traffic) or along it (parked, road). */
+  function car(x: number, wz: number, along: boolean, tint: number, dir = 1, dy = 0) {
+    const [w, l] = along ? [1.42, 2.52] : [2.52, 1.42]
+    add(x, 0.58 + dy, wz, w, 0.62, l, tint)
+    add(along ? x : x - 0.1 * dir, 1.12 + dy, along ? wz + 0.1 * dir : wz, along ? 1.32 : 1.48, 0.57, along ? 1.48 : 1.32, 0x213341)
+    add(along ? x : x - 0.1 * dir, 1.43 + dy, along ? wz + 0.1 * dir : wz, along ? 1.33 : 1.5, 0.1, along ? 1.5 : 1.33, tint)
+    for (const a of [-1, 1])
+      for (const b of [-1, 1])
+        if (along) add(x + a * 0.66, 0.31 + dy, wz + b * 0.85, 0.23, 0.63, 0.63, 0x151825)
+        else add(x + b * 0.85, 0.31 + dy, wz + a * 0.66, 0.63, 0.63, 0.23, 0x151825)
+    for (const a of [-1, 1])
+      if (along) add(x + a * 0.5, 0.66 + dy, wz - dir * 1.27, 0.24, 0.16, 0.03, 0xffef99)
+      else add(x + dir * 1.27, 0.66 + dy, wz + a * 0.5, 0.03, 0.16, 0.24, 0xffef99)
+  }
+  /** Unmarked van: plain body, dark glass, a sliding door on the side facing the runner. */
+  function van(v: Van, tick: number) {
+    const state = vanState(v, tick)
+    if (!state) return
+    const { x, door } = state,
+      s = v.side,
+      wz = -v.z
+    add(x, 1.3, wz, 5.2, 1.76, 2, 0xdfe2e4)
+    add(x, 0.36, wz, 5, 0.4, 1.9, 0x2a2d33)
+    add(x - s * 2.61, 1.62, wz, 0.04, 0.78, 1.7, 0x1c2430)
+    add(x - s * 1.95, 1.66, wz + 1.01, 0.9, 0.56, 0.02, 0x1c2430)
+    for (const a of [-1.75, 1.75]) for (const e of [-1, 1]) add(x + a, 0.38, wz + e * 0.95, 0.74, 0.74, 0.26, 0x16181c)
+    for (const e of [-1, 1]) add(x - s * 2.61, 0.86, wz + e * 0.7, 0.03, 0.18, 0.32, 0xfff3c4)
+    add(x + s * 0.2, 1.22, wz + 1.0, 1.32, 1.6, 0.02, 0x101216)
+    add(x + s * (0.2 + 1.36 * door), 1.22, wz + 1.03 + 0.07 * door, 1.34, 1.62, 0.03, 0xd2d5d8)
+  }
   return (z: number, next: number, tick: number,eye:{x:number;z:number}) => {
-    begin(frame(route,z),eye,z)
+    const path = frame(route, z)
+    begin(path, eye, z, lift)
     const items=route.slots.flatMap(s=>s.items)
     const time = tick / c.hz
     for (let j = 0; j < items.length; j++) {
       const item = items[j],
         dz = item.z - z
-      if (dz < -7 || dz > (tier==='max'?67:tier==='medium'?39:31)) continue
+      if (dz < -7 || dz > (item.traffic !== undefined ? 80 : reach)) continue
       const { lane, lean, slide, age, open } = pose(item, tick)
-      const x = (lane + slide) * width(route,item.z)
-      if(item.vehicle||item.obstacle.id==='car'){
-       const d=-item.z
-       const vehicle=frame(route,z)(x,item.z)
-       if(Math.abs(x)<8&&Math.hypot(eye.x-vehicle.x,eye.z-vehicle.z)>1.7){
-        add(x,.58,d,2.52,.62,1.42,item.obstacle.color)
-        add(x-.1,1.12,d,1.48,.57,1.32,0x213341)
-        add(x-.1,1.43,d,1.5,.1,1.33,item.obstacle.color)
-        for(const s of [-1,1]){
-          add(x+s*.85,.31,d+.64,.63,.63,.23,0x151825)
-          add(x+s*1.1,.66,d+.72,.24,.16,.03,s===1?0xffef99:0xff3527)
-        }
-       }
-       continue
+      const w = width(route, item.z)
+      const x = (lane + slide) * w
+      if (item.vehicle || item.obstacle.id === 'car') {
+        // Cross traffic drives along its road, sideways to the path; a parked car stands along the path.
+        const cx = item.traffic !== undefined ? crossX(item, tick, w) : x
+        const at = path(cx, item.z)
+        if (Math.abs(cx) < 40 && Math.hypot(eye.x - at.x, eye.z - at.z) > 1.7)
+          car(cx, -item.z, item.traffic === undefined, item.obstacle.color, item.dir ?? 1)
+        continue
       }
       if (item.obstacle.kind === 'cash') {
         if (item.z > next) {
@@ -206,6 +278,15 @@ export function crowd(scene: T.Scene, route:Route, photo: boolean, map?: T.Textu
           money.put(x, y, -item.z, 0.97, 0.27, 0.54, map ? 0xffffff : item.obstacle.color, 'plain', 0, 0.68)
           if (!map) add(x, y, -item.z, 0.16, 0.29, 0.57, cream, 'plain', 0, 0.68)
         }
+        continue
+      }
+      if (item.from && item.enter !== undefined && tick < item.enter) {
+        // Van officer on his way from the sliding door to his post (blocks nobody yet).
+        if (tick < item.from.tick) continue
+        const u = (tick - item.from.tick) / (item.enter - item.from.tick)
+        const x0 = item.from.side * (ambush.side - 0.4),
+          d0 = item.from.z - 1.6
+        person(item.obstacle, x0 + (lane * w - x0) * u, -(d0 + (item.z - d0) * u), time * 10, 0, 0, 0, -1)
         continue
       }
       const side = lane < 0 ? -1 : 1
@@ -225,16 +306,84 @@ export function crowd(scene: T.Scene, route:Route, photo: boolean, map?: T.Textu
           }
       }
     }
-    // Walkers on both pavements: the right side walks away from the camera (backs visible), the left towards it.
+    for (const s of route.slots) {
+      if (s.index < 0) continue
+      const start = s.index * length
+      if (start - z > 110 || start + length - z < -10) continue
+      if (s.type.id === 'crossing')
+        // Pedestrian lights at the zebra: green while the cross road's car is outside the lanes.
+        for (const zc of crossRoads(s)) {
+          if (zc - z < -8 || zc - z > 80) continue
+          const carItem = s.items.find((a) => a.vehicle && a.z === zc)
+          const go = !carItem || pose(carItem, tick).open
+          for (const e of [-1, 1]) {
+            const d = zc - crossHalf - 0.9 - 0.17
+            add(e * 6.0, 3.22, -d, 0.2, 0.2, 0.03, go ? 0x3a1010 : 0xff3527)
+            add(e * 6.0, 2.8, -d, 0.2, 0.2, 0.03, go ? 0x3cff6a : 0x0f2a16)
+          }
+        }
+      if (s.type.id === 'pavement')
+        // Traffic on the road beside the pavement: one lane away from the camera, one towards it.
+        for (let k = 0; k < 3; k++)
+          for (const [r, x] of pavementRoad.entries()) {
+            const speed = r ? -12 : 13
+            const along = (((k * 36 + r * 18 + s.index * 17 + speed * time) % length) + length) % length
+            const d = start + along
+            if (d - z < -6 || d - z > 70) continue
+            car(x, -d, true, [0x8a2f2f, 0x2f4f7a, 0xbfbfbf][(k + r) % 3], r ? -1 : 1, -0.15)
+          }
+      const v = s.van
+      if (!v || Math.abs(v.z - z) > 95) continue
+      van(v, tick)
+      // Background runners: they jog towards the van, flee when the doors open, one is caught at a post.
+      if (tick < v.roll - 60) continue
+      const caught = Math.floor(sample(route.seed, s.index, 400) * 3)
+      const w = width(route, v.z),
+        edge = 1.5 * w + 0.9,
+        post = v.officers[v.officers.length - 1]
+      for (let k = 0; k < 3; k++) {
+        const def = content.obstacles.get(k === 1 ? 'hoodie-pixel' : 'hoodie')
+        const flee = v.open + 15 + k * 6
+        const dodge = k === 0 ? -1 : k === 2 ? 1 : v.side
+        let d = v.z + 40 + 8 * k - (3 * (Math.min(tick, flee) - (v.roll - 60))) / c.hz,
+          x = (k - 1) * w * 0.9,
+          f = 1,
+          phase = time * 9 + k
+        if (tick >= flee) {
+          const dt = (tick - flee) / c.hz
+          f = -1
+          if (k === caught && post?.enter !== undefined) {
+            const u = clamp((tick - flee) / (post.enter + 10 - flee))
+            x += (dodge * edge - x) * u
+            d += (post.z + 1.2 - d) * u
+            if (u >= 1) phase = 0
+          } else {
+            x += (dodge * Math.min(placeAt(route, d).walk[dodge < 0 ? 0 : 1], 6.9) - x) * clamp(dt / 1.6)
+            d += 7.6 * dt
+          }
+        }
+        if (d - z < -6 || d - z > 75) continue
+        person(def, x, -d, phase, 0, 0, 0, f)
+      }
+    }
+    // Walkers on both sides: the right side walks away from the camera (backs visible), the left towards it.
+    // One background runner in a hoodie jogs on each side as well.
     const section=route.typeAt(Math.floor(z/length))
     const count=Math.max(2,section.crowd+(tier==='max'?1:-1))
-    for (const side of [-1, 1])
+    for (const side of [-1, 1]) {
       for (let n = 0; n < count; n++) {
         const along = n * 46/count + side * time * 1.08 + side * 4
         const pos = along + 46 * Math.ceil((z - 6 - along) / 46)
         const def = content.obstacles.get(['scarf', 'beret', 'trench', 'puffer'][(n + side + 1) % 4])
-        person(def, side * (section.id==="pavement"?3:5.65), -pos, time * 6 + n, 0, 0, 0, -side)
+        person(def, side * placeAt(route, pos).walk[side < 0 ? 0 : 1], -pos, time * 6 + n, 0, 0, 0, -side)
       }
+      const along = side * time * 3.3 + side * 11
+      const pos = along + 60 * Math.ceil((z - 6 - along) / 60)
+      const pixel = (Math.floor(pos / 60) + side) % 3 === 0
+      const walk = placeAt(route, pos).walk[side < 0 ? 0 : 1],
+        lane = walk > 5 ? walk - 0.7 : walk
+      person(content.obstacles.get(pixel ? 'hoodie-pixel' : 'hoodie'), side * lane, -pos, time * 10, 0, 0, 0, -side)
+    }
     end()
   }
 }

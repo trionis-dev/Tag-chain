@@ -58,15 +58,17 @@ export function batch(scene: T.Scene, geometry: T.BufferGeometry, material: T.Ma
   const cellAttr = new T.InstancedBufferAttribute(new Float32Array(capacity * 4), 4)
   geometry.setAttribute('cell', cellAttr)
   let path:ReturnType<typeof frame>|undefined
+  let lift:((d:number)=>number)|undefined
   const part = new T.Object3D(),
     tint = new T.Color()
   return {
     mesh,
-    turn(p:ReturnType<typeof frame>){path=p},
+    /** Path frame and ground height (by path distance) for the next puts. */
+    turn(p:ReturnType<typeof frame>,ground?:(d:number)=>number){path=p;lift=ground},
     put(x: number, y: number, z: number, w: number, h: number, d: number, color: number, cell: Cell = 'plain', roll = 0, pitch = 0,yaw=0) {
       if (mesh.count >= capacity) return
       const p=path?.(x,-z)
-      part.position.set(p?.x??x, y, p?.z??z)
+      part.position.set(p?.x??x, y+(lift?.(-z)??0), p?.z??z)
       part.scale.set(w, h, d)
       part.rotation.set(pitch, (p?.yaw??0)+yaw, roll,"YXZ")
       part.updateMatrix()
@@ -125,4 +127,9 @@ export const looks: Record<string, Look> = {
   trench: { legs: [0x4a6e96, 'denim'], legW: 0.17, shoes: [0x5e3a2e, 'leather'], coat: [0xdcc6a8, 'twill'], hem: 0.56, inner: [0xcfc2b4, 'jersey'], hair: 0x5a3a28, collar: 0.1 },
   // ref-woman-b: red puffer jacket, dark trousers, white trainers, short brown hair, two shopping bags.
   puffer: { legs: [0x3a3a48, 'denim'], legW: 0.17, shoes: [0xececf0, 'leather'], coat: [0xd23a4a, 'puffer'], hem: 0.84, hair: 0x4e3626, collar: 0.13 },
+  // Van officers: the chaser's pixel-pattern uniform (olive base, pixel squares drawn on top), black boots.
+  pixel: { legs: [0x465138, 'ripstop'], legW: 0.2, shoes: [0x232326, 'leather'], coat: [0x778451, 'ripstop'], hem: 0.84, hair: 0x3a2e26, collar: 0.12 },
+  // Background runners: grey or dark hoodies, joggers and trainers; some wear the pixel pattern too.
+  hoodie: { legs: [0x2c2f38, 'jersey'], legW: 0.18, shoes: [0xe8e8ec, 'leather'], coat: [0x5a6272, 'jersey'], hem: 0.84, hair: 0x2e241e, collar: 0.1 },
+  'hoodie-pixel': { legs: [0x465138, 'jersey'], legW: 0.18, shoes: [0xe8e8ec, 'leather'], coat: [0x778451, 'jersey'], hem: 0.84, hair: 0x4a3a30, collar: 0.1 },
 }
