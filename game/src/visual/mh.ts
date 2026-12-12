@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type { Pose } from '../look'
 import { pose, type Rig } from '../skins/poses'
-import { Gait, skeleton, styles, type BoneSpec } from './gait'
+import { Gait, skeleton, styles, type BoneSpec, type Traits } from './gait'
 
 /**
  * Max-tier characters built by tools/make-humans.mjs from MakeHuman sources (CC0, see game/ASSETS.md):
@@ -93,6 +93,7 @@ export async function loadHuman(name: HumanName, anisotropy = 4) {
     legs: [0, 1].map((s) => ({ hip: by('thigh' + s), knee: by('shin' + s), ankle: by('foot' + s) })),
   }
   const gait = new Gait(bones, name === 'mh-chaser' ? styles.chaser : styles.runner, scale)
+  gait.soles(d.position, d.joints, d.weights, d.header.bones.map((b) => b.name))
   /** Lowest points of the body, as a bone, an offset from it and a radius: nothing of these may sink into the road. */
   const probes: [T.Bone, T.Vector3, number][] = [
     ...['hand0', 'hand1'].map((n): [T.Bone, T.Vector3, number] => [by(n), new T.Vector3(0, -0.08, 0), 0.03]),
@@ -131,6 +132,20 @@ export async function loadHuman(name: HumanName, anisotropy = 4) {
         rig.arms[0].shoulder.rotation.z = -0.9
         rig.arms[1].shoulder.rotation.z = 0.9
       }
+    },
+    /** World metres per walking cycle of a passer-by: advance the walk phase by 2π · distance / walkStride. */
+    walkStride: (speed: number, walk: Traits) => gait.walkStride(speed, walk),
+    /** A passer-by walking, then turning the head (`look`: yaw to the left and pitch down, radians). */
+    walk: (phase: number, speed: number, walk: Traits, look?: { yaw: number; pitch: number }) => {
+      gait.relax()
+      gait.walk(phase, speed, walk)
+      if (look) gait.look(look.yaw, look.pitch)
+    },
+    /** A passer-by standing about at a time in seconds. */
+    stand: (t: number, walk: Traits, look?: { yaw: number; pitch: number }) => {
+      gait.relax()
+      gait.stand(t, walk)
+      if (look) gait.look(look.yaw, look.pitch)
     },
     dispose() {
       g.dispose()

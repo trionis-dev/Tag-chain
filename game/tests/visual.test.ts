@@ -3,7 +3,7 @@
 import { expect, it } from 'vitest'
 import * as T from 'three'
 import { chaserOutfit, grandmotherOutfit, human, runnerOutfit, womanOutfit } from '../src/visual/human'
-import { Gait, skeleton, styles } from '../src/visual/gait'
+import { Gait, skeleton, styles, traits } from '../src/visual/gait'
 import { decode } from '../src/visual/mh'
 import { sedan, van } from '../src/visual/vehicles'
 
@@ -241,4 +241,117 @@ it('the run pose is a pure function of phase and speed, without jumps between ne
   a.bones.forEach((x, i) => expect(x.quaternion.angleTo(b.bones[i].quaternion)).toBeLessThan(1e-6))
   // 720 steps a cycle is a frame at 60 Hz and 0.2x speed: the fastest joint turns well under 6 degrees a step.
   expect(jump).toBeLessThan(0.1)
+})
+
+// ---- passers-by: the walk (heel strike, double support, planted feet) and its per-person variation.
+/** Skin both feet through a walking cycle and measure every sole point while it touches the road. */
+function walkReport(n: string, seed: number, speed: number, steps = 360) {
+  const d = loadHuman(n)
+  const { root, bones } = skeleton(d.header.bones)
+  root.updateMatrixWorld(true)
+  const rest = bones.map((b) => b.getWorldPosition(new T.Vector3()))
+  const gait = new Gait(bones, styles.runner, 1)
+  gait.soles(d.position, d.joints, d.weights, boneNames)
+  const walk = traits(seed)
+  const stride = gait.walkStride(speed, walk)
+  const feet = [0, 1].map((s) => {
+    // The shoe: everything under 12 cm at rest skinned to the shin, foot and toes of that side (the heel of a
+    // MakeHuman shoe takes much of its weight from the shin).
+    const ids = ['shin', 'foot', 'toe'].map((b) => boneNames.indexOf(b + s))
+    const all: number[] = []
+    for (let i = 0; i < d.header.vertices; i++) {
+      let w = 0
+      for (let k = 0; k < 4; k++) if (ids.includes(d.joints[i * 4 + k])) w += d.weights[i * 4 + k]
+      if (w > 250 && d.position[i * 3 + 1] < 0.12) all.push(i)
+    }
+    // The sole: what of the shoe is within 2 cm of the road standing at rest.
+    return { all, sole: all.filter((i) => d.position[i * 3 + 1] < 0.02) }
+  })
+  const p = new T.Vector3(),
+    q = new T.Vector3()
+  const skin = (i: number) => {
+    p.set(0, 0, 0)
+    for (let k = 0; k < 4; k++) {
+      const w = d.weights[i * 4 + k] / 255
+      if (!w) continue
+      const b = d.joints[i * 4 + k]
+      q.set(d.position[i * 3], d.position[i * 3 + 1], d.position[i * 3 + 2]).sub(rest[b])
+      p.addScaledVector(bones[b].localToWorld(q), w)
+    }
+    return p
+  }
+  const out = { contacts: 0, double: 0, gap: 0, sink: 0, slip: 0, share: 0, soles: Math.min(feet[0].sole.length, feet[1].sole.length) }
+  // Where each sole point first touched in the current contact (world x, z), cleared when its foot lifts.
+  const down = feet.map(() => new Map<number, [number, number]>())
+  for (let f = 0; f < steps * 2; f++) {
+    const c = f / steps
+    gait.walk(c * 2 * Math.PI, speed, walk)
+    root.updateMatrixWorld(true)
+    out.share = gait.share(speed, walk)
+    let planted = 0
+    feet.forEach((foot, s) => {
+      let low = Infinity
+      for (const i of foot.all) low = Math.min(low, skin(i).y)
+      out.sink = Math.max(out.sink, -low)
+      if ((c + s * 0.5) % 1 >= out.share) return void down[s].clear()
+      planted++
+      out.gap = Math.max(out.gap, Math.abs(low))
+      for (const i of foot.sole) {
+        const at = skin(i)
+        // In the world the walker has moved forward (-Z) by the distance covered.
+        const x = at.x,
+          z = at.z - c * stride
+        if (at.y > 0.005) continue
+        const first = down[s].get(i)
+        if (!first) down[s].set(i, [x, z])
+        else out.slip = Math.max(out.slip, Math.hypot(x - first[0], z - first[1]))
+      }
+    })
+    if (planted) out.contacts++
+    if (planted === 2) out.double++
+  }
+  return out
+}
+it('a walking foot strikes with the heel, stays on one spot of the road and both feet share the ground between steps', () => {
+  for (const [n, seed] of [
+    ['mh-grandmother', 11],
+    ['mh-woman', 29],
+  ] as const)
+    for (const speed of [1, 1.3, 1.6]) {
+      const r = walkReport(n, seed, speed)
+      console.log('walk', n, seed, speed, JSON.stringify(r))
+      expect(r.soles).toBeGreaterThan(10)
+      expect(r.contacts).toBe(720)
+      // Double support: more than half of the cycle on the ground for each foot.
+      expect(r.share).toBeGreaterThan(0.55)
+      expect(r.double).toBeGreaterThan(100)
+      expect(r.gap).toBeLessThan(0.01)
+      expect(r.sink).toBeLessThan(0.01)
+      expect(r.slip).toBeLessThan(0.02)
+    }
+})
+it('the walk pose is a pure function of phase, speed and seed, and two seeds walk differently', () => {
+  const d = loadHuman('mh-woman')
+  const pose = (seed: number, phase: number, speed: number, before?: [number, number]) => {
+    const { root, bones } = skeleton(d.header.bones)
+    const gait = new Gait(bones, styles.runner, 0.9)
+    if (before) gait.walk(before[0], before[1], traits(seed + 1))
+    gait.walk(phase, speed, traits(seed))
+    root.updateMatrixWorld(true)
+    return bones.map((b) => b.getWorldPosition(new T.Vector3()))
+  }
+  const a = pose(3, 1.1, 1.3),
+    b = pose(3, 1.1, 1.3, [4.2, 1.6])
+  a.forEach((x, i) => expect(x.distanceTo(b[i])).toBeLessThan(1e-9))
+  // Another seed: other cadence, stride, posture and arms, by more than a centimetre at the hands or head.
+  const c = pose(4, 1.1, 1.3)
+  const far = Math.max(...['hand0', 'hand1', 'head'].map((n) => a[boneNames.indexOf(n)].distanceTo(c[boneNames.indexOf(n)])))
+  expect(far).toBeGreaterThan(0.01)
+  const [t3, t4] = [traits(3), traits(4)]
+  for (const t of [t3, t4]) {
+    expect(t.speed).toBeGreaterThanOrEqual(0.9)
+    expect(t.speed).toBeLessThanOrEqual(1.6)
+  }
+  expect(t3).toEqual(traits(3))
+  expect(t3).not.toEqual(t4)
 })
