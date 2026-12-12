@@ -1,10 +1,12 @@
 import * as T from 'three'
 import type { Pose } from '../look'
 import { pose, type Rig } from '../skins/poses'
+import { Gait, skeleton, styles, type BoneSpec } from './gait'
 
 /**
  * Max-tier characters built by tools/make-humans.mjs from MakeHuman sources (CC0, see game/ASSETS.md):
- * one skinned mesh, a 13-bone skeleton in the rest pose of skins/poses.ts, a colour atlas and a normal atlas.
+ * one skinned mesh, a 21-bone skeleton in the rest pose of skins/poses.ts, a colour atlas and a normal atlas.
+ * Running is driven by gait.ts (feet planted on the road); the other poses are those of skins/poses.ts.
  */
 const files = import.meta.glob<string>('./humans/*.{bin,webp}', { query: '?url', import: 'default', eager: true })
 const url = (name: string) => files[`./humans/${name}`]
@@ -20,7 +22,7 @@ export interface HumanHeader {
   opaque: number
   min: [number, number, number]
   size: [number, number, number]
-  bones: { name: string; parent: number; at: [number, number, number] }[]
+  bones: BoneSpec[]
   height: number
 }
 /** Split a .bin into its header and typed arrays. Pure, so it runs in tests. */
@@ -70,21 +72,15 @@ export async function loadHuman(name: HumanName, anisotropy = 4) {
   g.addGroup(d.header.opaque, d.header.indices - d.header.opaque, 1)
   const skin = new T.MeshStandardMaterial({ map, normalMap, roughness: 0.82, metalness: 0 })
   const hair = new T.MeshStandardMaterial({ map, normalMap, roughness: 0.7, metalness: 0, alphaTest: 0.45, side: T.DoubleSide })
-  const root = new T.Group()
-  const bones = d.header.bones.map((b) => {
-    const bone = new T.Bone()
-    bone.name = b.name
-    bone.position.set(...b.at)
-    return bone
-  })
-  d.header.bones.forEach((b, i) => (b.parent < 0 ? root : bones[b.parent]).add(bones[i]))
+  const { root, bones } = skeleton(d.header.bones)
   const mesh = new T.SkinnedMesh(g, [skin, hair])
   mesh.frustumCulled = false
   mesh.castShadow = mesh.receiveShadow = true
   root.add(mesh)
   root.updateMatrixWorld(true)
   mesh.bind(new T.Skeleton(bones))
-  root.scale.setScalar(heights[name] / d.header.height)
+  const scale = heights[name] / d.header.height
+  root.scale.setScalar(scale)
   const by = (n: string) => bones[d.header.bones.findIndex((b) => b.name === n)]
   const rig: Rig = {
     body: by('hips'),
@@ -93,11 +89,46 @@ export async function loadHuman(name: HumanName, anisotropy = 4) {
     arms: [0, 1].map((s) => ({ shoulder: by('arm' + s), elbow: by('fore' + s) })),
     legs: [0, 1].map((s) => ({ hip: by('thigh' + s), knee: by('shin' + s), ankle: by('foot' + s) })),
   }
+  const gait = new Gait(bones, name === 'mh-chaser' ? styles.chaser : styles.runner, scale)
+  /** Lowest points of the body, as a bone, an offset from it and a radius: nothing of these may sink into the road. */
+  const probes: [T.Bone, T.Vector3, number][] = [
+    ...['hand0', 'hand1'].map((n): [T.Bone, T.Vector3, number] => [by(n), new T.Vector3(0, -0.08, 0), 0.03]),
+    ...['toe0', 'toe1'].map((n): [T.Bone, T.Vector3, number] => [by(n), new T.Vector3(0, 0, -0.05), 0.03]),
+    ...['foot0', 'foot1'].map((n): [T.Bone, T.Vector3, number] => [by(n), new T.Vector3(0, -0.03, 0.05), 0.04]),
+    ...['shin0', 'shin1', 'fore0', 'fore1'].map((n): [T.Bone, T.Vector3, number] => [by(n), new T.Vector3(), 0.06]),
+    [by('chest'), new T.Vector3(0, 0.1, 0), 0.15],
+    [by('hips'), new T.Vector3(), 0.14],
+    [by('head'), new T.Vector3(0, 0.1, 0), 0.11],
+  ]
+  const point = new T.Vector3()
+  /** Lift the hips so that no probe is under the ground of the character's own root. */
+  const ground = () => {
+    root.updateMatrixWorld(true)
+    let low = 0
+    for (const [bone, offset, radius] of probes) low = Math.min(low, root.worldToLocal(bone.localToWorld(point.copy(offset))).y - radius / scale)
+    rig.body.position.y -= low
+  }
   return {
     root,
     rig,
     triangles: d.header.indices / 3,
-    animate: (p: Pose, phase: number, t: number) => pose(rig, p, phase, t),
+    /** World metres per run cycle at a speed: advance the phase by 2π · distance / stride to keep the feet planted. */
+    stride: (speed: number) => gait.stride(speed),
+    animate: (p: Pose, phase: number, t: number, speed = 11) => {
+      gait.relax()
+      if (p !== 'run' && p !== 'lean' && p !== 'stumble') {
+        pose(rig, p, phase, t)
+        return ground()
+      }
+      gait.run(phase, speed)
+      // A lane change and a stumble bend the trunk over legs that keep running.
+      if (p === 'lean') rig.torso.rotation.z -= 0.2 * t
+      if (p === 'stumble') {
+        rig.torso.rotation.x -= 0.5
+        rig.arms[0].shoulder.rotation.z = -0.9
+        rig.arms[1].shoulder.rotation.z = 0.9
+      }
+    },
     dispose() {
       g.dispose()
       skin.dispose()

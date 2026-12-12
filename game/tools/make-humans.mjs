@@ -73,12 +73,18 @@ const base = obj(join(data, '3dobjs/base.obj'))
 const skel = JSON.parse(readFileSync(join(data, 'rigs/default.mhskel'), 'utf8'))
 const mhw = JSON.parse(readFileSync(join(data, 'rigs/default_weights.mhw'), 'utf8')).weights
 
-// Reduced skeleton in the order of the rig in src/skins/poses.ts. Side 0 is x < 0 after the half turn.
-const BONES = ['hips', 'torso', 'head', 'arm0', 'fore0', 'arm1', 'fore1', 'thigh0', 'shin0', 'foot0', 'thigh1', 'shin1', 'foot1']
-const PARENT = [-1, 0, 1, 1, 3, 1, 5, 0, 7, 8, 0, 10, 11]
-const PIVOT = { hips: null, torso: 'spine04', head: 'neck01', arm: 'upperarm01', fore: 'lowerarm01', thigh: 'upperleg01', shin: 'lowerleg01', foot: 'foot' }
+// Reduced skeleton: the rig of src/skins/poses.ts plus chest, neck, collar bones, hands and toes. Side 0 is x < 0
+// after the half turn.
+const SIDED = ['clav', 'arm', 'fore', 'hand', 'thigh', 'shin', 'foot', 'toe']
+const BONES = ['hips', 'torso', 'chest', 'neck', 'head', 'clav0', 'arm0', 'fore0', 'hand0', 'clav1', 'arm1', 'fore1', 'hand1', 'thigh0', 'shin0', 'foot0', 'toe0', 'thigh1', 'shin1', 'foot1', 'toe1']
+const UP = { torso: 'hips', chest: 'torso', neck: 'chest', head: 'neck', clav: 'chest', arm: 'clav', fore: 'arm', hand: 'fore', thigh: 'hips', shin: 'thigh', foot: 'shin', toe: 'foot' }
+const PARENT = BONES.map((n) => {
+  const k = n.replace(/[01]$/, '')
+  return k in UP ? BONES.indexOf(SIDED.includes(UP[k]) ? UP[k] + n.slice(-1) : UP[k]) : -1
+})
+const PIVOT = { torso: 'spine04', chest: 'spine02', neck: 'neck01', head: 'head', clav: 'clavicle', arm: 'upperarm01', fore: 'lowerarm01', hand: 'wrist', thigh: 'upperleg01', shin: 'lowerleg01', foot: 'foot' }
 const kind = (n) =>
-  /^upperarm/.test(n) ? 'arm' : /^lowerarm/.test(n) ? 'fore' : /^upperleg/.test(n) ? 'thigh' : /^lowerleg/.test(n) ? 'shin' : /^foot/.test(n) ? 'foot' : /^neck01/.test(n) ? 'head' : /^spine0[1-4]/.test(n) ? 'torso' : n === 'root' ? 'hips' : null
+  /^upperarm/.test(n) ? 'arm' : /^lowerarm/.test(n) ? 'fore' : /^wrist/.test(n) ? 'hand' : /^(clavicle|shoulder)/.test(n) ? 'clav' : /^upperleg/.test(n) ? 'thigh' : /^lowerleg/.test(n) ? 'shin' : /^foot/.test(n) ? 'foot' : /^toe/.test(n) ? 'toe' : /^neck/.test(n) ? 'neck' : n === 'head' ? 'head' : /^spine0[12]/.test(n) ? 'chest' : /^spine0[34]/.test(n) ? 'torso' : /^(root|spine05|pelvis)/.test(n) ? 'hips' : null
 
 const add = (a, b, k = 1) => [a[0] + k * b[0], a[1] + k * b[1], a[2] + k * b[2]]
 
@@ -97,6 +103,53 @@ async function build(spec) {
   }
   // ---- 2. reduced weights per base vertex. The side comes from the joint position, not the name.
   const head = (b) => joint(skel.bones[b].head)
+  // ---- 1b. close the hands into a loose fist: runners do not hold their fingers spread. Each finger joint turns
+  // about the axis across the finger, towards the palm, with the full weights of the source skeleton.
+  {
+    const total = P.map(() => 0)
+    for (const list of Object.values(mhw)) for (const [i, w] of list) total[i] += w
+    const sub = (p, q) => [p[0] - q[0], p[1] - q[1], p[2] - q[2]]
+    const cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]]
+    const unit = (p) => {
+      const l = Math.hypot(...p) || 1
+      return [p[0] / l, p[1] / l, p[2] / l]
+    }
+    const turnAbout = (o, n, t) => (p) => {
+      const d = sub(p, o),
+        c = Math.cos(t),
+        si = Math.sin(t),
+        k = (n[0] * d[0] + n[1] * d[1] + n[2] * d[2]) * (1 - c),
+        x = cross(n, d)
+      return [o[0] + d[0] * c + x[0] * si + n[0] * k, o[1] + d[1] * c + x[1] * si + n[1] * k, o[2] + d[2] * c + x[2] * si + n[2] * k]
+    }
+    const moved = P.map(() => [0, 0, 0])
+    const share = P.map(() => 0)
+    for (const side of ['L', 'R']) {
+      const across = unit(sub(head(`finger5-1.${side}`), head(`finger2-1.${side}`)))
+      for (const [finger, angles] of [[2, [0.95, 1.15, 0.6]], [3, [1.0, 1.2, 0.6]], [4, [1.05, 1.2, 0.6]], [5, [1.1, 1.2, 0.6]], [1, [0.25, 0.35, 0.3]]]) {
+        const names = [1, 2, 3].map((j) => `finger${finger}-${j}.${side}`)
+        const tip = joint(skel.bones[names[2]].tail)
+        const along = unit(sub(tip, head(names[0])))
+        let axis = unit(cross(along, cross(across, along)))
+        if (finger === 1) axis = unit(cross(along, [0, 1, 0]))
+        // The sign that brings the fingertip down, towards the palm (the hands are palm-down in the source pose).
+        if (turnAbout(head(names[0]), axis, 0.3)(tip)[1] > tip[1]) axis = axis.map((x) => -x)
+        const chain = []
+        names.forEach((n, j) => {
+          const r = turnAbout(head(n), axis, angles[j]),
+            before = chain[j - 1]
+          chain.push(before ? (p) => before(r(p)) : r)
+          for (const [i, w] of mhw[n] ?? []) {
+            const q = chain[j](P[i]),
+              u = w / total[i]
+            moved[i] = add(moved[i], q, u)
+            share[i] += u
+          }
+        })
+      }
+    }
+    P.forEach((p, i) => share[i] > 0 && (P[i] = add(moved[i], p, 1 - share[i])))
+  }
   const reduced = {}
   const resolve = (b) => {
     if (b in reduced) return reduced[b]
@@ -110,7 +163,7 @@ async function build(spec) {
     k ??= 'hips'
     // MakeHuman faces +z; after the half turn x flips, so a joint at x > 0 lands on side 0.
     const side = head(n ?? b)[0] > 0 ? 0 : 1
-    return (reduced[b] = BONES.indexOf(['hips', 'torso', 'head'].includes(k) ? k : k + side))
+    return (reduced[b] = BONES.indexOf(SIDED.includes(k) ? k + side : k))
   }
   const W = P.map(() => new Float32Array(BONES.length))
   for (const [b, list] of Object.entries(mhw)) {
@@ -177,7 +230,7 @@ async function build(spec) {
   // The body: what the clothes leave visible, split so that the head keeps its own triangle budget.
   const skin = base.faces.filter((f) => f.g === 'body' && !f.vi.every((i) => hidden.has(i)))
   const top = (i) => W[i].indexOf(Math.max(...W[i]))
-  const isHead = (f) => f.vi.every((i) => top(i) === 2)
+  const isHead = (f) => f.vi.every((i) => top(i) === BONES.indexOf('head'))
   part('head', base, P, W, skin.filter(isHead), { slot: 'head', diffuse: join(sys, 'skins', spec.skin), tris: spec.tris.head, lock: true })
   part('body', base, P, W, skin.filter((f) => !isHead(f)), { slot: 'body', diffuse: join(sys, 'skins', spec.skin), tris: spec.tris.body, lock: true })
 
@@ -186,10 +239,14 @@ async function build(spec) {
   for (const b of Object.keys(skel.bones)) {
     const k = kind(b)
     if (!k || k === 'hips') continue
-    const name = ['torso', 'head'].includes(k) ? k : k + (head(b)[0] > 0 ? 0 : 1)
-    if (b.startsWith(PIVOT[k])) pivot0[name] = head(b)
+    const name = SIDED.includes(k) ? k + (head(b)[0] > 0 ? 0 : 1) : k
+    if (k !== 'toe' && b.startsWith(PIVOT[k])) pivot0[name] = head(b)
   }
-  for (const b of ['wrist.L', 'wrist.R']) pivot0['wrist' + (head(b)[0] > 0 ? 0 : 1)] = head(b)
+  // The toes turn about the line of their first joints (the ball of the foot).
+  for (const s of ['L', 'R']) {
+    const balls = [1, 2, 3, 4, 5].map((i) => head(`toe${i}-1.${s}`))
+    pivot0['toe' + (balls[0][0] > 0 ? 0 : 1)] = balls.reduce((a, p) => add(a, p, 0.2), [0, 0, 0])
+  }
   pivot0.hips = add(add([0, 0, 0], pivot0.thigh0, 0.5), pivot0.thigh1, 0.5)
   let ground = Infinity
   for (const q of parts) for (const p of q.p) ground = Math.min(ground, p[1])
@@ -209,10 +266,11 @@ async function build(spec) {
       s = Math.sin(a)
     const rot = (p) => [S[0] + c * (p[0] - S[0]) + s * (p[1] - S[1]), S[1] - s * (p[0] - S[0]) + c * (p[1] - S[1]), p[2]]
     const ia = BONES.indexOf('arm' + side),
-      ifo = BONES.indexOf('fore' + side)
+      ifo = BONES.indexOf('fore' + side),
+      iha = BONES.indexOf('hand' + side)
     for (const q of parts)
       q.p = q.p.map((p, i) => {
-        const w = q.w[i][ia] + q.w[i][ifo]
+        const w = q.w[i][ia] + q.w[i][ifo] + q.w[i][iha]
         if (w <= 0) return p
         const r = rot(p)
         return [p[0] + w * (r[0] - p[0]), p[1] + w * (r[1] - p[1]), p[2] + w * (r[2] - p[2])]
@@ -220,17 +278,14 @@ async function build(spec) {
     pivot['fore' + side] = rot(E)
     // Then straighten the forearm so the hand hangs under the elbow (a slight forward bend stays).
     const E2 = pivot['fore' + side],
-      Wr = rot(pivot['wrist' + side])
+      Wr = rot(pivot['hand' + side])
     const b2 = Math.atan2((Wr[0] - E2[0]) * out, -(Wr[1] - E2[1])) * out
     const c2 = Math.cos(b2),
       s2 = Math.sin(b2)
     const b3 = -(Math.atan2(-(Wr[2] - E2[2]), -(Wr[1] - E2[1])) - 0.12)
     const c3 = Math.cos(b3),
       s3 = Math.sin(b3)
-    for (const q of parts)
-      q.p = q.p.map((p, i) => {
-        const w = q.w[i][ifo]
-        if (w <= 0) return p
+    const bend = (p, w) => {
         const dx = p[0] - E2[0],
           dy = p[1] - E2[1],
           dz = p[2] - E2[2]
@@ -239,7 +294,13 @@ async function build(spec) {
         const y2 = c3 * y1 - s3 * dz,
           z2 = s3 * y1 + c3 * dz
         return [p[0] + w * (E2[0] + x1 - p[0]), p[1] + w * (E2[1] + y2 - p[1]), p[2] + w * (E2[2] + z2 - p[2])]
+    }
+    for (const q of parts)
+      q.p = q.p.map((p, i) => {
+        const w = q.w[i][ifo] + q.w[i][iha]
+        return w <= 0 ? p : bend(p, w)
       })
+    pivot['hand' + side] = bend(Wr, 1)
   }
   if (spec.patch) {
     // The only insignia: a small blue-yellow sleeve patch, a quad just above the cloth of the upper arm.

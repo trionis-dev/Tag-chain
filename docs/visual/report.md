@@ -1,40 +1,38 @@
-# Visual overhaul: steps 1 and 2, second pass (characters on a MakeHuman base)
+# Visual overhaul: step 2, third pass (motion of the max-tier characters)
 
-**Owner gate: approve the look on a real phone.** Steps 3 to 7 have not started. Preview (manual deploy; the deployed commit is named in the pull request): https://tag-chain-lookdev.vercel.app/?lookdev&tier=max (tap changes the view, drag orbits; without `?lookdev` it is the unchanged game).
+**Owner gate: judge the run on a real phone.** Steps 3 to 7 have not started. Preview (manual deploy; the deployed commit is named in the pull request): https://tag-chain-lookdev.vercel.app/?lookdev&tier=max (tap changes the view, drag orbits; `&slow=0.25` slows time; without `?lookdev` it is the unchanged game).
 
-## What changed since the first pass
-- Owner feedback at the gate: procedural people too weak; only Max matters. The owner approved MakeHuman (CC0). Recorded in `docs/visual/decision.md` (addendum).
-- Max tier of the slice now shows four characters built from MakeHuman data: runner, chaser, grandmother, woman. Real body, face, hands, clothes with folds, hair, skin and normal maps. `game/tools/make-humans.mjs` converts the sources offline into `game/src/visual/humans/` (`.bin` mesh with 13 bones on the existing pose pivots, colour atlas, normal atlas); `game/src/visual/mh.ts` loads them.
-- Sources and licence: `game/assets-src/visual/makehuman/SOURCES.md` (not committed, 440 MB), table in `game/ASSETS.md`. The printed logo on one shirt and the striped trainers were repainted plain; the only insignia is the chaser's sleeve patch.
-- Lite and Medium: procedural people as before, no new work, nothing removed. Fix for all tiers: the two crowd people now stand on the pavement (0.15 m), not at road level inside it.
-- `game/tools/budget.mjs`: new rows for the max-tier characters (see below); `vite.config.ts`: `.bin` is an asset; dev dependency `meshoptimizer` (MIT) for mesh simplification.
+## What changed since the second pass
+- Owner audit of the MakeHuman pass: motion not approved (feet never on the road, steps not tied to distance, 13 bones, open hands). This pass is stage 1 of that audit (motion), done without new third-party data. Recorded in `docs/visual/decision.md` (second addendum).
+- Skeleton 13 to 21 bones: chest, neck, collar bones, hands, toes; fingers closed to a loose fist in `game/tools/make-humans.mjs`. Triangle counts unchanged; the four characters grew 0.7 KB.
+- New run in `game/src/visual/gait.ts`: feet are placed on the road and the legs solved to reach them; heel-to-toe roll, hips rise, turn and tilt, trunk counter-turn, uneven arms, separate style for the chaser. The phase follows distance covered (`stride`).
+- The slice now moves the pair along the street (23 m stretch, then again) instead of running on the spot; under the capture tools they stay at the start, so numbers compare with the earlier passes.
+- Fall, rise and the other old poses: the hips are lifted until no probe point (hands, feet, knees, elbows, chest, head) is under the road (`game/src/visual/mh.ts`).
 
 ## Evidence
-- 25 real captures in `docs/visual/slice/` retaken on this build (`node tools/shots.mjs ../docs/visual/slice lite,medium,max lookdev`); characters: `max-slice-heroes.jpg`, `max-slice-crowd.jpg`, `max-slice-run.jpg`.
-- Tests: Vitest 72/72 (8 files). Two new tests in `game/tests/visual.test.ts`: every character file decodes to 13 bones with full weights, hips at 0.94 m, feet on the ground; the four together stay under 35,000 triangles. No existing test changed.
-- `npx tsc --noEmit` clean; `npm run build` ok; `npm run check:images` and `npm run check:privacy` pass; `node tools/balance.mjs` ran to the end.
-- `npm run check:budget` exits 0: every size, memory, triangle and call row passes. Frame time rows (medium 20.1 ms, max 29.8 ms p95 against 16.7) are SwiftShader, not a phone, informational as before; plain `npm run budget` exits 1 on them, as on main.
+- Test "a running foot stays on the road and on one spot of it" (`game/tests/visual.test.ts`) skins the shoe vertices on the CPU over 720 phases. Printed: runner at 11 m/s gap 6.4 mm, into the road 6.4 mm, travel of the planted sole 1.3 mm; chaser at 11.04 m/s 5.4 mm, 5.4 mm, 0.1 mm; runner at 7 and 14 m/s within the same limits. Limits in the test: 10 mm, 10 mm, 20 mm. Before this pass the audit measured no contact in 360 phases (audit number, not re-measured here).
+- Test "the run pose is a pure function of phase and speed, without jumps": same phase and speed give the same bones; no joint turns more than 0.1 rad between neighbouring phases of 720.
+- Vitest 74/74 (8 files); `npx tsc --noEmit` clean; `npm run build` ok; `check:images`, `check:privacy` pass; `node tools/balance.mjs` exit 0; `npm run check:budget` exit 0 (frame time informational).
+- Changed test, one line: "every max-tier character decodes..." now expects the 21 bone names instead of 13 (the file format gained bones).
+- 25 captures in `docs/visual/slice/` retaken (`node tools/shots.mjs ../docs/visual/slice lite,medium,max lookdev`); the run: `max-slice-heroes.jpg`, `max-slice-run.jpg`.
 
 ## Numbers (run view; current set, seed 3, first crossing)
 | Tier | Calls (limit) | Triangles (limit) | Frame ms, SwiftShader, not a phone (median / p95 at 2x) |
 |---|---|---|---|
 | lite | 21 (30) | 9,503 (15,000) | 16.7 / 16.8 |
-| medium | 21 (50) | 17,382 (25,000) | 133.3 / 166.7 |
-| max | 23 (80) | 43,752 (45,000); worst view 43,780 | 183.4 / 200.1 |
+| medium | 21 (50) | 17,382 (25,000) | 133.5 / 150.1 |
+| max | 23 (80) | 43,752 (45,000); worst view 43,780 | 200.0 / 233.4 |
 
-Max characters: runner 9,730, chaser 9,484, grandmother 7,431, woman 7,431 triangles. Files: 1,252.8 KB for the four (new limit 1,536 KB). Max package 2,369.9 KB of 3,072 KB. Decoded textures on Max 112 MB of 192 MB (was 64 MB).
-
-## Budget tool changes
-- New rows, nothing loosened: "Max-tier characters, transferred" (limit 1.5 MB, new), "Texture size mh-*" (limit 2048 px, new, max tier only); the max package and max texture rows now add these files. All older limits are unchanged.
+Max-tier characters 1,253.5 KB of 1,536 KB; max package 2,370.6 KB of 3,072 KB; max textures 112 MB of 192 MB. No limit changed.
 
 ## Not verified, not done
-- No real phone or Telegram measurement of this build. The counters exclude the shadow pass (three.js resets them after it). Max sits 1,220 triangles under its limit in the worst view: the game's own crowd will not fit at this detail without a distance swap (not built).
-- People still run in place with the old procedural poses (no motion capture); fingers do not move; the grandmother's hair covers one eye; faces have no expressions.
-- Street props unchanged (thin lamp posts, flat facades); no swap in the real game. The CC0 licence was read from the MakeHuman repository and pack page; no lawyer checked it.
+- Not seen on a phone. Motion in the browser was checked only on still frames (side, back), not as video; whether it reads as natural at 0.25x is the owner's call.
+- The run is computed, not recorded from a person: it will not reach a filmed look. The fall and rise lift was not captured (unverified); rise is still the fall played backwards.
+- Not started (later stages of the audit): faces, materials per surface, hoodie and cap, cloth and hair motion, crowd walks, distance swap, the real game. Max is still 1,220 triangles under its limit. Counters exclude the shadow pass.
 
 ## Assumptions
-- "Only Max" means new character work targets Max; Lite and Medium stay as they are. The preview is a new Vercel project `tag-chain-lookdev` (free tier, owner's account, approved in chat).
+- The audit is the owner's feedback and the next task; "one runner first" covers both heroes because they share the code. Lite and Medium untouched.
 
 ## Owner decisions
-1. Approve or reject the characters on a phone at the preview address.
-2. If approved: which comes first in step 3, the swap into the real game or better motion.
+1. Is this run good enough to continue to stage 2 (anatomy and look), or is recorded motion needed first?
+2. If recorded motion: approve a source in writing (licence decision). Nothing was downloaded.

@@ -158,24 +158,35 @@ export async function start() {
       const arc = Math.sin(angle / 2),
         radius = 5.7 - 2.55 * Math.min(1, arc * 2),
         eye = places.get('crossing').eye
-      camera.position.set(Math.sin(angle) * radius, eye - 1.18 * arc * (eye / 3.05), -(d0 - Math.cos(angle) * radius))
-      camera.lookAt(0, 1.03, -(d0 + 3.7 * (1 - Math.min(1, arc * 3))))
-    } else if (v === 'heroes') round(-0.55, -(d0 - 0.85), 3.3, 1.5, 1.1, Math.PI + 0.5)
+      camera.position.set(Math.sin(angle) * radius, eye - 1.18 * arc * (eye / 3.05), -(at - Math.cos(angle) * radius))
+      camera.lookAt(0, 1.03, -(at + 3.7 * (1 - Math.min(1, arc * 3))))
+    } else if (v === 'heroes') round(-0.55, -(at - 0.85), 3.3, 1.5, 1.1, Math.PI + 0.5)
     else if (v === 'car') round(car.g.position.x, car.g.position.z, 5.2, 1.5, 0.75, 0.75)
     else if (v === 'van') round(truck.g.position.x, truck.g.position.z, 6.6, 1.8, 1.1, 0.55)
     else round(granny.root.position.x - 0.2, granny.root.position.z, 2.9, 1.45, 1.05, -0.45)
     return v
   }
+  // The pair runs a stretch of the street before the crossing and starts again; ?slow=0.25 slows time down,
+  // ?speed sets metres per second. Under the capture tools (a fixed tick) they run on the spot at the start.
+  const speed = Number(params.get('speed')) || config.speed.runner
+  const slow = Number(params.get('slow')) || 1
+  const stretch = 23
+  const stride = 'stride' in runner ? runner.stride(speed) : 4.7
+  let at = d0
   let last = 0,
     shown = 0,
     began = 0
   function frame(now: number) {
     requestAnimationFrame(frame)
     began ||= now
-    const t = debug.tick !== null ? debug.tick / config.hz : (now - began) / 1000
-    const phase = t * config.hz * 0.23
-    runner.animate(debug.pose ?? 'run', phase, 0.84)
-    chaser.animate(debug.pose ?? 'run', phase + 1.9, 0.84)
+    const t = debug.tick !== null ? debug.tick / config.hz : ((now - began) / 1000) * slow
+    // The step follows the distance covered, so a planted foot stays where it landed.
+    const phase = (2 * Math.PI * speed * t) / stride
+    at = debug.tick !== null ? d0 : d0 - 14 + ((speed * t) % stretch)
+    runner.root.position.z = -at
+    chaser.root.position.z = -(at - 1.7)
+    runner.animate(debug.pose ?? 'run', phase, 0.84, speed)
+    chaser.animate(debug.pose ?? 'run', phase + 1.9, 0.84, speed)
     stroll(granny.rig, t * 5.2, true, 0.16)
     stroll(woman.rig, t * 6.4 + 1, true)
     // The car drives the far lane of the cross road and loops; the van stands with its door sliding open.
@@ -183,7 +194,7 @@ export async function start() {
     const open = 0.5 - 0.5 * Math.cos(Math.min(1, ((t + 2.2) % 6) / 1.2) * Math.PI)
     door.position.set(vanDoor.out * Math.min(1, open * 4), 0, vanDoor.slide * open)
     const v = aim((debug.angle ?? orbit) % (2 * Math.PI))
-    rig.follow(0, 0, -(d0 + 6), camera)
+    rig.follow(0, 0, -(at + 6), camera)
     renderer.render(scene, camera)
     const s = debug.stats
     s.calls = renderer.info.render.calls

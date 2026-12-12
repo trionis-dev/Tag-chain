@@ -39,3 +39,12 @@ The owner saw the slice on a phone: the procedural people are too weak, and only
 - Lite and Medium keep the procedural people and get no new work; nothing was removed.
 - Cost: decoded textures on Max rise from 64 MB to 112 MB of 192 MB (two 2048 px hero atlases). Not measured on a phone.
 
+
+## Addendum after the motion audit (2026-12-12)
+
+The owner's audit of the MakeHuman pass: anatomy better, motion not approved (feet never on the road, steps not tied to distance, 13 bones, open hands). Order agreed: one runner's motion first, then anatomy, look, behaviour, integration. This pass is stage 1 without new third-party data:
+
+- Skeleton 13 to 21 bones (chest, neck, collar bones, hands, toes); hands closed to a loose fist in the converter. No extra triangles or files.
+- Run: `game/src/visual/gait.ts` places the feet and solves the legs to reach them (two-bone solve, heel-to-toe roll, hips rise, turn and tilt, trunk counter-turn, uneven arms). Phase follows distance, so a planted foot stays on its spot. Measured by a test on the skinned shoe vertices, not judged by eye.
+- Options for natural motion data, owner decision (licence): (a) recorded human motion retargeted to this skeleton: needs a source whose written licence the owner approves; none was downloaded. (b) keep the computed run and refine it. (a) is the better look; the foot placement layer of this pass stays under either.
+- Rejected for now: finger bones and face shapes (stage 2 and 3 of the audit), cloth simulation (cost), a separate rise animation (stage 4).

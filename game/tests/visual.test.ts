@@ -3,6 +3,7 @@
 import { expect, it } from 'vitest'
 import * as T from 'three'
 import { chaserOutfit, grandmotherOutfit, human, runnerOutfit, womanOutfit } from '../src/visual/human'
+import { Gait, skeleton, styles } from '../src/visual/gait'
 import { decode } from '../src/visual/mh'
 import { sedan, van } from '../src/visual/vehicles'
 
@@ -101,6 +102,7 @@ it('poses a person as a pure function of pose, phase and time', () => {
 
 // ---- max-tier characters (MakeHuman based), read from the shipped files.
 const humanFiles = import.meta.glob<string>('../src/visual/humans/*.bin', { query: '?inline', import: 'default', eager: true })
+const boneNames = ['hips', 'torso', 'chest', 'neck', 'head', 'clav0', 'arm0', 'fore0', 'hand0', 'clav1', 'arm1', 'fore1', 'hand1', 'thigh0', 'shin0', 'foot0', 'toe0', 'thigh1', 'shin1', 'foot1', 'toe1']
 const humanNames = ['mh-runner', 'mh-chaser', 'mh-grandmother', 'mh-woman']
 function loadHuman(n: string) {
   const text = atob(humanFiles[`../src/visual/humans/${n}.bin`].split(',')[1])
@@ -108,10 +110,10 @@ function loadHuman(n: string) {
   for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i)
   return decode(bytes.buffer)
 }
-it('every max-tier character decodes to a skinned mesh on the 13 pivots of the pose rig', () => {
+it('every max-tier character decodes to a skinned mesh on the pose rig plus chest, neck, collar bones, hands and toes', () => {
   for (const n of humanNames) {
     const d = loadHuman(n)
-    expect(d.header.bones.map((b) => b.name)).toEqual(['hips', 'torso', 'head', 'arm0', 'fore0', 'arm1', 'fore1', 'thigh0', 'shin0', 'foot0', 'thigh1', 'shin1', 'foot1'])
+    expect(d.header.bones.map((b) => b.name)).toEqual(boneNames)
     expect(d.index.length).toBe(d.header.indices)
     let top = 0,
       bad = 0
@@ -119,17 +121,124 @@ it('every max-tier character decodes to a skinned mesh on the 13 pivots of the p
     expect(top).toBeLessThan(d.header.vertices)
     for (let i = 0; i < d.header.vertices; i++) {
       if (d.weights[i * 4] + d.weights[i * 4 + 1] + d.weights[i * 4 + 2] + d.weights[i * 4 + 3] !== 255) bad++
-      if (Math.max(d.joints[i * 4], d.joints[i * 4 + 1], d.joints[i * 4 + 2], d.joints[i * 4 + 3]) >= 13) bad++
+      if (Math.max(d.joints[i * 4], d.joints[i * 4 + 1], d.joints[i * 4 + 2], d.joints[i * 4 + 3]) >= boneNames.length) bad++
     }
     expect(bad).toBe(0)
     // Hips at the height the poses expect, feet on the ground, side 0 on the negative x side.
     expect(d.header.bones[0].at[1]).toBeCloseTo(0.94, 2)
     expect(d.header.min[1]).toBeCloseTo(0, 2)
-    expect(d.header.bones[3].at[0]).toBeLessThan(0)
-    expect(d.header.bones[5].at[0]).toBeGreaterThan(0)
+    expect(d.header.bones[boneNames.indexOf('clav0')].at[0]).toBeLessThan(0)
+    expect(d.header.bones[boneNames.indexOf('clav1')].at[0]).toBeGreaterThan(0)
   }
 })
 it('the four max-tier characters together leave room for the street inside the max triangle limit', () => {
   const total = humanNames.reduce((s, n) => s + loadHuman(n).header.indices / 3, 0)
   expect(total).toBeLessThanOrEqual(35000)
+})
+
+/** Skin the vertices of both feet on the CPU through a run cycle and measure them against the road. */
+function footReport(n: string, speed: number, steps = 360) {
+  const d = loadHuman(n)
+  const { root, bones } = skeleton(d.header.bones)
+  root.updateMatrixWorld(true)
+  const rest = bones.map((b) => b.getWorldPosition(new T.Vector3()))
+  const gait = new Gait(bones, n === 'mh-chaser' ? styles.chaser : styles.runner, 1)
+  const stride = gait.stride(speed)
+  const sides = [0, 1].map((s) => {
+    const ids = [boneNames.indexOf('foot' + s), boneNames.indexOf('toe' + s)]
+    const all: number[] = [],
+      sole: number[] = []
+    for (let i = 0; i < d.header.vertices; i++) {
+      let w = 0,
+        toe = 0
+      for (let k = 0; k < 4; k++) {
+        if (ids.includes(d.joints[i * 4 + k])) w += d.weights[i * 4 + k]
+        if (d.joints[i * 4 + k] === ids[1]) toe += d.weights[i * 4 + k]
+      }
+      if (w > 200) all.push(i)
+      // The part of the sole under the toes: what a sprinter stands on.
+      if (toe > 230 && d.position[i * 3 + 1] < 0.02) sole.push(i)
+    }
+    return { all, sole }
+  })
+  const p = new T.Vector3(),
+    q = new T.Vector3(),
+    acc = new T.Vector3()
+  const skin = (i: number) => {
+    acc.set(0, 0, 0)
+    for (let k = 0; k < 4; k++) {
+      const w = d.weights[i * 4 + k] / 255
+      if (!w) continue
+      const b = d.joints[i * 4 + k]
+      q.set(d.position[i * 3], d.position[i * 3 + 1], d.position[i * 3 + 2]).sub(rest[b])
+      acc.addScaledVector(bones[b].localToWorld(q), w)
+    }
+    return p.copy(acc)
+  }
+  const out = { contacts: 0, gap: 0, sink: 0, slip: 0, soles: Math.min(sides[0].sole.length, sides[1].sole.length) }
+  const start: (T.Vector3 | null)[] = [null, null]
+  for (let f = 0; f < steps * 2; f++) {
+    const c = f / steps
+    gait.run(c * 2 * Math.PI, speed)
+    root.updateMatrixWorld(true)
+    let touching = false
+    sides.forEach((side, s) => {
+      let low = Infinity
+      for (const i of side.all) low = Math.min(low, skin(i).y)
+      out.sink = Math.max(out.sink, -low)
+      // Contact is the planned one: the foot's own share of the cycle.
+      const mine = (c + s * 0.5) % 1
+      const planted = mine < gait.share(speed)
+      if (!planted) return void (start[s] = null)
+      touching = true
+      out.gap = Math.max(out.gap, Math.abs(low))
+      const mean = new T.Vector3()
+      for (const i of side.sole) mean.add(skin(i))
+      mean.divideScalar(side.sole.length)
+      // In the world the character has moved forward (-Z) by the distance covered.
+      mean.z -= c * stride
+      if (!start[s]) start[s] = mean
+      else out.slip = Math.max(out.slip, Math.hypot(mean.x - start[s]!.x, mean.z - start[s]!.z))
+    })
+    if (touching) out.contacts++
+  }
+  return out
+}
+it('a running foot stays on the road and on one spot of it for the whole contact', () => {
+  for (const [n, speed] of [
+    ['mh-runner', 11],
+    ['mh-chaser', 11.04],
+    ['mh-runner', 7],
+    ['mh-runner', 14],
+  ] as const) {
+    const r = footReport(n, speed)
+    console.log(n, speed, JSON.stringify(r))
+    expect(r.soles).toBeGreaterThan(3)
+    expect(r.contacts).toBeGreaterThan(100)
+    // Under 1 cm between the lowest point of a planted shoe and the road, never more than 1 cm into it,
+    // and under 2 cm of travel of the planted sole along the road.
+    expect(r.gap).toBeLessThan(0.01)
+    expect(r.sink).toBeLessThan(0.01)
+    expect(r.slip).toBeLessThan(0.02)
+  }
+})
+it('the run pose is a pure function of phase and speed, without jumps between neighbouring phases', () => {
+  const d = loadHuman('mh-runner')
+  const a = skeleton(d.header.bones),
+    b = skeleton(d.header.bones)
+  const ga = new Gait(a.bones, styles.runner, 1),
+    gb = new Gait(b.bones, styles.runner, 1)
+  let jump = 0
+  const before = a.bones.map((x) => x.quaternion.clone())
+  ga.run(0, 11)
+  for (let f = 1; f <= 720; f++) {
+    a.bones.forEach((x, i) => before[i].copy(x.quaternion))
+    ga.run((f / 720) * 2 * Math.PI, 11)
+    a.bones.forEach((x, i) => (jump = Math.max(jump, x.quaternion.angleTo(before[i]))))
+  }
+  gb.run(1.234, 9)
+  gb.run(2 * Math.PI, 11)
+  a.bones.forEach((x, i) => expect(x.quaternion.angleTo(b.bones[i].quaternion)).toBeLessThan(1e-6))
+  // 720 steps a cycle is a frame at 60 Hz and 0.2x speed: the fastest joint turns well under 6 degrees a step.
+  expect(jump).toBeLessThan(0.1)
 })
