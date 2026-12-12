@@ -71,7 +71,10 @@ export async function loadHuman(name: HumanName, anisotropy = 4) {
   g.addGroup(0, d.header.opaque, 0)
   g.addGroup(d.header.opaque, d.header.indices - d.header.opaque, 1)
   const skin = new T.MeshStandardMaterial({ map, normalMap, roughness: 0.82, metalness: 0 })
-  const hair = new T.MeshStandardMaterial({ map, normalMap, roughness: 0.7, metalness: 0, alphaTest: 0.45, side: T.DoubleSide })
+  const hair = new T.MeshStandardMaterial({ map, normalMap, roughness: 0.7, metalness: 0, alphaTest: 0.45, alphaToCoverage: true, side: T.DoubleSide })
+  // Stock normal maps at full strength read as noise on a phone screen.
+  skin.normalScale.set(0.7, 0.7)
+  hair.normalScale.set(0.7, 0.7)
   const { root, bones } = skeleton(d.header.bones)
   const mesh = new T.SkinnedMesh(g, [skin, hair])
   mesh.frustumCulled = false

@@ -48,3 +48,13 @@ The owner's audit of the MakeHuman pass: anatomy better, motion not approved (fe
 - Run: `game/src/visual/gait.ts` places the feet and solves the legs to reach them (two-bone solve, heel-to-toe roll, hips rise, turn and tilt, trunk counter-turn, uneven arms). Phase follows distance, so a planted foot stays on its spot. Measured by a test on the skinned shoe vertices, not judged by eye.
 - Options for natural motion data, owner decision (licence): (a) recorded human motion retargeted to this skeleton: needs a source whose written licence the owner approves; none was downloaded. (b) keep the computed run and refine it. (a) is the better look; the foot placement layer of this pass stays under either.
 - Rejected for now: finger bones and face shapes (stage 2 and 3 of the audit), cloth simulation (cost), a separate rise animation (stage 4).
+
+
+## Addendum: tiers moved up (2026-12-12)
+
+Owner's word after the motion pass: "the run is okay"; the quality planned for Max becomes Medium, and Max is built for strong phones on a good connection. New limits in `game/tools/budget.mjs`: Medium 45,000 triangles, 80 calls, 3 MB package, 192 MB decoded textures; Max 150,000, 150, 12 MB, 512 MB; Max-tier characters 6 MB, hero atlas 4096 px. Lite and the first frame stay.
+
+- Clothes: the stock MakeHuman set stays the base; cap, hood, pockets and similar details are built in the converter. No community assets (no approved licence needed).
+- Smoothness first: a `?bench` mode gives the owner a frame-time table from a real phone; the shadow map is kept or replaced by contact shadows on that number, not on SwiftShader.
+- Risk: 512 MB of decoded textures may be refused by phone browsers; Max content is added in steps and measured.
+- Not used from the research note: segment road and sprite stacks (the game is already real 3D).

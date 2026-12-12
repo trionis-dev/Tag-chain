@@ -83,9 +83,9 @@ export async function start() {
   }
   /** Height of the pavement slabs above the carriageway in a crossing section (scenery.ts). */
   const walk = 0.15
-  // Max tier: the MakeHuman-based characters. Lite and medium keep the procedural ones.
+  // Medium and max: the MakeHuman-based characters. Lite keeps the procedural ones.
   const person = async (name: HumanName, outfit: Parameters<typeof human>[0], atlas: T.Texture | undefined, x: number, d: number, yaw: number, y = 0) => {
-    const p = tier === 'max' ? await loadHuman(name) : human(outfit, photo, detail, { atlas, cloth: maps.cloth, faces: maps.faces })
+    const p = photo ? await loadHuman(name) : human(outfit, photo, detail, { atlas, cloth: maps.cloth, faces: maps.faces })
     p.root.add(contact(0.9, photo ? 0.55 : 0.8))
     place(p.root, x, d, yaw)
     p.root.position.y = y
@@ -146,7 +146,7 @@ export async function start() {
   }
   resize()
   window.addEventListener('resize', resize)
-  if (tier === 'max') grain()
+  if (tier === 'max' && params.get('grain') !== '0') grain()
   /** The run camera of `render.ts` on a straight street; the close views circle their subject. */
   function aim(angle: number) {
     const v = views.find((name) => name === debug.view) ?? view
@@ -203,15 +203,63 @@ export async function start() {
     s.textures = renderer.info.memory.textures
     s.tier = tier
     s.section = 'lookdev'
+    if (last && bench) measure(now - last)
     if (last) s.frames.push(now - last)
     if (s.frames.length > 240) s.frames.shift()
     last = now
-    if (now - shown > 500) {
+    if (!bench && now - shown > 500) {
       shown = now
       const sorted = [...s.frames].sort((a, b) => a - b)
       label.textContent = `look-dev · ${tier} · ${v} · ${(sorted[sorted.length >> 1] ?? 0).toFixed(1)} ms · ${s.calls} calls · ${s.triangles} tris`
     }
   }
+  // ?bench: measure the frame time on this device with the shadow map on and off, at the tier's resolution and
+  // at 1x, and show the table. Nothing is sent anywhere.
+  const bench = params.has('bench')
+    ? {
+        plan: [
+          { shadow: true, ratio: opts.pixelRatio },
+          { shadow: false, ratio: opts.pixelRatio },
+          { shadow: true, ratio: 1 },
+          { shadow: false, ratio: 1 },
+        ],
+        step: -1,
+        count: 0,
+        times: new Float32Array(240),
+        lines: [`bench · ${tier} · screen ${devicePixelRatio.toFixed(2)}x`],
+      }
+    : undefined
+  function measure(dt: number) {
+    const b = bench!
+    if (b.step >= b.plan.length) return
+    if (b.step >= 0 && b.count >= 40) b.times[b.count - 40] = dt
+    if (b.step < 0 || ++b.count === 40 + b.times.length) {
+      if (b.step >= 0) {
+        const sorted = Array.from(b.times).sort((x, y) => x - y)
+        const c = b.plan[b.step]
+        b.lines.push(`shadow ${c.shadow ? 'on ' : 'off'} · ${Math.min(devicePixelRatio, c.ratio).toFixed(2)}x · median ${sorted[120].toFixed(1)} · p95 ${sorted[228].toFixed(1)} · worst ${sorted[239].toFixed(1)} ms`)
+      }
+      b.count = 0
+      const next = b.plan[++b.step] ?? b.plan[0]
+      rig.sun.castShadow = next.shadow && params.get('shadow') !== '0'
+      renderer.setPixelRatio(Math.min(devicePixelRatio, next.ratio))
+      renderer.setSize(innerWidth, innerHeight)
+      label.style.whiteSpace = 'pre'
+      label.style.textAlign = 'left'
+      label.textContent = b.lines.join('\n') + (b.step < b.plan.length ? `\nmeasuring ${b.step + 1} of ${b.plan.length}…` : '\ndone')
+    }
+  }
+  // Compile every shader and upload every texture before the first frame, so nothing hitches when it first shows.
+  aim(0)
+  scene.traverse((n) => {
+    const m = (n as T.Mesh).material
+    for (const one of Array.isArray(m) ? m : m ? [m] : [])
+      for (const key of ['map', 'normalMap'] as const) {
+        const tex = (one as T.MeshStandardMaterial)[key]
+        if (tex) renderer.initTexture(tex)
+      }
+  })
+  await renderer.compileAsync(scene, camera)
   Object.assign(debug.stats, {
     parts: { runner: runner.triangles, chaser: chaser.triangles, grandmother: granny.triangles, woman: woman.triangles, sedan: car.triangles, van: truck.triangles },
   })
@@ -237,7 +285,7 @@ function grain() {
   }
   g.putImageData(img, 0, 0)
   const layer = document.createElement('div')
-  layer.style.cssText = `position:fixed;inset:-64px;z-index:1;pointer-events:none;opacity:.055;background:url(${c.toDataURL()});animation:grain .5s steps(4) infinite`
+  layer.style.cssText = `position:fixed;inset:-64px;z-index:1;pointer-events:none;opacity:.03;background:url(${c.toDataURL()});animation:grain .5s steps(4) infinite`
   const style = document.createElement('style')
   style.textContent = '@keyframes grain{0%{transform:translate(0,0)}25%{transform:translate(-31px,17px)}50%{transform:translate(23px,-41px)}75%{transform:translate(-13px,-29px)}}'
   document.body.append(style, layer)

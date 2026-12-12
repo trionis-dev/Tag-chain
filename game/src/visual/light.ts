@@ -29,7 +29,7 @@ export function installGrade() {
       color = mix( vec3( l ), color, 1.1 );
       color *= mix( vec3( 0.95, 0.99, 1.05 ), vec3( 1.06, 1.0, 0.92 ), smoothstep( 0.05, 0.6, l ) );
       color = clamp( color, 0.0, 1.0 );
-      return mix( color, color * color * ( 3.0 - 2.0 * color ), 0.3 );
+      return mix( color, color * color * ( 3.0 - 2.0 * color ), 0.18 );
     }`,
   )
 }
@@ -62,7 +62,7 @@ export function stage(scene: T.Scene, renderer: T.WebGLRenderer, tier: Tier, sky
     renderer.toneMapping = T.CustomToneMapping
     renderer.toneMappingExposure = 1.0
     renderer.shadowMap.enabled = true
-    renderer.shadowMap.type = tier === 'max' ? T.PCFSoftShadowMap : T.PCFShadowMap
+    renderer.shadowMap.type = T.PCFSoftShadowMap
     sun.castShadow = true
     const size = tier === 'max' ? 2048 : 1024
     sun.shadow.mapSize.set(size, size)

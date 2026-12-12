@@ -25,8 +25,8 @@ const limits = {
   normals: 2,
   triangles: 100_000,
   calls: 120,
-  maxCharacters: 1.5 * MB,
-  maxAtlas: 2048,
+  maxCharacters: 6 * MB,
+  maxAtlas: 4096,
 }
 /** Images of the Kyiv photo theme and of the two characters (names before the hash). Atlases may be 1024 px. */
 const themeImages = [
@@ -141,14 +141,14 @@ check('Normal maps', normals, limits.normals, 'count')
 
 const profiles = {
   lite: [0.5, 1, 64, 150, 15000, 30, 30],
-  medium: [0.7, 1.5, 128, 200, 25000, 50, 60],
-  max: [1, 3, 192, 256, 45000, 80, 60],
+  medium: [0.7, 3, 192, 256, 45000, 80, 60],
+  max: [1, 12, 512, 640, 150000, 150, 60],
 }
 for (const [tier, [first, whole, decoded]] of Object.entries(profiles)) {
   // The first painted menu uses only the static closure. Count both photo groups against either photo package.
   check(tier + ' first frame', criticalBytes, first * MB)
-  check(tier + ' package', criticalBytes + (tier === 'lite' ? 0 : theme + characters) + (tier === 'max' ? maxCharacters : 0), whole * MB)
-  check(tier + ' textures', (tier === 'lite' ? runtimeTextures : memory) + (tier === 'max' ? maxMemory : 0), decoded * MB)
+  check(tier + ' package', criticalBytes + (tier === 'lite' ? 0 : theme + characters + maxCharacters), whole * MB)
+  check(tier + ' textures', (tier === 'lite' ? runtimeTextures : memory + maxMemory), decoded * MB)
 }
 if (!process.argv.includes('--static-only')) {
   const { chromium } = createRequire(import.meta.url)('playwright')
