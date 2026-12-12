@@ -42,7 +42,7 @@ meter::-webkit-meter-optimum-value{background:linear-gradient(90deg,#ffda23,#ff4
 small{position:absolute;bottom:3%;left:50%;transform:translateX(-50%);width:max-content;
 max-width:97%;text-transform:none;letter-spacing:0;animation:fade 1s 4s forwards}
 @keyframes fade{to{opacity:0}}
-article{position:absolute;inset:0;background:#101f42;display:grid;align-content:center;justify-items:center;padding:12px}
+article{position:absolute;inset:0;background:#101f42 center/cover no-repeat;display:grid;align-content:center;justify-items:center;padding:12px}
 article .buttons{width:100%;margin-top:20px}
 h2{font-size:min(12vw,90px)}
 @media(max-height:550px){
@@ -55,3 +55,4 @@ aside.hit {background:#9e2135;box-shadow:0 0 32px #ff604f}
 output:not(:empty){position:absolute;top:21%;left:50%;transform:translateX(-50%);background:#102047e8;padding:8px 14px;border-radius:12px;color:#ffe359;width:max-content}
 .reason{font-size:11px;color:#ffdd6b;margin:4px}
 #sign:not(:empty){position:absolute;top:15%;right:5%;padding:7px 12px;border:2px solid white;border-radius:6px;background:#0753ad;color:white}
+.metres{font:italic 1000 min(16vw,72px) Arial,sans-serif;letter-spacing:-.04em;color:#fff;text-shadow:0 .06em #101f42;margin-top:10px}
