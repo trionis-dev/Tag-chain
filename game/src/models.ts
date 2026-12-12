@@ -1,3 +1,4 @@
+import { patchColors, pixelSquares } from './pixel'
 import * as T from 'three'
 import { config } from './config'
 import type { load } from './recordings'
@@ -72,17 +73,8 @@ export function character(parent: T.Scene, design: ReturnType<typeof load>) {
   }
   function pixels(b: Blocks, x: number, y: number, z: number, n: number) {
     if (!def.pixel) return
-    for (let i = 0; i < n; i++)
-      for (const side of [-1, 1])
-        b.add(
-          x + (((i * 7) % 5) - 2) * 0.066,
-          y + (((i * 11) % 7) - 3) * 0.075,
-          side * z,
-          0.103,
-          0.08,
-          0.014,
-          [0x414832, 0xa6a16c, 0x59613d, 0xc0b984][i % 4],
-        )
+    for (const q of pixelSquares(n))
+      for (const side of [-1, 1]) b.add(x + q.x * 0.066, y + q.y * 0.075, side * z, 0.103, 0.08, 0.014, q.color)
   }
   pixels(torso, -0.115, 1.12, 0.23, 13)
   pixels(torso, 0.115, 1.17, 0.23, 11)
@@ -98,8 +90,8 @@ export function character(parent: T.Scene, design: ReturnType<typeof load>) {
     arm.add(0, -0.39, -0.115, 0.22, 0.22, 0.32, jacket)
     arm.add(0, -0.4, -0.31, 0.2, 0.19, 0.17, skin)
     if (def.pixel) {
-      arm.add(s * 0.12, -0.1, 0, 0.02, 0.07, 0.17, 0x1374ea)
-      arm.add(s * 0.12, -0.17, 0, 0.02, 0.07, 0.17, 0xffd632)
+      arm.add(s * 0.12, -0.1, 0, 0.02, 0.07, 0.17, patchColors[0])
+      arm.add(s * 0.12, -0.17, 0, 0.02, 0.07, 0.17, patchColors[1])
     }
     arm.build(arms[i])
     leg.add(0, -0.31, 0, 0.28, 0.61, 0.33, def.pants)

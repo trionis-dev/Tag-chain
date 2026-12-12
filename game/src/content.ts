@@ -59,3 +59,8 @@ content.themes.register({
   photo: () => import('./skins/kyiv').then((m) => m.load()),
 })
 content.obstacles.register({id:'car',kind:'car',color:0x187599})
+// Van ambush (city-4): officers in the chaser's pixel-pattern uniform, and background runners in hoodies (some in
+// pixel-pattern clothes). Background runners are drawn only; they never enter the simulation.
+content.obstacles.register({ id: 'pixel', kind: 'officer', color: 0x778451 })
+content.obstacles.register({ id: 'hoodie', kind: 'runner', color: 0x4a5566 })
+content.obstacles.register({ id: 'hoodie-pixel', kind: 'runner', color: 0x778451 })

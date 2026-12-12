@@ -38,7 +38,7 @@ export interface MapTheme {
 /** Shared world definitions for both graphics tiers. */
 export interface Obstacle {
  id:string
- kind:'officer'|'pedestrian'|'cash'|'car'
+ kind:'officer'|'pedestrian'|'cash'|'car'|'runner'
  color:number
 }
 /** Primitive character design. */

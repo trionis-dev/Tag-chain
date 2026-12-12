@@ -193,7 +193,7 @@ if (!process.argv.includes('--static-only')) {
         if (long.tick !== 108000 || long.slots !== 3) throw Error('endurance')
         return [...frames, ...long.samples]
       })
-      for (const name of ['street', 'pavement', 'turn', 'crossing']) {
+      for (const name of ['street', 'pavement', 'turn', 'crossing', 'courtyard', 'park', 'underpass']) {
         const subset = samples.filter((s) => s.section === name)
         if (!subset.length) failures.push(tier + ' missing ' + name)
         for (const [key, limit] of [

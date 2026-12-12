@@ -4,6 +4,7 @@ import { flat as character } from './skins/people'
 import { Route, length } from './routes'
 import { frame as pathFrame, width } from './path'
 import { scenery } from './scenery'
+import { ceilingAt, ground, placeAt } from './places'
 import { config } from './config'
 import { options } from './tier'
 import { debug } from './debug'
@@ -48,6 +49,23 @@ export function render(
   }
   const models = { runner: model('runner'), chaser: model('chaser') }
   const cast = crowd(scene, route, !!photo, photo?.cash, photo?.cast, photo?.faces, tier)
+  // Base light and fog of the tier; each frame scales them by the blended place (tunnel dark, park bright).
+  const lights: [T.Light, number][] = []
+  scene.traverse((n) => {
+    if (n instanceof T.Light) lights.push([n, n.intensity])
+  })
+  const fog = scene.fog instanceof T.Fog ? { near: scene.fog.near, far: scene.fog.far, color: scene.fog.color.clone() } : undefined
+  const tint = new T.Color()
+  function atmosphere(z: number) {
+    const place = placeAt(route, z)
+    for (const [light, base] of lights) light.intensity = base * place.light
+    if (fog && scene.fog instanceof T.Fog) {
+      scene.fog.near = fog.near * place.fog[0]
+      scene.fog.far = fog.far * place.fog[1]
+      scene.fog.color.copy(fog.color).lerp(tint.setHex(place.tint), place.mix)
+    }
+    return place
+  }
   function resize() {
     camera.aspect = innerWidth / innerHeight
     camera.fov = camera.aspect < 0.7 ? 65 : 54
@@ -83,11 +101,13 @@ export function render(
     camera.position.set(0, 1.27, Math.max(4.65, 2.85 / camera.aspect))
     camera.lookAt(0, 1.18, 0)
     city.rebuild(0)
+    atmosphere(0)
     built.update(0, 0, time, camera)
     draw()
   }
   function frame(state: ReturnType<typeof initial>, role: Role, angle: number, dt: number) {
     angle = (debug.angle ?? angle) % (2 * Math.PI)
+    if (debug.tick !== null) state = { ...state, tick: debug.tick }
     const player = state[role],
       z = debug.distance ?? player.z
     route.focus(z)
@@ -101,7 +121,7 @@ export function render(
         d = z + a.z - player.z
       model.update(a, state.tick * 0.23, 1, state.result)
       const p = path(lane(r), d)
-      model.root.position.set(p.x, 0, p.z)
+      model.root.position.set(p.x, ground(route, d), p.z)
       model.root.rotation.y = p.yaw
       model.root.visible = r === role || (Math.abs(d - z) < 55 && (angle !== 0 || d > z - 0.25 || a.lane !== player.lane))
       if (debug.pose) model.animate(debug.pose, 1.22, debug.pose === 'rise' ? 0.5 : 0.84)
@@ -109,10 +129,16 @@ export function render(
     const arc = Math.sin(angle / 2),
       radius = 5.7 - 2.55 * Math.min(1, arc * 2)
     const x = lane(role)
-    const eye = path(x * 0.74 + Math.sin(angle) * radius, z - Math.cos(angle) * radius)
-    const aim = path(x * 0.78, z + 3.7 * (1 - Math.min(1, arc * 3)))
-    camera.position.set(eye.x, 3.05 - 1.18 * arc, eye.z)
-    camera.lookAt(aim.x, 1.03, aim.z)
+    // Camera height follows the ground under the player and the place (lower in the tunnel), never above a
+    // ceiling over the camera itself.
+    const place = atmosphere(z)
+    const back = z - Math.cos(angle) * radius,
+      ahead = z + 3.7 * (1 - Math.min(1, arc * 3))
+    const eye = path(x * 0.74 + Math.sin(angle) * radius, back)
+    const aim = path(x * 0.78, ahead)
+    const height = Math.min(ground(route, z) + place.eye - 1.18 * arc * (place.eye / 3.05), ceilingAt(route, back) - 0.25)
+    camera.position.set(eye.x, height, eye.z)
+    camera.lookAt(aim.x, ground(route, ahead) + 1.03, aim.z)
     cast(z, player.lastZ, state.tick, eye)
     debug.stats.section = route.typeAt(Math.floor(z / length)).id
     built.update(z, player.next, state.tick / config.hz, camera)

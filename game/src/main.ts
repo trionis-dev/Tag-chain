@@ -168,7 +168,7 @@ function play(recording: RunRecording, opponent: RunRecording, view: ReturnType<
   let state = initial(accounts[0].startWallet, accounts[1].startWallet),
     last = performance.now(),
     accumulator = 0
-  if(debug.on)endurance(view)
+  if(debug.on){endurance(view);debug.route=items}
   let saving: Promise<boolean> | undefined
   function tick() {
     const actions = pending.splice(0)
@@ -221,7 +221,7 @@ function play(recording: RunRecording, opponent: RunRecording, view: ReturnType<
       debug.stats.scale = director.scale
       debug.stats.active = director.active
     }
-    ui.sign(items, state[role].z)
+    ui.sign(items, state[role].z, state.tick)
     view.frame(state, role, director.angle, dt)
     if (!state.result || director.active) requestAnimationFrame(frame)
     else {
