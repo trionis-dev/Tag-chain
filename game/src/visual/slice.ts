@@ -8,6 +8,7 @@ import { Route, current, length } from '../routes'
 import { crossRoads, scenery } from '../scenery'
 import { texture } from '../skins/kit'
 import { options } from '../tier'
+import { gaze, traits } from './gait'
 import { loadHuman, type HumanName } from './mh'
 import { chaserOutfit, grandmotherOutfit, human, runnerOutfit, stroll, womanOutfit } from './human'
 import { blobTexture, relight, stage } from './light'
@@ -99,8 +100,27 @@ export async function start() {
     person('mh-runner', runnerOutfit, maps.runner, 0, d0, 0),
     person('mh-chaser', chaserOutfit, maps.chaser, -1.15, d0 - 1.7, 0),
     person('mh-grandmother', grandmotherOutfit, maps.cast, 6.9, zc - 6.5, Math.PI, walk),
-    person('mh-woman', womanOutfit, maps.cast, -6.7, zc - 8.5, 0, walk),
+    person('mh-woman', womanOutfit, maps.cast, photo ? 7.6 : -6.7, zc - (photo ? 4.9 : 8.5), photo ? 1.9 : 0, walk),
   ])
+  // The grandmother's grey bob: drawn on both sides, the inner faces of the cap and its strand cards showed
+  // through the outer ones as bright speckles all over the hair. Front faces only read as hair from every side.
+  granny.root.traverse((n) => {
+    if (photo && n instanceof T.SkinnedMesh) (n.material as T.MeshStandardMaterial[])[1].side = T.FrontSide
+  })
+  // Passers-by (medium and max): the grandmother walks her pavement towards the pair, the woman waits at it.
+  // Each has her own seeded way of walking and standing; both look about and turn to the pair as it passes.
+  const grannyWalk = traits(11, { speed: 0.95, stride: 0.9, stoop: 0.28, lean: 0.1, arms: 0.2, elbow: 0.2, width: 0.46, twist: 0.05 })
+  const womanWay = traits(29)
+  const target = new T.Vector3()
+  /** Where a passer-by looks at time t: about, or at the runner when the pair is near and in front. */
+  const regard = (who: T.Object3D, t: number, seed: number) => {
+    who.updateMatrixWorld()
+    who.worldToLocal(target.copy(runner.root.position))
+    const yaw = Math.atan2(-target.x, -target.z),
+      far = Math.hypot(target.x, target.z) * who.scale.x
+    const interest = (1 - T.MathUtils.smoothstep(far, 6, 13)) * (1 - T.MathUtils.smoothstep(Math.abs(yaw), 1.4, 2))
+    return gaze(t, seed, Math.max(-1.3, Math.min(1.3, yaw)), interest)
+  }
   const paint = shapeMaterial({ photo, pbr: true, env: 1.3 })
   const vehicle = (shape: ReturnType<typeof sedan>, len: number, wid: number) => {
     const g = new T.Group()
@@ -192,8 +212,16 @@ export async function start() {
     chaser.root.position.z = -(at - 1.7)
     runner.animate(debug.pose ?? 'run', phase, 0.84, speed)
     chaser.animate(debug.pose ?? 'run', phase + 1.9, 0.84, speed)
-    stroll(granny.rig, t * 5.2, true, 0.16)
-    stroll(woman.rig, t * 6.4 + 1, true)
+    if ('walk' in granny && 'stand' in woman) {
+      const went = grannyWalk.speed * t
+      granny.root.position.z = -(zc - 5 - ((went + 1.5) % 14))
+      granny.root.position.x = 6.4
+      granny.walk((2 * Math.PI * went) / granny.walkStride(grannyWalk.speed, grannyWalk), grannyWalk.speed, grannyWalk, regard(granny.root, t, 11))
+      woman.stand(t, womanWay, regard(woman.root, t, 29))
+    } else {
+      stroll(granny.rig, t * 5.2, true, 0.16)
+      stroll(woman.rig, t * 6.4 + 1, true)
+    }
     // The car drives the far lane of the cross road and loops; the van stands with its door sliding open.
     car.g.position.x = 16 - ((((t * 5 + 12.6) % 32) + 32) % 32)
     const open = 0.5 - 0.5 * Math.cos(Math.min(1, ((t + 2.2) % 6) / 1.2) * Math.PI)
