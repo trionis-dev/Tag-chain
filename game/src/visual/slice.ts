@@ -116,8 +116,9 @@ export async function start() {
   // ---- views and input.
   let view: View = (views as readonly string[]).includes(params.get('view') ?? '') ? (params.get('view') as View) : 'run'
   let orbit = 0
-  const label = document.createElement('small')
-  label.style.cssText = 'position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;margin:0;padding:5px 10px;font-size:10px;white-space:nowrap;text-transform:none;opacity:.8'
+  // A div, not <small>: the game's stylesheet fades every <small> out, which hid this line and the bench table.
+  const label = document.createElement('div')
+  label.style.cssText = 'position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;margin:0;padding:5px 10px;font:10px ui-monospace,monospace;color:#fff;background:rgba(0,0,0,.45);border-radius:8px;white-space:nowrap;text-transform:none;opacity:.8'
   document.body.append(label)
   let drag: { x: number; moved: boolean } | undefined
   canvas.addEventListener('pointerdown', (e) => (drag = { x: e.clientX, moved: false }))
@@ -244,9 +245,10 @@ export async function start() {
       rig.sun.castShadow = next.shadow && params.get('shadow') !== '0'
       renderer.setPixelRatio(Math.min(devicePixelRatio, next.ratio))
       renderer.setSize(innerWidth, innerHeight)
-      label.style.whiteSpace = 'pre'
-      label.style.textAlign = 'left'
-      label.textContent = b.lines.join('\n') + (b.step < b.plan.length ? `\nmeasuring ${b.step + 1} of ${b.plan.length}…` : '\ndone')
+      // A panel in the middle of the screen: the small status line is too easy to miss on a phone.
+      label.style.cssText =
+        'position:fixed;left:8px;right:8px;top:22%;transform:none;z-index:9;margin:0;padding:14px 12px;font:600 13px/1.7 ui-monospace,monospace;white-space:pre-wrap;text-align:left;text-transform:none;color:#fff;background:rgba(0,0,0,.82);border-radius:10px'
+      label.textContent = b.lines.join('\n') + (b.step < b.plan.length ? `\nmeasuring ${b.step + 1} of ${b.plan.length}…` : '\ndone: screenshot this')
     }
   }
   // Compile every shader and upload every texture before the first frame, so nothing hitches when it first shows.
