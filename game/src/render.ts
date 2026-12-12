@@ -12,6 +12,11 @@ import type { Design, Model, Street, Tier } from './look'
 import type { Looks } from './photo'
 import type { initial, Item } from './simulation'
 import type { Role } from './types'
+import type { Overlay } from './stats'
+/** Telemetry overlay, loaded only with `?stats` in the URL; undefined (and never downloaded) otherwise. */
+let telemetry: Overlay | undefined
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('stats'))
+  void import('./stats').then((m) => (telemetry = m.overlay()))
 /**
  * A single scene owner for the title screen or a run. The lite tier, or a theme without a photo look,
  * draws the original flat street and characters; medium and max draw the downloaded photo looks.
@@ -78,6 +83,7 @@ export function render(
   let last = 0
   function draw() {
     renderer.render(scene, camera)
+    telemetry?.frame(performance.now(), renderer.info.render.calls, renderer.info.render.triangles, photo ? tier : 'lite')
     if (!debug.on) return
     const now = performance.now()
     const s = debug.stats
