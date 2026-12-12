@@ -24,13 +24,6 @@ export function skull(cols = 24, rows = 18) {
   g.computeVertexNormals()
   return g
 }
-/** Atlas one portrait per geometry. */
-export function portrait(id: number) {
-  const g = skull(),
-    uv = g.getAttribute('uv')
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, ((id % 3) + uv.getX(i)) / 3, (2 - Math.floor(id / 3) + uv.getY(i)) / 3)
-  return g
-}
 /** Rounded palm, bent thumb and four individual fingers. */
 export function hand(side: number) {
   const parts: T.BufferGeometry[] = [new T.SphereGeometry(1, 7, 5).scale(0.035, 0.058, 0.044)]
@@ -58,4 +51,39 @@ export function shirt(uniform: boolean) {
   }
   g.computeVertexNormals()
   return g
+}
+/**
+ * Lit portrait skin for a `skull()` head. The 3x3 `faces` sheet is sampled only inside a soft oval on the
+ * front of the head; elsewhere, and towards the edge, the colour fades into a skin tone sampled from the
+ * same portrait's cheek, so no sheet background or hard cut-out edge is ever visible. Light from the scene
+ * shades the modelled brow, nose and chin relief. `cell` fixes one portrait; without it the instanced
+ * `cell` attribute (x, y in cells) chooses one per instance.
+ */
+export function faceMaterial(map: T.Texture, cell?: [number, number]) {
+  const material = new T.MeshLambertMaterial({ map })
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.faceCell = { value: new T.Vector2(...(cell ?? [0, 0])) }
+    shader.vertexShader =
+      (cell ? '' : 'attribute vec4 cell;\n') +
+      'uniform vec2 faceCell;\nvarying vec2 vFaceCell;\nvarying vec2 vLocal;\nvarying float vFront;\n' +
+      shader.vertexShader.replace(
+        '#include <uv_vertex>',
+        `#include <uv_vertex>
+        vLocal = uv;
+        vFaceCell = ${cell ? 'faceCell' : 'cell.xy'};
+        vFront = smoothstep(0.12, -0.22, position.z);`,
+      )
+    shader.fragmentShader =
+      'varying vec2 vFaceCell;\nvarying vec2 vLocal;\nvarying float vFront;\n' +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `vec2 local = clamp(vLocal, 0.02, 0.98);
+        vec3 photo = texture2D(map, (local + vFaceCell) / 3.0).rgb;
+        vec3 cheek = 0.5 * (texture2D(map, (vec2(0.33, 0.42) + vFaceCell) / 3.0).rgb
+          + texture2D(map, (vec2(0.67, 0.42) + vFaceCell) / 3.0).rgb);
+        float oval = 1.0 - smoothstep(0.3, 0.44, length((vLocal - vec2(0.5, 0.48)) * vec2(1.35, 1.0)));
+        diffuseColor.rgb *= mix(cheek, photo, oval * vFront);`,
+      )
+  }
+  return material
 }

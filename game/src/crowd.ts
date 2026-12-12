@@ -1,6 +1,6 @@
 import {frame,width} from './path'
 import {Route,length} from './routes'
-import {skull} from './skins/anatomy'
+import {skull,faceMaterial} from './skins/anatomy'
 import * as T from 'three'
 import { content } from './content'
 import { config as c } from './config'
@@ -15,11 +15,8 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
   const atlas = photo ? cast : undefined
   const blocks = batch(scene, new T.BoxGeometry(), atlasMaterial(atlas, true), 1400)
   const curves = photo ? batch(scene, new T.SphereGeometry(0.5, 6, 4), atlasMaterial(atlas, false), 420) : blocks
-  const headMat=new T.MeshBasicMaterial({map:faces??null,toneMapped:false})
-  if(faces)headMat.onBeforeCompile=shader=>{
-   shader.vertexShader='attribute vec4 cell;\n'+shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv=(vMapUv+cell.xy)/3.;')
-  }
-  const heads=batch(scene,skull(9,7),headMat,48)
+  const headMat=faces?faceMaterial(faces):new T.MeshLambertMaterial()
+  const heads=batch(scene,skull(14,10),headMat,48)
   const money = batch(scene, bundleGeometry(), new T.MeshBasicMaterial({ map: map ?? null }), 8)
   const add = blocks.put,
     round = curves.put
@@ -55,7 +52,9 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
     for (const s of [-1, 1]) {
       const stride = s * Math.sin(walk) * 0.36
       round(x + s * 0.12, 0.5, at(stride * 0.41), look.legW*1.18, 1.06, look.legW * 1.25, look.legs[0], look.legs[1], s * 0.04, f * stride)
-      add(x + s * 0.12, 0.08, at(stride * 0.8 + 0.06), look.legW + 0.03, 0.15, 0.34, look.shoes[0], look.shoes[1])
+      const toe = at(stride * 0.8 + 0.07)
+      round(x + s * 0.12, 0.075, toe, look.legW * 0.92, 0.13, 0.3, look.shoes[0], look.shoes[1])
+      add(x + s * 0.12, 0.012, toe, look.legW * 0.85, 0.024, 0.28, 0x232326)
     }
     // Coat or jacket from the hem to the shoulders; long coats flare below the waist.
     const long = look.hem < 0.7

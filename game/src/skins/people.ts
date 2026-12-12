@@ -1,5 +1,5 @@
 import { batchRig } from './batch'
-import { portrait, shirt, hand } from './anatomy'
+import { skull, faceMaterial, shirt, hand } from './anatomy'
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import layout from './layout.json'
@@ -88,22 +88,9 @@ function build(
   add(shirt(spec.patch), fabric, torso)
   const head = group(torso, 0, 0.62)
   add(capsule(0.065, 0.092, reg('skin')).translate(0, 0.045, 0), skin, head)
-  const face = new T.MeshBasicMaterial({ color: 0xe6aa85, toneMapped: false })
-  add(
-    portrait(spec.patch ? 1 : 0)
-      .scale(0.221, 0.28, 0.238)
-      .translate(0, 0.158, -0.013),
-    face,
-    head,
-  )
-  // Procedural features instead of photo cut-out
-  const eye = new T.MeshBasicMaterial({ color: 0x1a1a1a })
-  for (const s of [-1, 1]) {
-    add(new T.SphereGeometry(0.018, 6, 4).translate(s * 0.045, 0.175, -0.12), eye, head)
-    add(new T.SphereGeometry(0.008, 4, 3).translate(s * 0.045, 0.178, -0.135), new T.MeshBasicMaterial({ color: 0xffffff }), head)
-  }
-  add(new T.SphereGeometry(0.015, 5, 3).scale(1, 0.6, 1.2).translate(0, 0.155, -0.125), new T.MeshBasicMaterial({ color: 0xc48a70 }), head) // nose
-  add(new T.BoxGeometry(0.04, 0.008, 0.01).translate(0, 0.14, -0.13), new T.MeshBasicMaterial({ color: 0x8a5a50 }), head) // mouth
+  // Lit relief head; the portrait fades into its own cheek tone (see faceMaterial), lite keeps plain skin.
+  const face = faces ? faceMaterial(faces, [spec.patch ? 1 : 0, 2]) : make(0xe6a57c)
+  add(skull().scale(0.221, 0.28, 0.238).translate(0, 0.158, -0.013), face, head)
   const hair = new T.MeshLambertMaterial({ color: 0x372721 })
   add(new T.SphereGeometry(1, 10, 7).scale(0.113, 0.124, 0.092).translate(0, 0.179, 0.037), hair, head)
   for (const s of [-1, 1])
@@ -160,7 +147,6 @@ function build(
     return { hip, knee, ankle }
   })
   batchRig(root, map)
-  // white plinth omitted: no base box under feet; contact shadow only
   const shadow = new T.Mesh(
     new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
     new T.MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false, color: 0x1c2230 }),

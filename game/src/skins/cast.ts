@@ -49,7 +49,6 @@ export function atlasMaterial(map: T.Texture | undefined, box: boolean) {
   return material
 }
 /** Allocate one reusable instance buffer. */
-/** No white plinth under pedestrians; shoes sit directly on ground. */
 export function batch(scene: T.Scene, geometry: T.BufferGeometry, material: T.Material, capacity: number) {
   const mesh = new T.InstancedMesh(geometry, material, capacity)
   mesh.frustumCulled = false
