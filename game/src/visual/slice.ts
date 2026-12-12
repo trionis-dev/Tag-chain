@@ -90,7 +90,7 @@ export async function start() {
   const walk = 0.15
   // Medium and max: the MakeHuman-based characters. Lite keeps the procedural ones.
   const person = async (name: HumanName, outfit: Parameters<typeof human>[0], atlas: T.Texture | undefined, x: number, d: number, yaw: number, y = 0) => {
-    const p = photo ? await loadHuman(name) : human(outfit, photo, detail, { atlas, cloth: maps.cloth, faces: maps.faces })
+    const p = photo ? await loadHuman(name, 4, tier) : human(outfit, photo, detail, { atlas, cloth: maps.cloth, faces: maps.faces })
     p.root.add(contact(0.9, photo ? 0.55 : 0.8))
     place(p.root, x, d, yaw)
     p.root.position.y = y
