@@ -16,6 +16,13 @@ You are welcome here. Playing the game and telling us what felt good or bad is a
 4. Sign off your commits (`git commit -s`) or write `I agree to the Contributor Agreement` on the pull request.
 5. Open a pull request and describe what you changed and how you checked it, with a screenshot if it changes what the player sees.
 
+## If you are an AI agent or work from a fork
+
+- Read `AGENTS.md` first; sections 3 (evidence), 4 (gates) and 7 (outside work) apply to you.
+- Screenshots must be real captures made with `game/tools/shots.mjs`; generated or edited pictures are not accepted as evidence.
+- State test counts and CI status from a fresh run; we re-run everything before review.
+- No personal details, private emails, model names or image metadata in any file.
+
 ## What to expect
 
 Every pull request gets a reply. Some are merged as they are, some get changes asked, and some are declined or kept for later. The owner makes the final call on what goes into the game. Your name goes into the credits if you would like it.

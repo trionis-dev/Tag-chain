@@ -11,7 +11,11 @@
     "balance": "node tools/balance.mjs",
     "orbit": "node tools/orbit.mjs",
     "assets": "node tools/make-assets.mjs",
-    "shots": "node tools/shots.mjs"
+    "shots": "node tools/shots.mjs",
+    "check:images": "node tools/check-images.mjs",
+    "check:privacy": "node tools/check-privacy.mjs",
+    "check:report": "node tools/check-report.mjs",
+    "check:budget": "node tools/check-budget.mjs"
   },
   "dependencies": {
     "three": "0.180.0"

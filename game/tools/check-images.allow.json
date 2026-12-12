@@ -1,0 +1,4 @@
+{
+  "_comment": "Allowed duplicate images under docs/ (sha256 -> paths). Empty: every duplicate fails the gate.",
+  "legacyDuplicates": {}
+}
