@@ -60,3 +60,4 @@ output:not(:empty){position:absolute;top:21%;left:50%;transform:translateX(-50%)
 background:radial-gradient(ellipse at 50% 55%,transparent 52%,rgba(255,38,58,.7))}
 #edge.hit{opacity:1;transition:none}
 button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.ver{opacity:.5;font-size:.75rem;margin:.4rem 0 0}
