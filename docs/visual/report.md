@@ -1,6 +1,6 @@
 # Visual overhaul: steps 1 and 2 (decision and look-dev slice)
 
-**Owner gate: approve the look on a real phone.** Steps 3 to 7 have not started. No public preview address exists for this branch (docs/playtest.md), so the gate cannot be passed yet; captures do not replace it.
+**Owner gate: approve the look on a real phone.** Steps 3 to 7 have not started. Preview of commit ad4d8fa (manual deploy, not updated by later pushes): https://tag-chain-lookdev.vercel.app/?lookdev&tier=medium (also `tier=lite`, `tier=max`; without `?lookdev` it is the unchanged game). Checked: answers 200 without a login from an outside fetch; not opened on a phone.
 
 ## What changed
 - Decision: `docs/visual/decision.md`. Real-time, built in code, no downloaded asset; sprite strips for heroes rejected for Medium and Max (about 186 MB decoded and 4 to 7 MB per hero, estimate).
@@ -34,5 +34,5 @@ Per part: person 2,560 to 2,592 (lite 1,110 to 1,185), sedan 1,320 (612), van 1,
 - Blender or other offline tools were not used; nothing was downloaded. Caps in the new tests are this step's own, set to the measured shapes.
 
 ## Owner decisions
-1. Approve or reject the look (needs a preview address: say if the branch build may be deployed to one).
+1. Approve or reject the look on a phone at the preview address above.
 2. Whether to allow a licensed or CC0 human base model later (licence and money) for sculpted faces and cloth.
