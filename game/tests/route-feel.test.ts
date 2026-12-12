@@ -378,3 +378,16 @@ it('the van is visible before its doors open: it rolls in, stops at the kerb out
   const item: Item = v.officers[0]
   expect(item.from!.tick).toBeGreaterThanOrEqual(v.open)
 })
+
+it('crossing: zebra bars run along the street and never overlap the cross road where cars drive', async () => {
+  const { zebraBars, crossHalf } = await import('../src/scenery')
+  const zc = 100
+  const bars = zebraBars(zc)
+  expect(bars.length).toBeGreaterThan(8)
+  for (const [x0, x1, z0, z1] of bars) {
+    expect(z1 - z0).toBeGreaterThan((x1 - x0) * 3) // long along the street, narrow across it
+    expect(z1 <= zc - crossHalf || z0 >= zc + crossHalf).toBe(true) // clear of the cross road
+  }
+  expect(bars.some(([, , z0]) => z0 < zc)).toBe(true) // one set before the junction
+  expect(bars.some(([, , z0]) => z0 > zc)).toBe(true) // one set after it
+})
