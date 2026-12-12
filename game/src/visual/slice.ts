@@ -10,7 +10,7 @@ import { texture } from '../skins/kit'
 import { options } from '../tier'
 import { loadHuman, type HumanName } from './mh'
 import { chaserOutfit, grandmotherOutfit, human, runnerOutfit, stroll, womanOutfit } from './human'
-import { blobTexture, relight, stage } from './light'
+import { blobTexture, relight, shadowFilter, stage } from './light'
 import { shapeMaterial } from './shape'
 import { sedan, underShadow, van, vanDoor, vanDoorPanel } from './vehicles'
 
@@ -214,15 +214,16 @@ export async function start() {
       label.textContent = `look-dev · ${tier} · ${v} · ${(sorted[sorted.length >> 1] ?? 0).toFixed(1)} ms · ${s.calls} calls · ${s.triangles} tris`
     }
   }
-  // ?bench: measure the frame time on this device with the shadow map on and off, at the tier's resolution and
+  // ?bench: measure the frame time on this device with the soft and the fast shadow filter and without shadows, at the tier's resolution and
   // at 1x, and show the table. Nothing is sent anywhere.
   const bench = params.has('bench')
     ? {
         plan: [
-          { shadow: true, ratio: opts.pixelRatio },
-          { shadow: false, ratio: opts.pixelRatio },
-          { shadow: true, ratio: 1 },
-          { shadow: false, ratio: 1 },
+          { shadow: 'soft', ratio: opts.pixelRatio },
+          { shadow: 'fast', ratio: opts.pixelRatio },
+          { shadow: 'off', ratio: opts.pixelRatio },
+          { shadow: 'fast', ratio: 1 },
+          { shadow: 'off', ratio: 1 },
         ],
         step: -1,
         count: 0,
@@ -238,11 +239,12 @@ export async function start() {
       if (b.step >= 0) {
         const sorted = Array.from(b.times).sort((x, y) => x - y)
         const c = b.plan[b.step]
-        b.lines.push(`shadow ${c.shadow ? 'on ' : 'off'} · ${Math.min(devicePixelRatio, c.ratio).toFixed(2)}x · median ${sorted[120].toFixed(1)} · p95 ${sorted[228].toFixed(1)} · worst ${sorted[239].toFixed(1)} ms`)
+        b.lines.push(`shadow ${c.shadow.padEnd(4)} · ${Math.min(devicePixelRatio, c.ratio).toFixed(2)}x · median ${sorted[120].toFixed(1)} · p95 ${sorted[228].toFixed(1)} · worst ${sorted[239].toFixed(1)} ms`)
       }
       b.count = 0
       const next = b.plan[++b.step] ?? b.plan[0]
-      rig.sun.castShadow = next.shadow && params.get('shadow') !== '0'
+      rig.sun.castShadow = next.shadow !== 'off' && params.get('shadow') !== '0'
+      if (next.shadow !== 'off') shadowFilter(renderer, scene, next.shadow === 'soft')
       renderer.setPixelRatio(Math.min(devicePixelRatio, next.ratio))
       renderer.setSize(innerWidth, innerHeight)
       // A panel in the middle of the screen: the small status line is too easy to miss on a phone.

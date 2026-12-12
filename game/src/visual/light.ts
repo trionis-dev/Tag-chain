@@ -33,6 +33,39 @@ export function installGrade() {
     }`,
   )
 }
+let fastShadow = false
+/**
+ * Replace three's one-tap shadow lookup with four taps blended by position inside the texel: smooth edges for
+ * four texture reads a pixel, where the soft filter costs thirty-six. Used with BasicShadowMap.
+ */
+function installFastShadow() {
+  if (fastShadow) return
+  fastShadow = true
+  const one = 'shadow = texture2DCompare( shadowMap, shadowCoord.xy, shadowCoord.z );'
+  const chunk = T.ShaderChunk.shadowmap_pars_fragment
+  const at = chunk.indexOf(one)
+  if (at < 0 || chunk.indexOf(one, at + 1) >= 0) return
+  T.ShaderChunk.shadowmap_pars_fragment = chunk.replace(
+    one,
+    `vec2 fastTexel = vec2( 1.0 ) / shadowMapSize;
+      vec2 fastAt = shadowCoord.xy * shadowMapSize - 0.5;
+      vec2 fastIn = fract( fastAt );
+      vec2 fastUv = ( floor( fastAt ) + 0.5 ) * fastTexel;
+      shadow = mix(
+        mix( texture2DCompare( shadowMap, fastUv, shadowCoord.z ), texture2DCompare( shadowMap, fastUv + vec2( fastTexel.x, 0.0 ), shadowCoord.z ), fastIn.x ),
+        mix( texture2DCompare( shadowMap, fastUv + vec2( 0.0, fastTexel.y ), shadowCoord.z ), texture2DCompare( shadowMap, fastUv + fastTexel, shadowCoord.z ), fastIn.x ),
+        fastIn.y );`,
+  )
+}
+/** Choose the shadow filter: soft (36 reads a pixel) or fast (4). Recompiles the scene's materials. */
+export function shadowFilter(renderer: T.WebGLRenderer, scene: T.Scene, soft: boolean) {
+  if (!soft) installFastShadow()
+  renderer.shadowMap.type = soft ? T.PCFSoftShadowMap : T.BasicShadowMap
+  scene.traverse((n) => {
+    const m = (n as T.Mesh).material
+    for (const one of Array.isArray(m) ? m : m ? [m] : []) one.needsUpdate = true
+  })
+}
 /** Soft round patch for contact shadows, drawn once in code. */
 export function blobTexture() {
   const c = document.createElement('canvas')
@@ -48,7 +81,7 @@ export function blobTexture() {
 }
 /**
  * Light rig of the new look. Photo tiers: tone-mapped output with the grade, a low sun with one shadow map
- * that follows the player (medium 1024 px, max 2048 px soft), sky and ground fill, a small prefiltered sky
+ * that follows the player (medium 1024 px with the fast four-tap filter, max 2048 px soft), sky and ground fill, a small prefiltered sky
  * for reflections, depth haze and the sky paintings. Lite: the flat lights and fog of today, no shadow map.
  */
 export function stage(scene: T.Scene, renderer: T.WebGLRenderer, tier: Tier, skyMap?: T.Texture) {
@@ -62,7 +95,8 @@ export function stage(scene: T.Scene, renderer: T.WebGLRenderer, tier: Tier, sky
     renderer.toneMapping = T.CustomToneMapping
     renderer.toneMappingExposure = 1.0
     renderer.shadowMap.enabled = true
-    renderer.shadowMap.type = T.PCFSoftShadowMap
+    // Medium takes the fast filter: on a mid phone the soft one cost two frames out of three.
+    shadowFilter(renderer, scene, tier === 'max')
     sun.castShadow = true
     const size = tier === 'max' ? 2048 : 1024
     sun.shadow.mapSize.set(size, size)
