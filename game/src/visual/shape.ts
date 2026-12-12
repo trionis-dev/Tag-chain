@@ -15,6 +15,8 @@ export interface Surf {
   metal?: number
   /** Emission as a multiple of the colour (lamps). */
   glow?: number
+  /** Part number for materials that shade parts differently (vehicles); stored in `cell.x` of untextured quads. */
+  part?: number
   tex?: { map: 1 | 2; rect: Rect; tile?: [number, number]; tint?: number }
 }
 /** Skin binding of a vertex: bone `a` with weight `w` (default 1), the rest on bone `b`. */
@@ -26,7 +28,10 @@ export interface Skin {
 interface Grid {
   /** The last column joins the first (closed ring). */
   wrap?: boolean
-  /** Direction the surface faces, for open panels; closed bodies are oriented outward automatically. */
+  /**
+   * Direction the surface faces, for open panels and dishes; closed bodies are oriented outward automatically.
+   * A row collapsed to a point (the centre of a dish) then faces this way too.
+   */
   toward?: V3
   /** Look of the quad at row i, column j, given its centre and normal; null skips the quad. */
   paint: (center: V3, normal: V3, i: number, j: number) => Surf | null
@@ -71,7 +76,7 @@ export class Shape {
     this.t.push(...uv)
     this.c.push(col.r, col.g, col.b)
     this.s.push(f.rough ?? 0.85, f.metal ?? 0, f.glow ?? 0, tex ? tex.map : 0)
-    const r = tex?.rect ?? [0, 0, 1, 1]
+    const r = tex?.rect ?? [f.part ?? 0, 0, (f.part ?? 0) + 1, 1]
     this.e.push(r[0], r[1], r[2] - r[0], r[3] - r[1])
     this.si.push(skin?.a ?? 0, skin?.b ?? 0, 0, 0)
     this.sw.push(skin ? (skin.w ?? 1) : 1, skin ? 1 - (skin.w ?? 1) : 0, 0, 0)
@@ -99,14 +104,15 @@ export class Shape {
         normals[i].push(n)
       }
     }
-    if (o.toward) outward = normals.flat().reduce((sum, n) => sum + n[0] * o.toward![0] + n[1] * o.toward![1] + n[2] * o.toward![2], 0)
+    const collapsed = (i: number) => Math.max(...rows[i].map((q) => Math.hypot(...sub(q, centers[i])))) <= 1e-6
+    const t = o.toward
+    if (t) outward = normals.filter((_, i) => !collapsed(i)).flat().reduce((sum, n) => sum + n[0] * t[0] + n[1] * t[1] + n[2] * t[2], 0)
     const inward = outward < 0
     if (inward) for (const row of normals) for (const n of row) for (let k = 0; k < 3; k++) n[k] = -n[k] || 0
-    // Collapsed rows: point along the axis away from the body after orientation.
+    // Collapsed rows: point along the axis away from the body after orientation (or the way an open dish faces).
     for (const i of [0, R - 1]) {
-      const spread = Math.max(...rows[i].map((q) => Math.hypot(...sub(q, centers[i]))))
-      if (spread > 1e-6) continue
-      const axis = unit(sub(centers[i], centers[i === 0 ? 1 : R - 2]))
+      if (!collapsed(i)) continue
+      const axis = t ? unit(t) : unit(sub(centers[i], centers[i === 0 ? 1 : R - 2]))
       for (let j = 0; j < C; j++) normals[i][j] = axis
     }
     const uvAt = (i: number, j: number): [number, number] => o.uv?.(i, j % C, at(i, j)) ?? [j / C, i / (R - 1)]
