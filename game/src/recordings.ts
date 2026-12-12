@@ -185,7 +185,8 @@ export class LocalRecordingStore implements RecordingStore {
     // Appending keeps indices stable across sessions, including equal recordings.
     const usedKey = this.key + '.used'
     const used = new Set(this.parse(usedKey))
-    const players = this.saved().filter(({ r }) => r.role !== role)
+    // Only chains on the current route set: an old chain would replay an old route (older place rules, no van).
+    const players = this.saved().filter(({ r }) => r.role !== role && r.setId === current)
     const best = players.sort(
       (a, b) =>
         Number(used.has(a.index)) - Number(used.has(b.index)) ||

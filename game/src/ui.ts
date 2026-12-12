@@ -3,7 +3,7 @@ import { content, home } from './content'
 import { config as c } from './config'
 import type { Bus, Role } from './types'
 import type { Tier } from './look'
-import { length, type Route } from './routes'
+import { current, length, type Route } from './routes'
 import type { Setting, Quality } from './tier'
 const main = document.querySelector('main')!
 let lang: Lang = navigator.language.startsWith('uk') ? 'uk' : 'en'
@@ -65,7 +65,7 @@ export function menu(start: (role: Role) => void, error = false, graphics?: Grap
     <button id="chaser">${s.chaser}</button></div>
     <p>${help()}</p><label><input type="checkbox" ${reduced ? 'checked' : ''}>${s.reduce}</label>
     <div id="motion" ${reduced ? '' : 'hidden'}>${s.notice}</div>
-    ${graphics ? graphicsControl(graphics) : ''}</footer>`
+    ${graphics ? graphicsControl(graphics) : ''}<p class="ver">v3.1 &middot; ${current}</p></footer>`
   button('#lang', () => {
     lang = lang === 'uk' ? 'en' : 'uk'
     menu(start, error, graphics)
