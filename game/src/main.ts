@@ -1,7 +1,7 @@
 import './style.css'
 import { Bus, type Role, type Action, type RunRecording } from './types'
 import { config as c } from './config'
-import { Route } from './routes'
+import { Route, current } from './routes'
 import {endurance} from './endurance'
 import { initial, step } from './simulation'
 import { create, load, reader, LocalRecordingStore, type RecordingStore } from './recordings'
@@ -88,7 +88,7 @@ function title() {
   const designs = { runner: load(create('runner')), chaser: load(create('chaser')) }
   const looks = loaded.get(home.theme)
   if (tier() === 'max' && looks) void looks.street?.extras?.().catch(pressure)
-  const view = render(designs, new Route(3), designs.runner.theme, looks ? tier() : 'lite', looks)
+  const view = render(designs, new Route(3, current), designs.runner.theme, looks ? tier() : 'lite', looks)
   if (/swiftshader|llvmpipe|software/i.test(gpu(view.canvas)) && !quality.hints.gpu) {
     quality.hints.gpu = 'software'
     quality.choose(setting)
@@ -140,7 +140,7 @@ async function start(role: Role) {
     const author = load(recording),
       other = load(opponent)
     const designs = role === 'runner' ? { runner: author, chaser: other } : { runner: other, chaser: author }
-    const items = new Route(opponent.seed, opponent.setId)
+    const items = new Route(opponent.seed, opponent.setId ?? 'city-1')
     const looks = await photoFor(other.theme.id)
     if (tier() === 'max' && looks) await looks.street?.extras?.().catch(pressure)
     closeMenu()

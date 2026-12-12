@@ -36,6 +36,8 @@ segments.register({ id: 'underpass', group: 0, width: 1.8, surface: 0x2a2a32, cr
 export const sets = new Registry<{ id: string; weights: Record<string, number> }>()
 sets.register({ id: 'city-1', weights: c.route.weights })
 sets.register({ id: 'city-2', weights: { street: 3, pavement: 2, crossing: 2, turn: 2, courtyard: 1, park: 1, underpass: 1 } })
+/** Set for new runs and the scripted recordings. Replays always use the set stored in the recording. */
+export const current = 'city-2'
 /** Metres per segment. */
 export const length = c.route.length
 /** Counter-based random access allows replaying sections in either direction. */
@@ -123,7 +125,7 @@ export class Route {
   /** Make no future sections beyond the adjacent window. */
   constructor(
     readonly seed: number,
-    readonly set = 'city-1',
+    readonly set: string,
   ) {
     this.weights = Object.entries(sets.get(set).weights)
     this.focus(0)

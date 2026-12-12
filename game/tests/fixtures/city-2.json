@@ -1,0 +1,79 @@
+{
+ "set": "city-2",
+ "runner": {
+  "v": 3,
+  "setId": "city-2",
+  "course": 2,
+  "startWallet": 0,
+  "role": "runner",
+  "seed": 11,
+  "cityId": "kyiv",
+  "mapThemeId": "kyiv-day",
+  "cosmetics": {
+   "cap": "standard",
+   "outfit": "street",
+   "shoes": "trainers",
+   "reaction": "steady",
+   "dance": "stride"
+  },
+  "durationTicks": 24000,
+  "inputs": "vAflAwXUHrUCnAKkFKkHBeQNBL0LBdQDBIEEBdwFsALVA9gD2QP4CKUBBfgB1APZAwWMBNEEuAQE+RMVsAK0AZEZBdgCBIkMBYgGBIkDBagPBNEJBaADBMkGBdgFBLkDJaQEBMEPoAOdCQW0CIkDjAMEiQYFkAYE1QUJiA/UAs0CBYwClQOcBjiZBAXMBPEDkAcEtQIJyALUAoEI1AOdBQWQFtAC0QIFmAgEyQTRBPAI1AKVBAnUAwTJAwnUBASBBQWUEgTxB0GsAbgDEQW4AgShBQXMAgTNAgXMAgyVBdgC6QjQBLkECagIGL0CBZgF1ALNA9QB0QIFwArQAo0DCfQBCJ0DBbgHBJkF1ALNAgWgAbABjQMFgAoc5QcJvALQAr0P8AHdAj3kBQSdBQWcBQShBQm4CtECpAUQ3QEJsAMw7QTVAtACiQM=",
+  "result": "chaser",
+  "meta": {
+   "rating": 1000,
+   "depth": 0
+  }
+ },
+ "chaser": {
+  "v": 3,
+  "setId": "city-2",
+  "course": 2,
+  "startWallet": 0,
+  "role": "chaser",
+  "seed": 11,
+  "cityId": "kyiv",
+  "mapThemeId": "kyiv-day",
+  "cosmetics": {
+   "cap": "standard",
+   "outfit": "street",
+   "shoes": "trainers",
+   "reaction": "steady",
+   "dance": "stride"
+  },
+  "durationTicks": 24000,
+  "inputs": "wQisBwTRAwWwFwT5ENQDvQvwEa0HrQfIH9QD2SQF1AME9RgF7AIEmQwElQkEhQMF0AYExRE9pAMEwQYZlA0s2QKJA4ANzQSADQSBAwWQAwSRDIQDkQYFjAahA/QMBMkKBdwMIMkYBYwF0ALRAgXEBgSBBdACzRYdsAPQAs0KBbwC0AOVCc0EvAsEnQUFyALQAqEF0AK9CgXcCgSxBQXcB+QM0QLQAt0PBcwCBLkKjA3BCkHkDwStKaEFzAIE7QctwAcEzQIFiA0MxQIVjAUE",
+  "result": "chaser",
+  "meta": {
+   "rating": 1000,
+   "depth": 0
+  }
+ },
+ "state": {
+  "runner": {
+   "z": 4367.4775000009795,
+   "wallet": 2000,
+   "lastZ": 4362.5,
+   "lean": 0,
+   "knock": 0,
+   "lane": 1,
+   "next": 0,
+   "hit": 0,
+   "taken": 0
+  },
+  "chaser": {
+   "z": 4360.11060000224,
+   "wallet": 1000,
+   "lastZ": 4343.142857142857,
+   "lean": 0,
+   "knock": 0,
+   "lane": -1,
+   "next": 0,
+   "hit": 0,
+   "taken": 1000
+  },
+  "tick": 24000,
+  "result": null,
+  "price": 2000,
+  "immuneUntil": 8340
+ }
+}

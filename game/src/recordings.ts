@@ -1,4 +1,4 @@
-import { Route, sets } from './routes'
+import { Route, sets, current } from './routes'
 import { encode, unpack } from './wire'
 import { courseRevision, pose } from './world'
 import { steer } from './bot'
@@ -60,7 +60,7 @@ export function load(recording: RunRecording) {
 export function create(role: Role, opponent?: RunRecording, seed = 1): RunRecording {
   return {
     v: 3,
-    setId: opponent?.setId ?? 'city-2',
+    setId: opponent?.setId ?? current,
     course: courseRevision,
     startWallet: 0,
     role,
@@ -91,7 +91,7 @@ function scripted(role: Role, seed: number, legacy = false) {
     r.v = 2
     delete r.setId
   }
-  const items = legacy ? course(seed) : new Route(seed, 'city-2')
+  const items = legacy ? course(seed) : new Route(seed, current)
   const a = actor(role === 'runner' ? c.lead : 0)
   if (seed === 27) r.startWallet = c.bribe
   for (let tick = 0; tick < r.durationTicks; tick++) {

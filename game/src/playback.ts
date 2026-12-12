@@ -7,7 +7,7 @@ import { initial, step, course } from './simulation'
 export function playback(r: RunRecording, c: RunRecording) {
   if (r.role !== 'runner' || c.role !== 'chaser' || r.seed !== c.seed || r.v !== c.v || r.setId !== c.setId)
     throw Error('pair')
-  const items = r.v === 2 ? course(r.seed) : new Route(r.seed, r.setId)
+  const items = r.v === 2 ? course(r.seed) : new Route(r.seed, r.setId ?? 'city-1')
   const left = reader(r),
     right = reader(c)
   let state = initial(r.startWallet, c.startWallet)

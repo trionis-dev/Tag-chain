@@ -1,5 +1,7 @@
 import { it, expect } from 'vitest'
-import { Route, length } from '../src/routes'
+import { Route, length, current } from '../src/routes'
+import city1 from './fixtures/city-1.json'
+import city2 from './fixtures/city-2.json'
 import { frame } from '../src/path'
 import { pose } from '../src/world'
 import { initial, step } from '../src/simulation'
@@ -11,12 +13,12 @@ import { Quality, readSetting, writeSetting } from '../src/tier'
 import { action } from '../src/skins/poses'
 
 it('reconstructs every segment independent of traversal order and recycles three slots', () => {
-  const route = new Route(3),
+  const route = new Route(3, 'city-1'),
     slots = [...route.slots]
   const kinds = new Set<string>()
   for (const i of [1, 2, 9, 77, 5, 4, 0, 13, 16, 11, 15, 2]) {
     route.focus(i * length)
-    const copy = new Route(3)
+    const copy = new Route(3, 'city-1')
     copy.focus(i * length)
     expect(route.at(i)).toEqual(copy.at(i))
     expect(slots.includes(route.at(i))).toBe(true)
@@ -26,7 +28,7 @@ it('reconstructs every segment independent of traversal order and recycles three
 })
 for (const kind of ['street', 'crossing', 'pavement', 'turn'])
   it(kind + ' obeys encounter and geometry policy', () => {
-    const r = new Route(3)
+    const r = new Route(3, 'city-1')
     let i = 0
     while (i < 100 && r.typeAt(i).id !== kind) i++
     expect(i).toBeLessThan(100)
@@ -63,12 +65,12 @@ it('v2 fixture stays on the straight course, a recorded catch ends a v3 match', 
     b = create('chaser')
   Object.assign(a, { durationTicks: 93, result: 'chaser' })
   expect(playback(a, b)).toMatchObject({ tick: 93, result: 'chaser' })
-  expect(scriptedRecordings().every((s) => s.durationTicks > 2400 && s.setId === 'city-1')).toBe(true)
+  expect(scriptedRecordings().every((s) => s.durationTicks > 2400 && s.setId === current)).toBe(true)
 })
 it('survives 40 s, caps at 30 min and replays the compressed pair exactly', () => {
   const r = create('runner'),
     c = create('chaser'),
-    route = new Route(r.seed)
+    route = new Route(r.seed, r.setId!)
   let state = initial()
   while (!state.result) {
     const runner = steer(state.runner, 'runner', route, state.tick + 1)
@@ -138,3 +140,10 @@ it('city-2 includes step 2 types and underpass stairs slow in simulation', () =>
   const normal = step(state, u, { runner: [], chaser: [] }, 'runner', 2).state.runner.z - state.runner.z
   expect(slow).toBeLessThan(normal * 0.7)
 })
+for (const [set, f] of [['city-1', city1], ['city-2', city2]] as const)
+  it(set + ' is frozen: its stored fixture pair replays to the recorded state', () => {
+    // city-1.json was recorded with the step 1 code (commit 5937783), city-2.json with the step 2 code (7bba747).
+    const [r, c] = [validate(f.runner), validate(f.chaser)]
+    expect(r.setId).toBe(set)
+    expect(playback(r, c)).toEqual({ ...f.state, result: 'chaser' })
+  })

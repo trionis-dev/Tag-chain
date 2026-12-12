@@ -1,5 +1,5 @@
 import {debug} from './debug'
-import {Route,length} from './routes'
+import {Route,length,current} from './routes'
 import {initial,step} from './simulation'
 import {steer} from './bot'
 import type {render} from './render'
@@ -11,7 +11,7 @@ export function endurance(view:ReturnType<typeof render>){
   }
   if (debug.on)
     debug.endurance = () => {
-      const test = new Route(1)
+      const test = new Route(1, current)
       let run = initial(),
         section = -1
       const samples = []

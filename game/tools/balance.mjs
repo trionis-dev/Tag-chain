@@ -71,7 +71,7 @@ try {
     idleHits: summary(rows.map((r) => r.hits)),
   })
   if (process.argv.includes('--all')) console.table(rows)
-  const { Route, length, sample } = await vite.ssrLoadModule('/src/routes.ts')
+  const { Route, length, sample, current } = await vite.ssrLoadModule('/src/routes.ts')
   const { initial, step } = await vite.ssrLoadModule('/src/simulation.ts')
   const { pose } = await vite.ssrLoadModule('/src/world.ts')
   const mix = {},
@@ -80,7 +80,7 @@ try {
     segments = [],
     earnings = []
   for (let seed = 0; seed < n; seed++) {
-    const route = new Route(seed)
+    const route = new Route(seed, current)
     let cash = 0,
       last = -Infinity
     for (let i = 0; i < 184; i++) {
