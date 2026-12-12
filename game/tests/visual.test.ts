@@ -135,6 +135,19 @@ it('the four max-tier characters together leave room for the street inside the m
   const total = humanNames.reduce((s, n) => s + loadHuman(n).header.indices / 3, 0)
   expect(total).toBeLessThanOrEqual(35000)
 })
+it('the two heroes carry a richer max-tier index list over the same vertices, at most 30,000 triangles each', () => {
+  for (const n of ['mh-runner', 'mh-chaser']) {
+    const d = loadHuman(n)
+    const detail = d.detail!
+    expect(detail.length).toBe(d.header.detail!.indices)
+    expect(d.header.detail!.opaque).toBeLessThanOrEqual(detail.length)
+    let top = 0
+    for (const i of detail) top = Math.max(top, i)
+    expect(top).toBeLessThan(d.header.vertices)
+    expect(detail.length).toBeGreaterThan(d.index.length)
+    expect(detail.length / 3).toBeLessThanOrEqual(30000)
+  }
+})
 
 /** Skin the vertices of both feet on the CPU through a run cycle and measure them against the road. */
 function footReport(n: string, speed: number, steps = 360) {

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type { Pose } from '../look'
+import type { Pose, Tier } from '../look'
 import { pose, type Rig } from '../skins/poses'
 import { Gait, skeleton, styles, type BoneSpec } from './gait'
 
@@ -24,6 +24,8 @@ export interface HumanHeader {
   size: [number, number, number]
   bones: BoneSpec[]
   height: number
+  /** The heroes carry a second, richer index list for the max tier over the same vertices. */
+  detail?: { indices: number; opaque: number }
 }
 /** Split a .bin into its header and typed arrays. Pure, so it runs in tests. */
 export function decode(buffer: ArrayBuffer) {
@@ -45,6 +47,7 @@ export function decode(buffer: ArrayBuffer) {
   const joints = take((o, n) => new Uint8Array(buffer, o, n), v * 4, 1)
   const weights = take((o, n) => new Uint8Array(buffer, o, n), v * 4, 1)
   const index = take((o, n) => new Uint16Array(buffer, o, n), header.indices, 2)
+  const detail = header.detail ? take((o, n) => new Uint16Array(buffer, o, n), header.detail.indices, 2) : null
   const position = new Float32Array(v * 3)
   const normal = new Float32Array(v * 3)
   for (let i = 0; i < v; i++)
@@ -52,29 +55,69 @@ export function decode(buffer: ArrayBuffer) {
       position[i * 3 + a] = header.min[a] + (q[i * 3 + a] / 65535) * header.size[a]
       normal[i * 3 + a] = n8[i * 4 + a] / 127
     }
-  return { header, position, normal, uv, joints, weights, index }
+  return { header, position, normal, uv, joints, weights, index, detail }
 }
 
-export async function loadHuman(name: HumanName, anisotropy = 4) {
+/**
+ * Surface shading of the baked heroes: roughness from the alpha of the normal atlas, ambient occlusion of indirect
+ * light from the alpha of the colour atlas (opaque parts only), cloth sheen where the surface is rough. Files
+ * without these channels (the crowd) keep a uniform roughness.
+ */
+function surface(m: T.MeshStandardMaterial, baked: boolean, occlusion: boolean) {
+  if (!baked) return m
+  m.roughness = 1
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * texture2D( normalMap, vNormalMapUv ).a;')
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <lights_physical_fragment>',
+      '#include <lights_physical_fragment>\n#ifdef USE_SHEEN\nmaterial.sheenColor *= smoothstep( 0.74, 0.88, roughnessFactor );\n#endif',
+    )
+    if (occlusion)
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <aomap_fragment>',
+        `float occ = texture2D( map, vMapUv ).a;
+        reflectedLight.indirectDiffuse *= occ;
+        reflectedLight.indirectSpecular *= occ * occ;
+        #ifdef USE_SHEEN
+        sheenSpecularIndirect *= occ;
+        #endif`,
+      )
+  }
+  m.customProgramCacheKey = () => 'tc-human-' + occlusion
+  return m
+}
+
+export async function loadHuman(name: HumanName, anisotropy = 4, tier: Tier = 'medium') {
   const loader = new T.TextureLoader()
   const [buffer, map, normalMap] = await Promise.all([fetch(url(name + '.bin')).then((r) => r.arrayBuffer()), loader.loadAsync(url(name + '.webp')), loader.loadAsync(url(name + '_n.webp'))])
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = anisotropy
   const d = decode(buffer)
+  // Max tier: the richer index list when the file has one; medium: the first list.
+  const rich = tier === 'max' && d.detail && d.header.detail
+  const index = rich ? d.detail! : d.index
+  const opaque = rich ? d.header.detail!.opaque : d.header.opaque
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.BufferAttribute(d.position, 3))
   g.setAttribute('normal', new T.BufferAttribute(d.normal, 3))
   g.setAttribute('uv', new T.BufferAttribute(d.uv, 2, true))
   g.setAttribute('skinIndex', new T.BufferAttribute(new Uint16Array(d.joints), 4))
   g.setAttribute('skinWeight', new T.BufferAttribute(d.weights, 4, true))
-  g.setIndex(new T.BufferAttribute(d.index, 1))
-  g.addGroup(0, d.header.opaque, 0)
-  g.addGroup(d.header.opaque, d.header.indices - d.header.opaque, 1)
-  const skin = new T.MeshStandardMaterial({ map, normalMap, roughness: 0.82, metalness: 0 })
-  const hair = new T.MeshStandardMaterial({ map, normalMap, roughness: 0.7, metalness: 0, alphaTest: 0.45, alphaToCoverage: true, side: T.DoubleSide })
-  // Stock normal maps at full strength read as noise on a phone screen.
-  skin.normalScale.set(0.7, 0.7)
-  hair.normalScale.set(0.7, 0.7)
+  g.setIndex(new T.BufferAttribute(index, 1))
+  g.addGroup(0, opaque, 0)
+  g.addGroup(opaque, index.length - opaque, 1)
+  const baked = !!d.header.detail
+  const skin = surface(
+    rich ? new T.MeshPhysicalMaterial({ map, normalMap, roughness: 0.82, metalness: 0, sheen: 0.28, sheenRoughness: 0.6, sheenColor: 0xffffff }) : new T.MeshStandardMaterial({ map, normalMap, roughness: 0.82, metalness: 0 }),
+    baked,
+    true,
+  )
+  const hair = surface(new T.MeshStandardMaterial({ map, normalMap, roughness: 0.7, metalness: 0, alphaTest: 0.45, alphaToCoverage: true, side: T.DoubleSide }), baked, false)
+  // Stock normal maps at full strength read as noise on a phone screen; the baked ones are made for it.
+  skin.normalScale.setScalar(baked ? 1 : 0.7)
+  hair.normalScale.setScalar(0.7)
+  // Hair cards seen edge-on catch the sky as a white rim; hair reflects less of it.
+  if (baked) hair.envMapIntensity = 0.45
   const { root, bones } = skeleton(d.header.bones)
   const mesh = new T.SkinnedMesh(g, [skin, hair])
   mesh.frustumCulled = false
@@ -114,7 +157,7 @@ export async function loadHuman(name: HumanName, anisotropy = 4) {
   return {
     root,
     rig,
-    triangles: d.header.indices / 3,
+    triangles: index.length / 3,
     /** World metres per run cycle at a speed: advance the phase by 2π · distance / stride to keep the feet planted. */
     stride: (speed: number) => gait.stride(speed),
     animate: (p: Pose, phase: number, t: number, speed = 11) => {
