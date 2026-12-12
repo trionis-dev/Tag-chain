@@ -34,7 +34,7 @@ PROOF (what counts as done)
 
 RULES
 - Draft PR only. Do not merge, approve, close or delete anything. No force-push, no history rewrite, no other branches.
-- Commit author: the project handle `trionis-dev` or a neutral agent identity. No personal names, emails or account data anywhere (code, commits, PR text, image metadata). No model names in files or commits.
+- Commit author: only the project handle `trionis-dev`. No personal names, emails or account data anywhere (code, commits, PR text, image metadata). No model names in files or commits.
 - Never delete or weaken a test, a budget or a limit to get green. Each changed test gets one line in the report saying why.
 - Fixed 60 Hz deterministic simulation; recordings store inputs only; old recordings still replay or are skipped safely.
 - No real brands, police emblems, banknote designs or real people's likeness. Strings in Ukrainian and English tables.

@@ -37,7 +37,7 @@ git diff --name-only origin/main... -- '*.jpg' '*.png' '*.webp' '*.avif' | xargs
 - **Changed tests:** every changed or deleted test has one line in the report and the reason is a changed rule, not "to get green".
 - **Limits not loosened:** look at `game/tools/budget.mjs`, `game/src/config.ts` and test thresholds. Any bigger limit or smaller check is a stop.
 - **Claims vs diff:** for each line in the report, find the code that does it. "Removed X" must remove code, not add a comment.
-- **Authorship and privacy:** `git log --format='%an %ae' origin/main..` shows only the project handle or a neutral agent identity. No personal names, emails, account data or model names in files, commits or PR text.
+- **Authorship and privacy:** `git log --format='%an %ae' origin/main..` shows only the project handle `trionis-dev`. No personal names, emails, account data or model names in files, commits or PR text.
 - **Rules:** deterministic simulation (no `Date.now`, `Math.random` in the simulation), old recordings still replay, no "ghost" or "coin", strings in both language tables, assets listed in `game/ASSETS.md`.
 
 ## Lessons from earlier reviews

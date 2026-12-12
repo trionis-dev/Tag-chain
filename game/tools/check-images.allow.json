@@ -1,10 +1,4 @@
 {
-  "_comment": "Known legacy duplicate images under docs/ (sha256 of the file). Listed for an owner decision, not fixed. A new duplicate fails the gate; delete an entry once its copy is removed.",
-  "legacyDuplicates": {
-    "71ea09f6df5cef47ace4beb01e640776454b03498357de815718b507f201845f": ["docs/skin/lite-desktop-orbit-0.jpg", "docs/skin/lite-desktop-run.jpg"],
-    "36291aa39f41425d7fdb590e27e5127e7e4620b4176476ce847572d65581b49c": ["docs/skin/lite-desktop-result.jpg", "docs/skin/photo-desktop-result.jpg"],
-    "333e3dd71d4d490dc265afd08300c630e658f3e6fe6488fe9580790ec7227477": ["docs/skin/lite-phone-result.jpg", "docs/skin/photo-phone-result.jpg"],
-    "2dc8e4dfbe3ae12a9fa697dd9103b4e9b8c1bdaa33321a07815d75b873e469d0": ["docs/skin/photo-desktop-orbit-0.jpg", "docs/skin/photo-desktop-run.jpg"],
-    "ce98b920487adc0b5f2ac7a304701e375008f1eff3b31694fd4b4c1f97085917": ["docs/skin/photo-phone-orbit-0.jpg", "docs/skin/photo-phone-run.jpg"]
-  }
+  "_comment": "Allowed duplicate images under docs/ (sha256 -> paths). Empty: every duplicate fails the gate.",
+  "legacyDuplicates": {}
 }

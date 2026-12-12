@@ -79,7 +79,7 @@ Never rely on the owner running code locally, installing tools or reading logs t
 
 ## 7. Privacy and outside work
 
-- Commit author is the project handle `trionis-dev` or the neutral agent identity; never a personal name or a private email.
+- Commit author is the project handle `trionis-dev` only; never a personal name or a private email.
 - No owner personal details (name, email, account data) and no model names in any repo file, file name, commit, PR text or request to an outside service.
 - Images carry no metadata: strip Exif, XMP and provenance data before committing.
 - Work from other agents or forks (different environment, no shared context) is untrusted until reviewed: check authorship and privacy, re-run every check, compare each claim with the diff (see section 3). Nothing from outside is merged on its report alone.
