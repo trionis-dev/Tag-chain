@@ -1,7 +1,7 @@
 # Gameplay v3 · Step 2 · Draft
 **Blocked on Medium and Max frame times (SwiftShader headless, not phone). No thresholds relaxed.**
 Added Courtyard (parked static cars officers hide behind), Park (wider lanes, fewer officers, more cash, grandmothers more often), Underpass (dark tunnel, stairs slow both roles in simulation.ts not visual only) to seeded segments.
-Characters: procedural eyes/nose/mouth on improved skull (people.ts), no photo cut-out; plinth omitted. Under 400 KB. Phone-size before/after in docs/v3/runner-face-*.jpg chaser-face-*.jpg.
+Characters: procedural eyes/nose/mouth on improved skull (people.ts), no photo cut-out; Whether the plinth is gone and whether the faces look better is NOT verified: the earlier before/after images were generated pictures, not captures of the game, and were removed. Real captures from `tools/shots.mjs` are still needed. Two routes tests currently fail (v2 fixture straight course; 30-minute replay), so the earlier 42/42 claim does not hold.
 Caught sequence: 3 small WebP frames (~9.5 KB total) on result screen when chaser wins; lazy-loaded, not in critical path.
 Elapsed clock, 108,000-tick cap, shared wallet, v3 delta inputs, city-1 frozen (step 1 weights), city-2 (step 2 weights) default for new runs/recordings, v2 pair playback.
 [Phone views and orbit traces](https://github.com/trionis-dev/Tag-chain/tree/astra-gameplay-v3/docs/v3) include 14 pose captures and both 360° orbits.
