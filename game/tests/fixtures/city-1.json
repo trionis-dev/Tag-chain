@@ -1,0 +1,79 @@
+{
+ "set": "city-1",
+ "runner": {
+  "v": 3,
+  "setId": "city-1",
+  "course": 2,
+  "startWallet": 0,
+  "role": "runner",
+  "seed": 11,
+  "cityId": "kyiv",
+  "mapThemeId": "kyiv-day",
+  "cosmetics": {
+   "cap": "standard",
+   "outfit": "street",
+   "shoes": "trainers",
+   "reaction": "steady",
+   "dance": "stride"
+  },
+  "durationTicks": 24000,
+  "inputs": "vAflAwXUHrUCnAKkFPULnAnBCwXUAwSBBAXQBOAD4RIFvBYEzQwF7AmQAZko2QOIHgSNEgWkE7kMzAQMpRMF7AII1QUFuAMEgROQA7ETBYQUnQicCc0DpAXwB9ECJZASOJ0CBaAF5QbgGATNAqEFsAz4DaEFBaQDBNkRgAPlAQWMA6QFnQUpyAjUAaEFBZANBJ0FTcwMBL0GgATBCgXQAgSpBQXgBwjNAimoAgTtBwXEAQSJASWsAugCuQIFwA0EnQKhBbQFBN0HBcwfBA==",
+  "result": "chaser",
+  "meta": {
+   "rating": 1000,
+   "depth": 0
+  }
+ },
+ "chaser": {
+  "v": 3,
+  "setId": "city-1",
+  "course": 2,
+  "startWallet": 0,
+  "role": "chaser",
+  "seed": 11,
+  "cityId": "kyiv",
+  "mapThemeId": "kyiv-day",
+  "cosmetics": {
+   "cap": "standard",
+   "outfit": "street",
+   "shoes": "trainers",
+   "reaction": "steady",
+   "dance": "stride"
+  },
+  "durationTicks": 24000,
+  "inputs": "wQisBwTRAwWwFwT5ENQDiRCkDa0HrQfwEQi9BAWQIAThBwWACwSBKJAGiQMFmBhIwQIFsAgElQkh2An4EdkPBYADnQmEAwSZDAXwBdACoQXsB/0UNfQSzQT0FNACrQLQAkkFrAL0BI0NBaAI7ATRAq0RmAQEgQIF6AUE0QTRArwKBIkNBYgNBO0HBI0DBdwEBPUUBcwCBPkCBcAHzAKlDQWkBQT1FAXUFwTBB9ACrRIF2A/QAtECBbQfBA==",
+  "result": "chaser",
+  "meta": {
+   "rating": 1000,
+   "depth": 0
+  }
+ },
+ "state": {
+  "runner": {
+   "z": 4406.500000000979,
+   "wallet": 2100,
+   "lastZ": 4404.857142857143,
+   "lean": 0,
+   "knock": 0,
+   "lane": -1,
+   "next": 0,
+   "hit": 0,
+   "taken": 0
+  },
+  "chaser": {
+   "z": 4399.2750000022825,
+   "wallet": 1000,
+   "lastZ": 4389.428571428572,
+   "lean": 0,
+   "knock": 0,
+   "lane": -1,
+   "next": 0,
+   "hit": 0,
+   "taken": 1000
+  },
+  "tick": 24000,
+  "result": null,
+  "price": 2000,
+  "immuneUntil": 8146
+ }
+}

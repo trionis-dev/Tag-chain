@@ -1,0 +1,128 @@
+import * as T from 'three'
+import {frame} from '../path'
+/**
+ * Cells of the `cast` atlas (4x4, see tools/make-cast.mjs) and their texture density in tiles per metre
+ * (0 = the whole cell once per face). Neutral fabric cells are tinted per instance.
+ */
+const cells = {
+  plain: 0, jersey: 3, leather: 2.5, twill: 3,
+  ripstop: 3, quilted: 2.2, puffer: 2.4, headscarf: 2.5,
+  tote: 3, net: 0, wool: 3, denim: 4,
+  hair: 4, tweed: 5, newspaper: 0, check: 3.5,
+}
+/** Fabric cell name. */
+export type Cell = keyof typeof cells
+const names = Object.keys(cells) as Cell[]
+
+/** Atlas lookup per instance: cell corner, cell size and density, with tiling and mip selection in the shader. */
+export function atlasMaterial(map: T.Texture | undefined, box: boolean) {
+  const material = new T.MeshLambertMaterial({ map: map ?? null })
+  if (!map) return material
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'attribute vec4 cell;\nvarying vec4 vCell;\nvarying vec2 vPlanar;\n' +
+      shader.vertexShader.replace(
+        '#include <uv_vertex>',
+        `#include <uv_vertex>
+        vCell = cell;
+        vec3 sc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+        ${
+          box
+            ? `vec3 lp = (position + 0.5) * sc;
+        vec3 an = abs(normal);
+        vPlanar = an.x > 0.5 ? lp.zy : an.y > 0.5 ? lp.xz : lp.xy;`
+            : 'vPlanar = uv * vec2(3.1416 * sc.x, 1.5708 * sc.y);'
+        }`,
+      )
+    shader.fragmentShader =
+      'varying vec4 vCell;\nvarying vec2 vPlanar;\n' +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `float inset = 1.5 / 512.0;
+        float span = vCell.z - 2.0 * inset;
+        vec2 q = vCell.w > 0.0 ? vPlanar * vCell.w : vMapUv;
+        vec2 f = vCell.w > 0.0 ? fract(q) : clamp(q, 0.0, 1.0);
+        vec4 sampledDiffuseColor = textureGrad(map, vCell.xy + inset + f * span, dFdx(q) * span, dFdy(q) * span);
+        diffuseColor *= sampledDiffuseColor;`,
+      )
+  }
+  return material
+}
+/** Allocate one reusable instance buffer. */
+export function batch(scene: T.Scene, geometry: T.BufferGeometry, material: T.Material, capacity: number) {
+  const mesh = new T.InstancedMesh(geometry, material, capacity)
+  mesh.frustumCulled = false
+  mesh.visible=false
+  mesh.count = 0
+  scene.add(mesh)
+  const cellAttr = new T.InstancedBufferAttribute(new Float32Array(capacity * 4), 4)
+  geometry.setAttribute('cell', cellAttr)
+  let path:ReturnType<typeof frame>|undefined
+  const part = new T.Object3D(),
+    tint = new T.Color()
+  return {
+    mesh,
+    turn(p:ReturnType<typeof frame>){path=p},
+    put(x: number, y: number, z: number, w: number, h: number, d: number, color: number, cell: Cell = 'plain', roll = 0, pitch = 0,yaw=0) {
+      if (mesh.count >= capacity) return
+      const p=path?.(x,-z)
+      part.position.set(p?.x??x, y, p?.z??z)
+      part.scale.set(w, h, d)
+      part.rotation.set(pitch, (p?.yaw??0)+yaw, roll,"YXZ")
+      part.updateMatrix()
+      const i = names.indexOf(cell)
+      cellAttr.setXYZW(mesh.count, (i % 4) * 0.25, 0.75 - Math.floor(i / 4) * 0.25, 0.25, cells[cell])
+      mesh.setMatrixAt(mesh.count, part.matrix)
+      mesh.setColorAt(mesh.count++, tint.setHex(color))
+    },
+    flush() {
+      mesh.visible=mesh.count>0
+      mesh.instanceMatrix.needsUpdate = true
+      cellAttr.needsUpdate = true
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    },
+  }
+}
+/** Crop the fictional bundle sheet. */
+export function bundleGeometry() {
+  const box = new T.BoxGeometry()
+  const uv = box.getAttribute('uv')
+  for (let i = 0; i < uv.count; i++) {
+    const face = Math.floor(i / 4)
+    uv.setXY(i, (face < 2 || face > 3 ? 0.51 : 0.01) + uv.getX(i) * 0.48, 0.51 + uv.getY(i) * 0.48)
+  }
+  return box
+}
+
+
+/** Clothing taken from the owner's reference sheets (colours measured on the back views, lifted for the grey fabric cells). */
+interface Look {
+  legs: [number, Cell]
+  legW: number
+  shoes: [number, Cell]
+  coat: [number, Cell]
+  /** Coat hem height; long coats get a flared lower part. */
+  hem: number
+  /** Garment seen in the open front of the coat. */
+  inner?: [number, Cell]
+  skirt?: [number, Cell]
+  hair: number
+  collar: number
+}
+/** Wardrobe by obstacle id. */
+export const looks: Record<string, Look> = {
+  // ref-police-a: black leather jacket open over a grey zip hoodie, grey tracksuit trousers, white trainers.
+  leather: { legs: [0xa1a5ae, 'jersey'], legW: 0.2, shoes: [0xf0f0f2, 'leather'], coat: [0x3a3e46, 'leather'], hem: 0.86, inner: [0x9da2ab, 'jersey'], hair: 0x4a3a30, collar: 0.1 },
+  // ref-police-b: beige knee-length coat over a navy jumper, dark trousers, brown boots, tweed flat cap, newspaper.
+  cap: { legs: [0x3c3d4a, 'denim'], legW: 0.2, shoes: [0x5e4034, 'leather'], coat: [0xccb7a0, 'twill'], hem: 0.5, inner: [0x2e3342, 'jersey'], hair: 0x3d2e28, collar: 0.1 },
+  // ref-police-navy: navy soft-shell jacket with a high collar, black belt, charcoal cargo trousers, black boots.
+  navy: { legs: [0x46424a, 'twill'], legW: 0.2, shoes: [0x323135, 'leather'], coat: [0x2a3548, 'ripstop'], hem: 0.84, hair: 0x4a3a30, collar: 0.17 },
+  // ref-granny-a: long dark green quilted coat, floral skirt edge, black tights, floral headscarf, checked tote.
+  scarf: { legs: [0x2a2426, 'jersey'], legW: 0.15, shoes: [0x2e2e30, 'leather'], coat: [0x445a5a, 'quilted'], hem: 0.44, skirt: [0x8a7078, 'headscarf'], hair: 0xd8d4d0, collar: 0.1 },
+  // ref-granny-b: brown wool coat over a grey cardigan, dark check skirt, maroon beret, glasses, string bag.
+  beret: { legs: [0x302220, 'jersey'], legW: 0.15, shoes: [0x2a2626, 'leather'], coat: [0x84604e, 'wool'], hem: 0.46, inner: [0xa8a8ac, 'jersey'], skirt: [0xffffff, 'check'], hair: 0xc8c4c0, collar: 0.1 },
+  // ref-woman-a: beige belted trench, blue jeans, brown Chelsea boots, brown ponytail, brown leather handbag.
+  trench: { legs: [0x4a6e96, 'denim'], legW: 0.17, shoes: [0x5e3a2e, 'leather'], coat: [0xdcc6a8, 'twill'], hem: 0.56, inner: [0xcfc2b4, 'jersey'], hair: 0x5a3a28, collar: 0.1 },
+  // ref-woman-b: red puffer jacket, dark trousers, white trainers, short brown hair, two shopping bags.
+  puffer: { legs: [0x3a3a48, 'denim'], legW: 0.17, shoes: [0xececf0, 'leather'], coat: [0xd23a4a, 'puffer'], hem: 0.84, hair: 0x4e3626, collar: 0.13 },
+}

@@ -3,12 +3,23 @@ import type { load } from './recordings'
 import type { Actor, Item } from './simulation'
 import type { MapTheme } from './registry'
 
-/** Graphics tier. Lite is the flat look; medium and high draw photo looks when a theme provides one. */
-export type Tier = 'lite' | 'medium' | 'high'
+/** Graphics tier. Lite is the flat look; medium and max draw photo looks when a theme provides one. */
+export type Tier = 'lite' | 'medium' | 'max'
 /** Resolved recording content: theme, equipment and character definition. */
 export type Design = ReturnType<typeof load>
 /** Animation states every character look supports. Flee-react and win-dance may fall back to run. */
-export type Pose = 'run' | 'jump' | 'slide' | 'flee-react' | 'win-dance'
+export type Pose =
+  | 'lean'
+  | 'stumble'
+  | 'fall'
+  | 'rise'
+  | 'stop'
+  | 'caught'
+  | 'run'
+  | 'jump'
+  | 'slide'
+  | 'flee-react'
+  | 'win-dance'
 
 /** A character in the scene. Local -Z is forward. Slots are attachment points for cosmetics. */
 export interface Model {
@@ -24,6 +35,14 @@ export interface Street {
 }
 /** Downloaded art for a city. Build may set fog, lights, environment and tone mapping on its scene and renderer. */
 export interface StreetLook {
+  extras?: () => Promise<void>
+  normal?: T.Texture
+  tiles?: T.Texture
+  asphalt?: T.Texture
+  paving?: T.Texture
+  facades?: T.Texture
+  detail?: (name: string) => Promise<T.Texture>
+  faces?: T.Texture
   cash?: T.Texture
   /** Fabric and pattern atlas of the officers and pedestrians (`cast`). */
   cast?: T.Texture

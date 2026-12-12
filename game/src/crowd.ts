@@ -1,132 +1,22 @@
+import {frame,width} from './path'
+import {Route,length} from './routes'
+import {skull,faceMaterial} from './skins/anatomy'
 import * as T from 'three'
 import { content } from './content'
 import { config as c } from './config'
 import { pose, type Item } from './world'
 import type { Obstacle } from './registry'
 
-/**
- * Cells of the `cast` atlas (4x4, see tools/make-cast.mjs) and their texture density in tiles per metre
- * (0 = the whole cell once per face). Neutral fabric cells are tinted per instance.
- */
-const cells = {
-  plain: 0, jersey: 3, leather: 2.5, twill: 3,
-  ripstop: 3, quilted: 2.2, puffer: 2.4, headscarf: 2.5,
-  tote: 3, net: 0, wool: 3, denim: 4,
-  hair: 4, tweed: 5, newspaper: 0, check: 3.5,
-}
-type Cell = keyof typeof cells
-const names = Object.keys(cells) as Cell[]
-
-/** Atlas lookup per instance: cell corner, cell size and density, with tiling and mip selection in the shader. */
-function atlasMaterial(map: T.Texture | undefined, box: boolean) {
-  const material = new T.MeshLambertMaterial({ map: map ?? null })
-  if (!map) return material
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader =
-      'attribute vec4 cell;\nvarying vec4 vCell;\nvarying vec2 vPlanar;\n' +
-      shader.vertexShader.replace(
-        '#include <uv_vertex>',
-        `#include <uv_vertex>
-        vCell = cell;
-        vec3 sc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
-        ${
-          box
-            ? `vec3 lp = (position + 0.5) * sc;
-        vec3 an = abs(normal);
-        vPlanar = an.x > 0.5 ? lp.zy : an.y > 0.5 ? lp.xz : lp.xy;`
-            : 'vPlanar = uv * vec2(3.1416 * sc.x, 1.5708 * sc.y);'
-        }`,
-      )
-    shader.fragmentShader =
-      'varying vec4 vCell;\nvarying vec2 vPlanar;\n' +
-      shader.fragmentShader.replace(
-        '#include <map_fragment>',
-        `float inset = 1.5 / 512.0;
-        float span = vCell.z - 2.0 * inset;
-        vec2 q = vCell.w > 0.0 ? vPlanar * vCell.w : vMapUv;
-        vec2 f = vCell.w > 0.0 ? fract(q) : clamp(q, 0.0, 1.0);
-        vec4 sampledDiffuseColor = textureGrad(map, vCell.xy + inset + f * span, dFdx(q) * span, dFdy(q) * span);
-        diffuseColor *= sampledDiffuseColor;`,
-      )
-  }
-  return material
-}
-function batch(scene: T.Scene, geometry: T.BufferGeometry, material: T.Material, capacity: number) {
-  const mesh = new T.InstancedMesh(geometry, material, capacity)
-  mesh.frustumCulled = false
-  mesh.count = 0
-  scene.add(mesh)
-  const cellAttr = new T.InstancedBufferAttribute(new Float32Array(capacity * 4), 4)
-  geometry.setAttribute('cell', cellAttr)
-  const part = new T.Object3D(),
-    tint = new T.Color()
-  return {
-    mesh,
-    put(x: number, y: number, z: number, w: number, h: number, d: number, color: number, cell: Cell = 'plain', roll = 0, pitch = 0) {
-      if (mesh.count >= capacity) return
-      part.position.set(x, y, z)
-      part.scale.set(w, h, d)
-      part.rotation.set(pitch, 0, roll)
-      part.updateMatrix()
-      const i = names.indexOf(cell)
-      cellAttr.setXYZW(mesh.count, (i % 4) * 0.25, 0.75 - Math.floor(i / 4) * 0.25, 0.25, cells[cell])
-      mesh.setMatrixAt(mesh.count, part.matrix)
-      mesh.setColorAt(mesh.count++, tint.setHex(color))
-    },
-    flush() {
-      mesh.instanceMatrix.needsUpdate = true
-      cellAttr.needsUpdate = true
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
-    },
-  }
-}
-function bundleGeometry() {
-  const box = new T.BoxGeometry()
-  const uv = box.getAttribute('uv')
-  for (let i = 0; i < uv.count; i++) {
-    const face = Math.floor(i / 4)
-    uv.setXY(i, (face < 2 || face > 3 ? 0.51 : 0.01) + uv.getX(i) * 0.48, 0.51 + uv.getY(i) * 0.48)
-  }
-  return box
-}
+import {batch,atlasMaterial,bundleGeometry,looks,type Cell} from './skins/cast'
 const clamp = (x: number) => Math.max(0, Math.min(1, x))
 
-/** Clothing taken from the owner's reference sheets (colours measured on the back views, lifted for the grey fabric cells). */
-interface Look {
-  legs: [number, Cell]
-  legW: number
-  shoes: [number, Cell]
-  coat: [number, Cell]
-  /** Coat hem height; long coats get a flared lower part. */
-  hem: number
-  /** Garment seen in the open front of the coat. */
-  inner?: [number, Cell]
-  skirt?: [number, Cell]
-  hair: number
-  collar: number
-}
-const looks: Record<string, Look> = {
-  // ref-police-a: black leather jacket open over a grey zip hoodie, grey tracksuit trousers, white trainers.
-  leather: { legs: [0xa1a5ae, 'jersey'], legW: 0.2, shoes: [0xf0f0f2, 'leather'], coat: [0x3a3e46, 'leather'], hem: 0.86, inner: [0x9da2ab, 'jersey'], hair: 0x4a3a30, collar: 0.1 },
-  // ref-police-b: beige knee-length coat over a navy jumper, dark trousers, brown boots, tweed flat cap, newspaper.
-  cap: { legs: [0x3c3d4a, 'denim'], legW: 0.2, shoes: [0x5e4034, 'leather'], coat: [0xccb7a0, 'twill'], hem: 0.5, inner: [0x2e3342, 'jersey'], hair: 0x3d2e28, collar: 0.1 },
-  // ref-police-navy: navy soft-shell jacket with a high collar, black belt, charcoal cargo trousers, black boots.
-  navy: { legs: [0x46424a, 'twill'], legW: 0.2, shoes: [0x323135, 'leather'], coat: [0x2a3548, 'ripstop'], hem: 0.84, hair: 0x4a3a30, collar: 0.17 },
-  // ref-granny-a: long dark green quilted coat, floral skirt edge, black tights, floral headscarf, checked tote.
-  scarf: { legs: [0x2a2426, 'jersey'], legW: 0.15, shoes: [0x2e2e30, 'leather'], coat: [0x445a5a, 'quilted'], hem: 0.44, skirt: [0x8a7078, 'headscarf'], hair: 0xd8d4d0, collar: 0.1 },
-  // ref-granny-b: brown wool coat over a grey cardigan, dark check skirt, maroon beret, glasses, string bag.
-  beret: { legs: [0x302220, 'jersey'], legW: 0.15, shoes: [0x2a2626, 'leather'], coat: [0x84604e, 'wool'], hem: 0.46, inner: [0xa8a8ac, 'jersey'], skirt: [0xffffff, 'check'], hair: 0xc8c4c0, collar: 0.1 },
-  // ref-woman-a: beige belted trench, blue jeans, brown Chelsea boots, brown ponytail, brown leather handbag.
-  trench: { legs: [0x4a6e96, 'denim'], legW: 0.17, shoes: [0x5e3a2e, 'leather'], coat: [0xdcc6a8, 'twill'], hem: 0.56, inner: [0xcfc2b4, 'jersey'], hair: 0x5a3a28, collar: 0.1 },
-  // ref-woman-b: red puffer jacket, dark trousers, white trainers, short brown hair, two shopping bags.
-  puffer: { legs: [0x3a3a48, 'denim'], legW: 0.17, shoes: [0xececf0, 'leather'], coat: [0xd23a4a, 'puffer'], hem: 0.84, hair: 0x4e3626, collar: 0.13 },
-}
-
 /** Batches and the person builder shared by the run and the cast preview (tools/cast.html). */
-export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T.Texture) {
+export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T.Texture,faces?:T.Texture,tier="medium") {
   const atlas = photo ? cast : undefined
   const blocks = batch(scene, new T.BoxGeometry(), atlasMaterial(atlas, true), 1400)
-  const curves = photo ? batch(scene, new T.SphereGeometry(0.5, 10, 7), atlasMaterial(atlas, false), 420) : blocks
+  const curves = photo ? batch(scene, new T.SphereGeometry(0.5, 6, 4), atlasMaterial(atlas, false), 420) : blocks
+  const headMat=faces?faceMaterial(faces):new T.MeshLambertMaterial()
+  const heads=batch(scene,skull(14,10),headMat,48)
   const money = batch(scene, bundleGeometry(), new T.MeshBasicMaterial({ map: map ?? null }), 8)
   const add = blocks.put,
     round = curves.put
@@ -136,7 +26,10 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
    * One person facing +z (f = 1) or -z (f = -1). Walk is the stride phase, lean the officer's warning,
    * swing 0..1 the bag swing of a helper, fall the knock-down.
    */
+  let camera:{x:number;z:number}|undefined, transform:ReturnType<typeof frame>|undefined, origin=0
   function person(def: Obstacle, x: number, z: number, walk: number, lean: number, swing = 0, fall = 0, f = 1) {
+    const location=transform?.(x,-z)
+    if(camera&&location&&Math.hypot(location.x-camera.x,location.z-camera.z)<1.55)return
     const { id } = def
     const look = looks[id]
     const police = def.kind === 'officer'
@@ -146,30 +39,44 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
     const angle = -lean * 0.24 - fall * 0.55
     const [coat, coatCell] = look.coat
     const at = (dz: number) => z + f * dz
+    if(Math.abs(-z-origin)>(tier==='max'?25:14)){
+      round(body,1.14,z,.61,.92,.44,coat,coatCell,angle)
+      round(head,1.69,z,.235,.31,.23,skin)
+      round(head,1.78,z,.255,.19,.27,look.hair)
+      for(const s of [-1,1])round(body+s*.26,1.15,z,.15,.78,.18,coat,coatCell,s*.11,s*.26*Math.sin(walk))
+      if(lean)add(head+lean*.27,2.13,z,.25,.09,.11,0xffbf22)
+      for(const s of [-1,1])round(x+s*.115,.46,z,.21,1,.26,look.legs[0],look.legs[1],0,s*.22*Math.sin(walk))
+      return
+    }
     // Legs and shoes.
     for (const s of [-1, 1]) {
       const stride = s * Math.sin(walk) * 0.36
-      add(x + s * 0.12, 0.5, at(stride * 0.41), look.legW, 0.91, look.legW * 1.25, look.legs[0], look.legs[1], s * 0.04, f * stride)
-      add(x + s * 0.12, 0.08, at(stride * 0.8 + 0.06), look.legW + 0.03, 0.15, 0.34, look.shoes[0], look.shoes[1])
+      round(x + s * 0.12, 0.5, at(stride * 0.41), look.legW*1.18, 1.06, look.legW * 1.25, look.legs[0], look.legs[1], s * 0.04, f * stride)
+      const toe = at(stride * 0.8 + 0.07)
+      round(x + s * 0.12, 0.075, toe, look.legW * 0.92, 0.13, 0.3, look.shoes[0], look.shoes[1])
+      add(x + s * 0.12, 0.012, toe, look.legW * 0.85, 0.024, 0.28, 0x232326)
     }
     // Coat or jacket from the hem to the shoulders; long coats flare below the waist.
     const long = look.hem < 0.7
     const bodyTop = 1.5 - Math.abs(fall) * 0.3
-    add(body, (look.hem + bodyTop) / 2, z, 0.58, bodyTop - look.hem, 0.38, coat, coatCell, angle)
-    if (long) add(body, (look.hem + 0.92) / 2, z, 0.64, 0.92 - look.hem, 0.43, coat, coatCell, angle)
-    if (look.skirt) add(body, look.hem - 0.05, z, 0.56, 0.12, 0.36, look.skirt[0], look.skirt[1])
-    round(body, 1.38, z, 0.64, 0.31, 0.42, coat, coatCell, angle)
+    round(body,(look.hem+bodyTop)/2,z,.57,(bodyTop-look.hem)*1.24,.39,coat,coatCell,angle)
+    if (long) round(body, (look.hem + 0.92) / 2, z, 0.565, 1.12 - look.hem, 0.39, coat, coatCell, angle)
+    if (look.skirt) round(body, look.hem - 0.05, z, 0.49, 0.19, 0.34, look.skirt[0], look.skirt[1])
+    round(body, 1.38, z, 0.54, 0.31, 0.37, coat, coatCell, angle)
     add(head, top - 0.21, z, 0.3, look.collar, 0.3, coat, coatCell, angle)
     if (look.inner) add(body, 1.15, at(0.19), 0.2, 0.6, 0.02, look.inner[0], look.inner[1], angle)
     // Head, hair and face.
-    round(head, top, z, 0.34, 0.42, 0.36, skin, 'plain', angle)
-    round(head, top + 0.1, at(-0.04), 0.38, 0.32, 0.38, look.hair, 'hair')
-    for (const s of [-1, 1]) add(head + s * 0.07, top + 0.016, at(0.17), 0.036, 0.03, 0.025, dark)
+    const faceId=2+['leather','cap','navy','scarf','beret','trench','puffer'].indexOf(id)
+    heads.put(head,top,z,.24,.31,.25,faces?0xffffff:skin,'plain',angle,0,f>0?Math.PI:0)
+    heads.mesh.geometry.getAttribute('cell').setXY(heads.mesh.count-1,faceId%3,2-Math.floor(faceId/3))
+    round(head,top+.068,at(-.048),.257,.224,.198,look.hair,'hair')
+    if(!faces)for(const s of [-1,1]) add(head+s*.047,top+.013,at(.114),.023,.018,.02,dark)
     // Left arm (and, for officers, the right one) swings with the stride.
     const arm = (s: number) => {
       const stride = s * Math.sin(walk) * 0.36
-      add(body + s * 0.355, 1.14, at(-stride * 0.26), 0.16, 0.66, 0.2, coat, coatCell, s * 0.13, -f * stride)
-      round(body + s * 0.39, 0.82, at(-stride * 0.5), 0.15, 0.17, 0.17, skin)
+      round(body + s * 0.294, 1.14, at(-stride * 0.26), 0.174, 0.76, 0.2, coat, coatCell, s * 0.13, -f * stride)
+      round(body+s*.34,.82,at(-stride*.5),.09,.135,.11,skin)
+      for(let j=0;j<4;j++)add(body+s*.34,.758,at(-stride*.5+(j-1.5)*.021),.032,.073,.018,skin)
     }
     arm(-1)
     if (police) {
@@ -182,7 +89,7 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
         add(body + 0.035, 1.15, at(0.195), 0.012, 0.56, 0.01, 0x9a9ea6)
       }
       if (id === 'cap') {
-        round(head, top + 0.17, at(0.02), 0.44, 0.16, 0.48, 0x6a645c, 'tweed')
+        round(head, top + 0.17, at(0.02), 0.305, 0.126, 0.31, 0x6a645c, 'tweed')
         add(head, top + 0.13, at(0.21), 0.34, 0.03, 0.14, 0x5e5850, 'tweed', 0, 0.2 * f)
         add(body - 0.3, 1.12, z, 0.1, 0.34, 0.3, 0xffffff, 'newspaper')
       }
@@ -199,31 +106,31 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
     }
     // Pedestrian details seen from the back and in the orbit.
     if (id === 'scarf') {
-      round(head, top + 0.06, at(-0.09), 0.44, 0.44, 0.42, 0xffffff, 'headscarf')
+      round(head, top + 0.06, at(-0.09), 0.31, 0.34, 0.32, 0xffffff, 'headscarf')
       add(head, top - 0.21, at(0.14), 0.14, 0.1, 0.08, 0xffffff, 'headscarf', 0.4)
       add(head, top - 0.27, at(-0.17), 0.34, 0.3, 0.04, 0xffffff, 'headscarf', 0, -0.25 * f)
       round(head, top + 0.06, at(0.13), 0.24, 0.07, 0.06, look.hair, 'hair')
     }
     if (id === 'beret') {
-      round(head, top + 0.2, at(-0.02), 0.48, 0.15, 0.48, 0x8a4c5e, 'wool', 0.16)
+      round(head, top + 0.2, at(-0.02), 0.31, 0.13, 0.31, 0x8a4c5e, 'wool', 0.16)
       for (const s of [-1, 1]) add(head + s * 0.075, top + 0.016, at(0.185), 0.09, 0.06, 0.01, 0x3a2a2a)
       add(body - 0.38, 0.98, z, 0.14, 0.26, 0.3, 0x3c3030, 'leather')
       add(body - 0.3, 1.25, z, 0.03, 0.5, 0.03, 0x2c2222, 'plain', 0.2)
     }
     if (id === 'trench') {
-      add(body, 1.06, z, 0.62, 0.07, 0.42, 0xc6af90, 'twill', angle)
+      add(body, 1.06, z, 0.51, 0.06, 0.34, 0xc6af90, 'twill', angle)
       add(body, 1.36, at(-0.2), 0.56, 0.2, 0.03, coat, coatCell, angle)
       for (const s of [-1, 1]) for (let j = 0; j < 3; j++) add(body + s * 0.1, 1.28 - j * 0.16, at(0.195), 0.035, 0.035, 0.01, 0x4a3628)
       round(head, top - 0.18, at(-0.2), 0.12, 0.34, 0.1, look.hair, 'hair')
     }
-    if (id === 'puffer') round(head, top + 0.03, at(-0.05), 0.42, 0.4, 0.42, look.hair, 'hair')
+    if (id === 'puffer') round(head, top + 0.03, at(-0.05), 0.27, 0.27, 0.25, look.hair, 'hair')
     // The right arm carries the bag. Swing lifts it in an arc from the shoulder, out to head height.
     const theta = swing > 0 ? 2.2 * Math.pow(swing, 0.7) : 0.12 * Math.sin(walk)
     const px = body + 0.36,
       py = 1.36 - Math.abs(fall) * 0.3
     const dx = Math.sin(theta),
       dy = -Math.cos(theta)
-    add(px + dx * 0.33, py + dy * 0.33, z, 0.15, 0.66, 0.2, coat, coatCell, theta)
+    round(px + dx * 0.33, py + dy * 0.33, z, 0.166, 0.77, 0.19, coat, coatCell, theta)
     const hx = px + dx * 0.68,
       hy = py + dy * 0.68
     round(hx, hy, z, 0.15, 0.17, 0.17, skin)
@@ -251,31 +158,50 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
     person,
     add,
     money,
-    begin() {
+    begin(path?:ReturnType<typeof frame>,eye?:{x:number;z:number},at=0) {
+      camera=eye;transform=path;origin=at
+      heads.mesh.count=0
+      if(path)for(const b of [blocks,curves,money,heads])b.turn(path)
       blocks.mesh.count = curves.mesh.count = money.mesh.count = 0
     },
     end() {
       blocks.flush()
       curves.flush()
       money.flush()
+      heads.flush()
     },
   }
 }
 /** One shared animated cast for both street looks, batched by material: three draw calls for everyone. */
-export function crowd(scene: T.Scene, items: Item[], photo: boolean, map?: T.Texture, cast?: T.Texture) {
-  const { person, add, money, begin, end } = people(scene, photo, map, cast)
+export function crowd(scene: T.Scene, route:Route, photo: boolean, map?: T.Texture, cast?: T.Texture,faces?:T.Texture,tier="medium") {
+  const { person, add, money, begin, end } = people(scene, photo, map, cast,faces,tier)
   const cream = 0xffecd4
-  return (z: number, next: number, tick: number) => {
-    begin()
+  return (z: number, next: number, tick: number,eye:{x:number;z:number}) => {
+    begin(frame(route,z),eye,z)
+    const items=route.slots.flatMap(s=>s.items)
     const time = tick / c.hz
     for (let j = 0; j < items.length; j++) {
       const item = items[j],
         dz = item.z - z
-      if (dz < -9 || dz > 57) continue
+      if (dz < -7 || dz > (tier==='max'?67:tier==='medium'?39:31)) continue
       const { lane, lean, slide, age, open } = pose(item, tick)
-      const x = (lane + slide) * c.lane
+      const x = (lane + slide) * width(route,item.z)
+      if(item.vehicle||item.obstacle.id==='car'){
+       const d=-item.z
+       const vehicle=frame(route,z)(x,item.z)
+       if(Math.abs(x)<8&&Math.hypot(eye.x-vehicle.x,eye.z-vehicle.z)>1.7){
+        add(x,.58,d,2.52,.62,1.42,item.obstacle.color)
+        add(x-.1,1.12,d,1.48,.57,1.32,0x213341)
+        add(x-.1,1.43,d,1.5,.1,1.33,item.obstacle.color)
+        for(const s of [-1,1]){
+          add(x+s*.85,.31,d+.64,.63,.63,.23,0x151825)
+          add(x+s*1.1,.66,d+.72,.24,.16,.03,s===1?0xffef99:0xff3527)
+        }
+       }
+       continue
+      }
       if (item.obstacle.kind === 'cash') {
-        if (j >= next) {
+        if (item.z > next) {
           const y = 0.86 + 0.13 * Math.sin(time * 4)
           money.put(x, y, -item.z, 0.97, 0.27, 0.54, map ? 0xffffff : item.obstacle.color, 'plain', 0, 0.68)
           if (!map) add(x, y, -item.z, 0.16, 0.29, 0.57, cream, 'plain', 0, 0.68)
@@ -300,12 +226,14 @@ export function crowd(scene: T.Scene, items: Item[], photo: boolean, map?: T.Tex
       }
     }
     // Walkers on both pavements: the right side walks away from the camera (backs visible), the left towards it.
+    const section=route.typeAt(Math.floor(z/length))
+    const count=Math.max(2,section.crowd+(tier==='max'?1:-1))
     for (const side of [-1, 1])
-      for (let n = 0; n < 4; n++) {
-        const along = n * 15 + side * time * 1.08 + side * 4
-        const pos = along + 60 * Math.ceil((z - 8 - along) / 60)
+      for (let n = 0; n < count; n++) {
+        const along = n * 46/count + side * time * 1.08 + side * 4
+        const pos = along + 46 * Math.ceil((z - 6 - along) / 46)
         const def = content.obstacles.get(['scarf', 'beret', 'trench', 'puffer'][(n + side + 1) % 4])
-        person(def, side * 5.65, -pos, time * 6 + n, 0, 0, 0, -side)
+        person(def, side * (section.id==="pavement"?3:5.65), -pos, time * 6 + n, 0, 0, 0, -side)
       }
     end()
   }

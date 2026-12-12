@@ -1,4 +1,7 @@
-import { config as c } from './config'
+import { config } from './config'
+/** Frozen timing and economy for revision 2 playback. */
+export const classic = { ...config, seconds: 40 }
+const c = classic
 import { content } from './content'
 import type { Obstacle } from './registry'
 
@@ -6,6 +9,9 @@ import type { Obstacle } from './registry'
 export interface Item {
   z: number
   lane: number
+  vehicle?: boolean
+  traffic?: number
+  repeat?: number
   obstacle: Obstacle
   moves?: { tick: number; lane: number }[]
   strike?: number
@@ -13,6 +19,28 @@ export interface Item {
 }
 /** Lane, warning direction and remaining time of a pavement intervention. */
 export function pose(item: Item, tick: number) {
+  if (item.traffic !== undefined) {
+    const t = (((tick - item.traffic) % 210) + 210) % 210
+    const x = (t - 75) / 36
+    const lane = Math.floor(x + 0.5)
+    return {
+      lane,
+      lean: t % 36 >= 0 && x - lane >= -0.25 ? 1 : 0,
+      slide: x - lane,
+      age: -Infinity,
+      open: Math.abs(lane) > 1,
+    }
+  }
+  if (item.repeat !== undefined && tick >= item.repeat) {
+    const start = item.moves?.at(-1)?.lane ?? item.lane
+    const cycle = [-1, 0, 1, 0],
+      elapsed = tick - item.repeat
+    const i = (cycle.indexOf(start) + Math.floor(elapsed / 90)) % 4
+    const phase = elapsed % 90,
+      lane = cycle[i]
+    const slide = elapsed < 90 ? 0 : (cycle[(i + 3) % 4] - lane) * Math.max(0, 1 - phase / 9)
+    return { lane, lean: phase >= 63 ? cycle[(i + 1) % 4] - lane : 0, slide, age: Infinity, open: false }
+  }
   let lane = item.lane,
     lean = 0,
     slide = 0
@@ -45,7 +73,11 @@ export function generate(seed: number) {
   const slot = (c.cash.last - c.cash.first) / count
   for (let i = 0; i < count; i++) {
     const t = c.cash.first + slot * (i + random() * c.cash.jitter)
-    items.push({ z: c.lead + t * c.speed.runner, lane: Math.floor(random() * 3) - 1, obstacle: content.obstacles.get('bundle') })
+    items.push({
+      z: c.lead + t * c.speed.runner,
+      lane: Math.floor(random() * 3) - 1,
+      obstacle: content.obstacles.get('bundle'),
+    })
   }
   const bundles = items.slice()
   let helpRow = 0

@@ -1,19 +1,22 @@
+import { Route, sets, current } from './routes'
+import { encode, unpack } from './wire'
 import { courseRevision, pose } from './world'
 import { steer } from './bot'
-import { config as c, limit } from './config'
+import { config as c, capTicks } from './config'
 import { content, defaults, home } from './content'
 import { advance, actor, course } from './simulation'
 import type { Action, Role, RunRecording, Slot } from './types'
 /** Add a version branch converting older fields before returning the current shape. */
 export function migrate(recording: RunRecording): RunRecording {
-  if (recording.v === 2) return recording
+  if (recording.v === 2 || recording.v === 3) return recording
   throw Error(String(recording.v))
 }
 const roles: unknown[] = ['runner', 'chaser']
 /** Check an untrusted value at a storage or network boundary and migrate it. Throws when it is not a recording. */
 export function validate(data: unknown): RunRecording {
   if (typeof data !== 'object' || data === null) throw Error('recording')
-  const r = migrate(data as RunRecording)
+  const r = migrate(unpack(data as RunRecording))
+  if (r.v === 3) sets.get(r.setId ?? '')
   // Inputs only replay on the course they were played on. Older revisions cannot be migrated, only skipped.
   if ((r.course ?? 1) !== courseRevision) throw Error('course ' + String(r.course ?? 1))
   const ok =
@@ -27,6 +30,8 @@ export function validate(data: unknown): RunRecording {
     typeof r.cosmetics === 'object' &&
     r.cosmetics !== null &&
     Number.isInteger(r.durationTicks) &&
+    r.durationTicks >= 0 &&
+    r.durationTicks <= capTicks &&
     Array.isArray(r.inputs) &&
     r.inputs.every(
       (input, i) =>
@@ -54,7 +59,8 @@ export function load(recording: RunRecording) {
 /** Start the next link on the same deterministic course. */
 export function create(role: Role, opponent?: RunRecording, seed = 1): RunRecording {
   return {
-    v: 2,
+    v: 3,
+    setId: opponent?.setId ?? current,
     course: courseRevision,
     startWallet: 0,
     role,
@@ -77,13 +83,28 @@ export function reader(recording: RunRecording) {
     return actions
   }
 }
-function scripted(role: Role, seed: number) {
+function scripted(role: Role, seed: number, legacy = false) {
   const r = create(role, undefined, seed)
-  r.durationTicks = limit
-  const items = course(seed)
+  r.durationTicks = legacy ? 2400 : role === 'chaser' ? capTicks : 3600 + seed * 12
+  if (!legacy && role === 'runner') r.result = 'chaser'
+  if (legacy) {
+    r.v = 2
+    delete r.setId
+  }
+  const items = legacy ? course(seed) : new Route(seed, current)
   const a = actor(role === 'runner' ? c.lead : 0)
   if (seed === 27) r.startWallet = c.bribe
-  for (let tick = 0; tick < limit; tick++) {
+  for (let tick = 0; tick < r.durationTicks; tick++) {
+    if (items instanceof Route) {
+      items.focus(a.z)
+      const row = items.ahead(a.z, a.lastZ)
+      if (row && row.z - a.z > c.botLead + 1) {
+        const speed = (role === 'runner' ? c.speed.runner : c.route.chaseSpeed) / c.hz
+        const skip = Math.min(r.durationTicks - tick - 1, Math.floor((row.z - a.z - c.botLead) / speed) - 1)
+        for (let i = 0; i < skip; i++) a.z += speed
+        tick += skip
+      }
+    }
     const actions: Action[] =
       seed === 27
         ? tick === 0
@@ -91,10 +112,10 @@ function scripted(role: Role, seed: number) {
           : tick === 15
             ? ['R']
             : []
-        : (seed + a.next) % c.botSkip === 0
+        : (legacy || seed !== 3) && (seed + (legacy ? a.next : Math.floor(a.z / 20))) % c.botSkip === 0
           ? []
           : steer(a, role, items, tick + 1)
-    const row = items[a.next]
+    const row = items instanceof Route ? items.ahead(a.z, a.lastZ) : items[a.next]
     if (seed === 56 && row?.strike && row.z - a.z < c.botLead && pose(row, tick + 1).open) {
       const target = pose(row, tick + 1).lane
       if (target !== a.lane) actions.push(target > a.lane ? 'R' : 'L')
@@ -105,8 +126,8 @@ function scripted(role: Role, seed: number) {
   return r
 }
 /** The five scripted recordings that make the game playable with an empty store. Any store can fall back to them. */
-export function scriptedRecordings() {
-  return [3, 56, 5, 27, 8].map((seed, i) => scripted(i % 2 ? 'runner' : 'chaser', seed))
+export function scriptedRecordings(legacy = false) {
+  return [3, 56, 5, 27, 8].map((seed, i) => scripted(i % 2 ? 'runner' : 'chaser', seed, legacy))
 }
 /** Asynchronous boundary shared by local and remote stores. */
 export interface RecordingStore {
@@ -116,7 +137,7 @@ export interface RecordingStore {
 }
 /** Prefer unused recordings, then the nearest rating and newest link. */
 export class LocalRecordingStore implements RecordingStore {
-  private key = 'tag-chain.v2'
+  private key = 'tag-chain.v3'
   private turns = { runner: 0, chaser: 0 }
   private bots = scriptedRecordings()
   /** Storage is injected so tests can use memory. */
@@ -133,7 +154,19 @@ export class LocalRecordingStore implements RecordingStore {
   private saved() {
     return this.parse(this.key).flatMap((data, index) => {
       try {
-        return [{ r: validate(data), index }]
+        const r = validate(data)
+        return r.v === 3 ? [{ r, index }] : []
+      } catch {
+        return []
+      }
+    })
+  }
+  /** Read old revision-two matches for standalone replay only, never for new matchmaking. */
+  legacy() {
+    return this.parse('tag-chain.v2').flatMap((raw) => {
+      try {
+        const r = validate(raw)
+        return r.v === 2 ? [r] : []
       } catch {
         return []
       }
@@ -145,7 +178,7 @@ export class LocalRecordingStore implements RecordingStore {
   }
   /** Append a finished recording. */
   async save(recording: RunRecording) {
-    this.storage.setItem(this.key, JSON.stringify([...this.parse(this.key), recording]))
+    this.storage.setItem(this.key, JSON.stringify([...this.parse(this.key), encode(recording)]))
   }
   /** Pick an opposite-role recording, falling back to the scripted ones. */
   async pickOpponent(role: Role, rating: number) {

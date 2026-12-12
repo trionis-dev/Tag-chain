@@ -1,7 +1,11 @@
 /** Simulation values are part of the v2 recording contract. Distances in metres. */
 export const config = {
   hz: 60,
-  seconds: 40,
+  maxMinutes: 30,
+  route: { chaseSpeed: 11.04, length: 108, arc: 72, weights: { street: 3, pavement: 2, crossing: 2, turn: 2 },
+    /** city-3: all seven types. */
+    weights3: { street: 3, pavement: 2, crossing: 2, turn: 2, courtyard: 2, park: 2, underpass: 2 },
+  },
   lead: 6.5,
   lane: 2.4,
   speed: { runner: 11, chaser: 11.15 },
@@ -31,4 +35,4 @@ export const config = {
   maxPixelRatio: 1.6,
 } as const
 /** Fixed run limit. */
-export const limit = config.hz * config.seconds
+export const capTicks = config.hz * 60 * config.maxMinutes

@@ -1,14 +1,16 @@
 import './style.css'
 import { Bus, type Role, type Action, type RunRecording } from './types'
 import { config as c } from './config'
-import { course, initial, step } from './simulation'
+import { Route, current } from './routes'
+import {endurance} from './endurance'
+import { initial, step } from './simulation'
 import { create, load, reader, LocalRecordingStore, type RecordingStore } from './recordings'
 import { render } from './render'
 import { CameraDirector } from './camera'
 import { controls } from './input'
 import { home } from './content'
 import { loadLooks, loaded, progress, type Looks } from './photo'
-import { detect, median, readSetting, writeSetting, type Setting } from './tier'
+import { Quality, throughput, readSetting, writeSetting, type Setting } from './tier'
 import { debug } from './debug'
 import type { Tier } from './look'
 import * as ui from './ui'
@@ -18,12 +20,30 @@ let busy = false
 let closeMenu = () => {}
 let onTitle = false
 let setting: Setting = readSetting(localStorage, location.search)
-let detected: Tier | undefined
-let failed = false
-/** Tier in effect: the setting, or the detected tier (lite until the probe finishes). */
-function tier(): Tier {
-  return setting === 'auto' ? (detected ?? 'lite') : setting
+const nav = navigator as Navigator & {
+  deviceMemory?: number
+  connection?: { effectiveType?: string; saveData?: boolean; downlink?: number }
 }
+const quality = new Quality(setting, {
+  memory: nav.deviceMemory,
+  cores: nav.hardwareConcurrency,
+  saveData: nav.connection?.saveData,
+  downlink: nav.connection?.downlink,
+  effectiveType: nav.connection?.effectiveType,
+})
+const app = (window as Window & { Telegram?: { WebApp?: { platform?: string; colorScheme?: string } } }).Telegram?.WebApp
+if (app) {
+  document.body.dataset.platform = app.platform
+  document.body.dataset.scheme = app.colorScheme
+}
+let failed = false
+function tier(): Tier {
+  return failed ? 'lite' : quality.selected
+}
+function pressure() {
+  quality.pressure()
+}
+for (const event of ['memorypressure', 'memorywarning', 'thermalpressure']) window.addEventListener(event, pressure)
 function gpu(canvas: HTMLCanvasElement) {
   const gl = canvas.getContext('webgl2')
   if (!gl) return ''
@@ -33,10 +53,12 @@ function gpu(canvas: HTMLCanvasElement) {
 function graphics(): ui.Graphics {
   return {
     setting,
+    reason: quality.reason,
     tier: tier(),
     failed,
     change(next) {
       setting = next
+      quality.choose(next)
       writeSetting(localStorage, next)
       if (onTitle) title()
     },
@@ -65,27 +87,14 @@ function title() {
   closeMenu()
   const designs = { runner: load(create('runner')), chaser: load(create('chaser')) }
   const looks = loaded.get(home.theme)
-  const view = render(designs, [], designs.runner.theme, looks ? tier() : 'lite', looks)
-  const samples: number[] = []
-  let id = 0,
-    previous = 0
+  if (tier() === 'max' && looks) void looks.street?.extras?.().catch(pressure)
+  const view = render(designs, new Route(3, current), designs.runner.theme, looks ? tier() : 'lite', looks)
+  if (/swiftshader|llvmpipe|software/i.test(gpu(view.canvas)) && !quality.hints.gpu) {
+    quality.hints.gpu = 'software'
+    quality.choose(setting)
+  }
+  let id = 0
   function loop(now: number) {
-    if (previous && setting === 'auto' && !detected) {
-      samples.push(now - previous)
-      if (samples.length === 50) {
-        const nav = navigator as Navigator & { deviceMemory?: number }
-        const coarse = matchMedia('(pointer:coarse)').matches
-        detected = detect(median(samples.slice(10)), {
-          memory: nav.deviceMemory,
-          cores: nav.hardwareConcurrency,
-          coarse,
-          gpu: gpu(view.canvas),
-        })
-        ui.menu(start, false, graphics())
-        prepare()
-      }
-    }
-    previous = now
     view.title(now / 1000)
     id = requestAnimationFrame(loop)
   }
@@ -131,8 +140,9 @@ async function start(role: Role) {
     const author = load(recording),
       other = load(opponent)
     const designs = role === 'runner' ? { runner: author, chaser: other } : { runner: other, chaser: author }
-    const items = course(opponent.seed)
+    const items = new Route(opponent.seed, opponent.setId ?? 'city-1')
     const looks = await photoFor(other.theme.id)
+    if (tier() === 'max' && looks) await looks.street?.extras?.().catch(pressure)
     closeMenu()
     closeMenu = () => {}
     play(recording, opponent, render(designs, items, other.theme, looks ? tier() : 'lite', looks), items)
@@ -143,13 +153,11 @@ async function start(role: Role) {
     busy = false
   }
 }
-function play(
-  recording: RunRecording,
-  opponent: RunRecording,
-  view: ReturnType<typeof render>,
-  items: ReturnType<typeof course>,
-) {
+function play(recording: RunRecording, opponent: RunRecording, view: ReturnType<typeof render>, items: Route) {
+  const rate = throughput(),
+    activeTier = tier()
   const { role } = recording
+  view.canvas.addEventListener('webglcontextlost', pressure, { once: true })
   const bus = new Bus()
   const director = new CameraDirector(bus, role, ui.reduceMotion())
   ui.hud(bus, role)
@@ -160,19 +168,31 @@ function play(
   let state = initial(accounts[0].startWallet, accounts[1].startWallet),
     last = performance.now(),
     accumulator = 0
+  if(debug.on)endurance(view)
   let saving: Promise<boolean> | undefined
   function tick() {
     const actions = pending.splice(0)
     for (const action of actions) recording.inputs.push([state.tick, action])
     const other = read(state.tick)
     const inputs = role === 'runner' ? { runner: actions, chaser: other } : { runner: other, chaser: actions }
-    const next = step(state, items, inputs, role)
+    const next = step(
+      state,
+      items,
+      inputs,
+      role,
+      opponent.result === 'chaser' ? opponent.durationTicks : undefined,
+      'chaser',
+    )
     state = next.state
     for (const dispatch of next.events) dispatch(bus.emit.bind(bus))
     if (state.result) {
       detach()
       recording.durationTicks = state.tick
       recording.result = state.result
+      if (activeTier === tier())
+        try {
+          localStorage.setItem('tag-chain.good.v3', activeTier)
+        } catch {}
       saving = store
         .save(recording)
         .then(() => {
@@ -187,6 +207,7 @@ function play(
   function frame(now: number) {
     const real = Math.max(0, Math.min(c.frameLimit, (now - last) / 1000))
     const dt = debug.paused ? 0 : real * debug.timeScale
+    if (!debug.on && !document.hidden) quality.sample(now - last, rate)
     last = now
     director.update(dt)
     accumulator += dt * c.hz * director.scale
@@ -200,9 +221,12 @@ function play(
       debug.stats.scale = director.scale
       debug.stats.active = director.active
     }
+    ui.sign(items, state[role].z)
     view.frame(state, role, director.angle, dt)
     if (!state.result || director.active) requestAnimationFrame(frame)
     else {
+      debug.endurance = null
+      view.canvas.removeEventListener('webglcontextlost', pressure)
       view.dispose()
       const a = state[role]
       saving!.then((saved) =>

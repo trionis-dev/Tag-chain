@@ -53,3 +53,5 @@ footer{padding:10px}button{padding:8px}p{margin:10px 0 4px}
 #funds {font-size:clamp(10px,2.7vw,13px);white-space:normal;text-align:left;text-transform:none;color:#b1ffbb}
 aside.hit {background:#9e2135;box-shadow:0 0 32px #ff604f}
 output:not(:empty){position:absolute;top:21%;left:50%;transform:translateX(-50%);background:#102047e8;padding:8px 14px;border-radius:12px;color:#ffe359;width:max-content}
+.reason{font-size:11px;color:#ffdd6b;margin:4px}
+#sign:not(:empty){position:absolute;top:15%;right:5%;padding:7px 12px;border:2px solid white;border-radius:6px;background:#0753ad;color:white}

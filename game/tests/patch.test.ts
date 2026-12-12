@@ -1,9 +1,9 @@
 // Regression tests for the patch-v1 findings (docs/patch-v1-report.md).
 import { expect, it } from 'vitest'
-import { config as c, limit } from '../src/config'
+import {c,limit,step} from './classic'
 import { content, home } from '../src/content'
 import { create, load, LocalRecordingStore, reader, scriptedRecordings, validate } from '../src/recordings'
-import { actor, advance, course, initial, step } from '../src/simulation'
+import { actor, advance, course, initial } from '../src/simulation'
 import { steer } from '../src/bot'
 import type { RunRecording } from '../src/types'
 
@@ -58,18 +58,18 @@ it('exports scripted recordings and a validator for other stores (F-03c)', async
   expect(bots.map((r) => r.role).sort()).toEqual(['chaser', 'chaser', 'chaser', 'runner', 'runner'])
   const r = create('runner')
   expect(validate(JSON.parse(JSON.stringify(r)))).toEqual(r)
-  for (const bad of [null, { v: 1 }, { ...r, inputs: [[0, 'X']] }, { ...r, role: 'tagger' }, { ...r, v: 3 }])
+  for (const bad of [null, { v: 1 }, { ...r, inputs: [[0, 'X']] }, { ...r, role: 'tagger' }, { ...r, v: 4 }])
     expect(() => validate(bad)).toThrow()
 })
 it('skips unreadable stored records instead of blocking every run (F-09)', async () => {
-  const future = { ...create('runner', undefined, 7), v: 3 }
-  const data = new Map([['tag-chain.v2', JSON.stringify([future])]])
+  const future = { ...create('runner', undefined, 7), v: 4 }
+  const data = new Map([['tag-chain.v3', JSON.stringify([future])]])
   const store = new LocalRecordingStore({ getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) })
   expect((await store.pickOpponent('chaser', 1000)).meta.depth).toBe(0)
   await store.save(create('runner', undefined, 9))
-  expect(JSON.parse(data.get('tag-chain.v2')!)).toHaveLength(2)
+  expect(JSON.parse(data.get('tag-chain.v3')!)).toHaveLength(2)
   expect((await store.pickOpponent('chaser', 1000)).seed).toBe(9)
-  data.set('tag-chain.v2', '{bad')
+  data.set('tag-chain.v3', '{bad')
   expect((await store.pickOpponent('runner', 1000)).meta.depth).toBe(0)
 })
 

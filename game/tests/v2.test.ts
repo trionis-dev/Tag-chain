@@ -1,9 +1,9 @@
 import { it, expect } from 'vitest'
-import { actor, advance, course, initial, step } from '../src/simulation'
-import { config as c, limit } from '../src/config'
+import { actor, advance, course, initial } from '../src/simulation'
+import {c,limit,step,scriptedRecordings} from './classic'
 import { pose } from '../src/world'
 import { steer } from '../src/bot'
-import { create, LocalRecordingStore, reader, scriptedRecordings, validate } from '../src/recordings'
+import { create, LocalRecordingStore, reader, validate,scriptedRecordings as currentScripts } from '../src/recordings'
 import type { RunRecording } from '../src/types'
 const idle = { runner: [], chaser: [] }
 it('transfers exactly, doubles price, grants immunity then ends on insufficient funds', () => {
@@ -160,15 +160,16 @@ it('makes the opening chase winnable by steering and punishes idle play on both 
   }
 })
 it('skips stored v2 recordings from an older course revision without deleting them', async () => {
-  const old = { ...create('chaser', undefined, 3) }
+  const old = { ...create('chaser', undefined, 3),v:2 as const,setId:undefined }
   delete old.course
   const stale = JSON.stringify([old, { ...old, course: 99 }])
   const data = new Map([['tag-chain.v2', stale]])
   const store = new LocalRecordingStore({ getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) })
+  expect(store.legacy()).toEqual([])
   expect(() => validate(old)).toThrow()
   expect(validate(create('runner')).course).toBe(2)
   const picked = await store.pickOpponent('runner', 1000)
-  expect(scriptedRecordings()).toContainEqual(picked)
-  expect(await store.list()).toEqual(scriptedRecordings())
+  expect(currentScripts()).toContainEqual(picked)
+  expect(await store.list()).toEqual(currentScripts())
   expect(data.get('tag-chain.v2')).toBe(stale)
 })

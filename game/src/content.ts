@@ -58,3 +58,4 @@ content.themes.register({
   props: ['trees', 'flags', 'lights'],
   photo: () => import('./skins/kyiv').then((m) => m.load()),
 })
+content.obstacles.register({id:'car',kind:'car',color:0x187599})

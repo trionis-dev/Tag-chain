@@ -6,7 +6,8 @@ export type Action = 'L' | 'R' | 'J' | 'S'
 export type Slot = 'cap' | 'outfit' | 'shoes' | 'reaction' | 'dance'
 /** Portable input-only format. Result names the winning role. */
 export interface RunRecording {
-  v: 2
+  v: 2 | 3
+  setId?: string
   /** Course generator revision the run was played on. Absent means revision 1 (gameplay v2 before varied cash). */
   course?: number
   startWallet: number

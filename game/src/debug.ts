@@ -5,9 +5,24 @@
  */
 export const debug = {
   on: typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug'),
+  endurance: null as null | (() => void),
+  distance: null as number | null,
+  pose: null as import('./look').Pose | null,
   angle: null as number | null,
   paused: false,
   timeScale: 1,
-  stats: { tick:0,angle:0,scale:1,active:false,calls: 0, triangles: 0, textures: 0, frames: [] as number[], tier: 'lite' as string },
+  stats: {
+    geometries: 0,
+    section: '',
+    tick: 0,
+    angle: 0,
+    scale: 1,
+    active: false,
+    calls: 0,
+    triangles: 0,
+    textures: 0,
+    frames: [] as number[],
+    tier: 'lite' as string,
+  },
 }
 if (debug.on) Object.assign(globalThis, { tagChain: debug })

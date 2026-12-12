@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 const { chromium } = createRequire(import.meta.url)('playwright')
 const server = await preview({ preview: { port: 4319, strictPort: true }, logLevel: 'warn' })
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
-const out = '../docs/v2'
+const out = '../docs/v3'
 mkdirSync(out, { recursive: true })
 try {
   for (const role of ['runner', 'chaser']) {
@@ -31,14 +31,14 @@ try {
     const frame = (ms) => page.evaluate((ms) => window.advanceFrame(ms), ms)
     const rows = []
     let start
-    for (let n = 0; n < 150; n++) {
+    for (let n = 0; n < 500; n++) {
       start = await frame(80)
       if (start.active) break
     }
     assert(start.active)
     rows.push({ ms: 0, ...start })
-    const save = (angle) => page.screenshot({ path: out + '/orbit-' + angle + '.png' })
-    if (role === 'runner') await save(0)
+    const save = (angle) => page.screenshot({ path: out + '/'+role+'-orbit-' + angle + '.png' })
+    await save(0)
     // Invert smoothstep to land exactly on the three quarter-turns.
     let last = 0
     for (const ms of [
@@ -50,7 +50,7 @@ try {
       const r = await frame(ms - last)
       last = ms
       rows.push({ ms, ...r })
-      if (role === 'runner' && [90, 180, 270].some((a) => Math.abs(a - r.degrees) < 0.01))
+      if ([90, 180, 270].some((a) => Math.abs(a - r.degrees) < 0.01))
         await save(Math.round(r.degrees))
     }
     assert(rows.some((r) => r.degrees === 360 && r.scale > 0.9))

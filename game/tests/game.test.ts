@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest'
-import { config as c, limit } from '../src/config'
+import {c,limit,step} from './classic'
 import { CameraDirector } from '../src/camera'
 import { Bus, type Role, type RunRecording } from '../src/types'
 import { create, load, LocalRecordingStore, migrate, reader } from '../src/recordings'
-import { actor, caught, course, initial, step } from '../src/simulation'
+import { actor, caught, course, initial } from '../src/simulation'
 import { content } from '../src/content'
 
 function local() {
@@ -91,10 +91,10 @@ it('round trips a finished recording and selects it for the other role', async (
   expect(create('chaser', saved).meta.depth).toBe(2)
   expect(load(saved).equipment).toHaveLength(5)
 })
-it('passes v2 through migrate and rejects unknown versions', () => {
+it('passes the current version through migrate and rejects unknown versions', () => {
   const r = create('runner')
   expect(migrate(r)).toBe(r)
-  expect(() => migrate({ ...r, v: 3 as 2 })).toThrow()
+  expect(() => migrate({ ...r, v: 4 as 2 })).toThrow()
 })
 it('dodges only by lane and delivers near misses', () => {
   const bus = new Bus(),

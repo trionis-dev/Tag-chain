@@ -11,7 +11,7 @@ Each finished run is saved as a recording and can be used as the opponent of a l
 ## Outcome rules
 - Touch means a same-lane gap below 1.15 metres or a same-lane crossing within one tick.
 - A runner who cannot pay loses. Otherwise the price transfers to the chaser, doubles, and grants two seconds of immunity. The chaser loses 1.5 seconds of distance.
-- A runner still free at 40 seconds wins. Wallets persist. The opening price is $1,000.
+- A runner still free at 30 minutes wins. A recorded catch also ends the match. Wallets persist. The opening price is $1,000.
 - Only the runner collects $100 bundles. Officers change lanes after a visible lean. A pedestrian intervention clears a lane for both roles.
 
 ## Characters

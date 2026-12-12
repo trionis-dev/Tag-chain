@@ -2,7 +2,7 @@
 // Paints in headless Chromium (canvas 2D), then encodes each image as WebP and AVIF with sharp and
 // keeps the smaller file. Needs Playwright with Chromium installed (not a project dependency).
 import { createRequire } from 'node:module'
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
@@ -79,7 +79,9 @@ await page.evaluate(async (src) => {
 }, sources)
 
 mkdirSync(out, { recursive: true })
-for (const f of readdirSync(out)) rmSync(join(out, f))
+// Preserve the two original compressed character sheets.
+for(const [file,outName] of [['pavement-shopfronts','shops'],['road-crossing','junction'],['courtyard','courtyard'],['park','park'],['underpass','underpass']])
+ await sharp(join(srcDir,'gameplay-v2/'+file+'-atlas.jpg')).resize(512,512,{fit:'fill'}).webp({quality:74}).toFile(join(out,outName+'.webp'))
 await sharp(join(srcDir, 'gameplay-v2/cash-sheet.jpg')).resize(512, 512, { fit: 'fill' }).webp({ quality: 88 }).toFile(join(out, 'cash.webp'))
 if (preview) mkdirSync(preview, { recursive: true })
 const rows = []
