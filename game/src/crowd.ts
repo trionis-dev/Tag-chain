@@ -255,11 +255,9 @@ export function crowd(scene: T.Scene, route:Route, photo: boolean, map?: T.Textu
   return (z: number, next: number, tick: number,eye:{x:number;z:number}) => {
     const path = frame(route, z)
     begin(path, eye, z, lift)
-    const items=route.slots.flatMap(s=>s.items)
     const time = tick / c.hz
-    for (let j = 0; j < items.length; j++) {
-      const item = items[j],
-        dz = item.z - z
+    for (const slot of route.slots) for (const item of slot.items) {
+      const dz = item.z - z
       if (dz < -7 || dz > (item.traffic !== undefined ? 80 : reach)) continue
       const { lane, lean, slide, age, open } = pose(item, tick)
       const w = width(route, item.z)

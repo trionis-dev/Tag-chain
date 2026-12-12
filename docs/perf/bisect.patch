@@ -1,0 +1,176 @@
+diff -ru -x stats.ts a/src/crowd.ts b/src/crowd.ts
+--- a/src/crowd.ts	2026-12-12 19:42:30.871970895 +0000
++++ b/src/crowd.ts	2026-12-12 19:42:30.874596255 +0000
+@@ -6,6 +6,7 @@
+ import { config as c } from './config'
+ import { pose, type Item } from './world'
+ import type { Obstacle } from './registry'
++import { off } from './debug'
+ 
+ import {batch,atlasMaterial,bundleGeometry,looks,type Cell} from './skins/cast'
+ import { patchColors, pixelSquares } from './pixel'
+@@ -265,6 +266,7 @@
+       const w = width(route, item.z)
+       const x = (lane + slide) * w
+       if (item.vehicle || item.obstacle.id === 'car') {
++        if(off.has('traffic'))continue
+         // Cross traffic drives along its road, sideways to the path; a parked car stands along the path.
+         const cx = item.traffic !== undefined ? crossX(item, tick, w) : x
+         const at = path(cx, item.z)
+@@ -289,6 +291,7 @@
+         person(item.obstacle, x0 + (lane * w - x0) * u, -(d0 + (item.z - d0) * u), time * 10, 0, 0, 0, -1)
+         continue
+       }
++      if(off.has('lanepeople'))continue
+       const side = lane < 0 ? -1 : 1
+       const fall = open ? clamp(age / 22) * clamp((c.stun * c.hz - age) / 25) : 0
+       person(item.obstacle, x + (side * 4.25 - x) * fall, -item.z, slide * 6, lean, 0, fall * side)
+@@ -322,7 +325,7 @@
+             add(e * 6.0, 2.8, -d, 0.2, 0.2, 0.03, go ? 0x3cff6a : 0x0f2a16)
+           }
+         }
+-      if (s.type.id === 'pavement')
++      if (s.type.id === 'pavement' && !off.has('traffic'))
+         // Traffic on the road beside the pavement: one lane away from the camera, one towards it.
+         for (let k = 0; k < 3; k++)
+           for (const [r, x] of pavementRoad.entries()) {
+@@ -333,7 +336,7 @@
+             car(x, -d, true, [0x8a2f2f, 0x2f4f7a, 0xbfbfbf][(k + r) % 3], r ? -1 : 1, -0.15)
+           }
+       const v = s.van
+-      if (!v || Math.abs(v.z - z) > 95) continue
++      if (!v || Math.abs(v.z - z) > 95 || off.has('van')) continue
+       van(v, tick)
+       // Background runners: they jog towards the van, flee when the doors open, one is caught at a post.
+       if (tick < v.roll - 60) continue
+@@ -371,12 +374,13 @@
+     const section=route.typeAt(Math.floor(z/length))
+     const count=Math.max(2,section.crowd+(tier==='max'?1:-1))
+     for (const side of [-1, 1]) {
+-      for (let n = 0; n < count; n++) {
++      for (let n = 0; n < (off.has('walkers')?0:count); n++) {
+         const along = n * 46/count + side * time * 1.08 + side * 4
+         const pos = along + 46 * Math.ceil((z - 6 - along) / 46)
+         const def = content.obstacles.get(['scarf', 'beret', 'trench', 'puffer'][(n + side + 1) % 4])
+         person(def, side * placeAt(route, pos).walk[side < 0 ? 0 : 1], -pos, time * 6 + n, 0, 0, 0, -side)
+       }
++      if(off.has('joggers'))continue
+       const along = side * time * 3.3 + side * 11
+       const pos = along + 60 * Math.ceil((z - 6 - along) / 60)
+       const pixel = (Math.floor(pos / 60) + side) % 3 === 0
+diff -ru -x stats.ts a/src/debug.ts b/src/debug.ts
+--- a/src/debug.ts	2026-12-12 19:42:30.871988495 +0000
++++ b/src/debug.ts	2026-12-12 19:42:30.874613197 +0000
+@@ -3,6 +3,8 @@
+  * angle fixes the orbit angle, tick fixes the drawn tick, paused stops the simulation clock, timeScale speeds it up.
+  * stats holds the last frame's draw calls and triangles and recent frame times.
+  */
++/** bisect toggles */
++export const off = new Set((typeof location!=="undefined"?new URLSearchParams(location.search).get("off")??"":"").split(","))
+ export const debug = {
+   on: typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug'),
+   endurance: null as null | (() => void),
+diff -ru -x stats.ts a/src/render.ts b/src/render.ts
+--- a/src/render.ts	2026-12-12 19:42:30.872133935 +0000
++++ b/src/render.ts	2026-12-12 19:42:30.874776109 +0000
+@@ -7,11 +7,16 @@
+ import { ceilingAt, ground, placeAt } from './places'
+ import { config } from './config'
+ import { options } from './tier'
+-import { debug } from './debug'
++import { debug, off } from './debug'
+ import type { Design, Model, Street, Tier } from './look'
+ import type { Looks } from './photo'
+ import type { initial, Item } from './simulation'
+ import type { Role } from './types'
++import type { Overlay } from './stats'
++/** Telemetry overlay, loaded only with `?stats` in the URL; undefined (and never downloaded) otherwise. */
++let telemetry: Overlay | undefined
++if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('stats'))
++  void import('./stats').then((m) => (telemetry = m.overlay()))
+ /**
+  * A single scene owner for the title screen or a run. The lite tier, or a theme without a photo look,
+  * draws the original flat street and characters; medium and max draw the downloaded photo looks.
+@@ -66,6 +71,8 @@
+     }
+     return place
+   }
++  if(off.has('sky'))scene.traverse((n)=>{if(n.renderOrder<0)n.visible=false})
++  ;(debug as any).gl = { renderer, scene, camera, city, models }
+   function resize() {
+     camera.aspect = innerWidth / innerHeight
+     camera.fov = camera.aspect < 0.7 ? 65 : 54
+@@ -78,6 +85,7 @@
+   let last = 0
+   function draw() {
+     renderer.render(scene, camera)
++    telemetry?.frame(performance.now(), renderer.info.render.calls, renderer.info.render.triangles, photo ? tier : 'lite')
+     if (!debug.on) return
+     const now = performance.now()
+     const s = debug.stats
+@@ -124,6 +132,7 @@
+       model.root.position.set(p.x, ground(route, d), p.z)
+       model.root.rotation.y = p.yaw
+       model.root.visible = r === role || (Math.abs(d - z) < 55 && (angle !== 0 || d > z - 0.25 || a.lane !== player.lane))
++      if(off.has('models'))model.root.visible=false
+       if (debug.pose) model.animate(debug.pose, 1.22, debug.pose === 'rise' ? 0.5 : 0.84)
+     }
+     const arc = Math.sin(angle / 2),
+@@ -131,7 +140,7 @@
+     const x = lane(role)
+     // Camera height follows the ground under the player and the place (lower in the tunnel), never above a
+     // ceiling over the camera itself.
+-    const place = atmosphere(z)
++    const place = off.has('atmos') ? placeAt(route, z) : atmosphere(z)
+     const back = z - Math.cos(angle) * radius,
+       ahead = z + 3.7 * (1 - Math.min(1, arc * 3))
+     const eye = path(x * 0.74 + Math.sin(angle) * radius, back)
+@@ -139,7 +148,7 @@
+     const height = Math.min(ground(route, z) + place.eye - 1.18 * arc * (place.eye / 3.05), ceilingAt(route, back) - 0.25)
+     camera.position.set(eye.x, height, eye.z)
+     camera.lookAt(aim.x, ground(route, ahead) + 1.03, aim.z)
+-    cast(z, player.lastZ, state.tick, eye)
++    if(!off.has('crowd'))cast(z, player.lastZ, state.tick, eye)
+     debug.stats.section = route.typeAt(Math.floor(z / length)).id
+     built.update(z, player.next, state.tick / config.hz, camera)
+     draw()
+diff -ru -x stats.ts a/src/scenery.ts b/src/scenery.ts
+--- a/src/scenery.ts	2026-12-12 19:42:30.872161673 +0000
++++ b/src/scenery.ts	2026-12-12 19:42:30.874808806 +0000
+@@ -4,6 +4,7 @@
+ import { places, stairs, steps, stepped } from './places'
+ import type { Tier, StreetLook } from './look'
+ import { Mesher, type UV } from './skins/kit'
++import { off } from './debug'
+ type V = [number, number, number]
+ /** Half-width of the carriageway (street, turn, crossing): parked cars stand between it and the lanes. */
+ export const carriageway = 5.6
+@@ -41,7 +42,7 @@
+  * with flat colours and fewer props.
+  */
+ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: StreetLook) {
+-  scene.add(new T.HemisphereLight(0xfffaff, 0xe5dbc6, photo ? 1.45 : 0.35))
++  if(!off.has('hemi'))scene.add(new T.HemisphereLight(0xfffaff, 0xe5dbc6, photo ? 1.45 : 0.35))
+   const max = tier === 'max',
+     lite = !photo
+   const group = new T.Group()
+@@ -68,6 +69,9 @@
+   const props = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshLambertMaterial(), 900)
+   props.frustumCulled = false
+   scene.add(props)
++  props.name='props'
++  if(off.has('props'))props.visible=false
++  if(off.has('surfaces'))group.visible=false
+   const dummy = new T.Object3D(),
+     color = new T.Color()
+   let key = ''
+@@ -433,7 +437,8 @@
+         box(pavementKerb + 0.36, level + 2.6, start + 1, 0.04, 0.34, 0.2, 0xf4f4f4)
+       }
+     }
+-    for (const [mat, m] of surfaces) group.add(new T.Mesh(m.build(), mat))
++    const nm=(mat:T.Material)=>mat===road?'road':mat===wall?'wall':mat===paint?'paint':mat===pavement?'pavement':mat===shade?'shade':'special'
++    for (const [mat, m] of surfaces) { const me=new T.Mesh(m.build(), mat); me.visible=!off.has('m-'+nm(mat)); me.name='s-'+nm(mat); group.add(me) }
+     props.instanceMatrix.needsUpdate = true
+     if (props.instanceColor) props.instanceColor.needsUpdate = true
+   }

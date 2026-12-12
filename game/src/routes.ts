@@ -260,8 +260,19 @@ export class Route {
     this.chance = sets.get(set).ambush ?? 0
     this.focus(0)
   }
+  /** Recent typeAt results: a pure function of seed and index, asked many times per drawn frame. */
+  private types = new Map<number, SegmentType>()
   /** Adjacent pairs use disjoint groups so a change is guaranteed without storing history. */
   typeAt(i: number): SegmentType {
+    let type = this.types.get(i)
+    if (type) return type
+    type = this.compute(i)
+    if (this.types.size >= 64) this.types.clear()
+    this.types.set(i, type)
+    return type
+  }
+  /** Type of section i, computed from the seed (see typeAt). */
+  private compute(i: number): SegmentType {
     if (i <= 0) return segments.get('street')
     if (this.rules >= 3) return this.mixed(i)
     const candidates = this.weights.filter(
