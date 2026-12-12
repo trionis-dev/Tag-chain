@@ -225,6 +225,11 @@ function play(recording: RunRecording, opponent: RunRecording, view: ReturnType<
     view.frame(state, role, director.angle, dt)
     if (!state.result || director.active) requestAnimationFrame(frame)
     else {
+      // The frame was drawn in this task, so the drawing buffer still holds it: keep it for the result screen.
+      let still = ''
+      try {
+        still = view.canvas.toDataURL('image/webp', 0.8)
+      } catch {}
       debug.endurance = null
       view.canvas.removeEventListener('webglcontextlost', pressure)
       view.dispose()
@@ -239,6 +244,7 @@ function play(recording: RunRecording, opponent: RunRecording, view: ReturnType<
           saved,
           () => start(role),
           title,
+          still,
         ),
       )
     }
