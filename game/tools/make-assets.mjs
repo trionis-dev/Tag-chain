@@ -80,7 +80,7 @@ await page.evaluate(async (src) => {
 
 mkdirSync(out, { recursive: true })
 // Preserve the two original compressed character sheets.
-for(const [file,outName] of [['pavement-shopfronts','shops'],['road-crossing','junction']])
+for(const [file,outName] of [['pavement-shopfronts','shops'],['road-crossing','junction'],['courtyard','courtyard'],['park','park'],['underpass','underpass']])
  await sharp(join(srcDir,'gameplay-v2/'+file+'-atlas.jpg')).resize(512,512,{fit:'fill'}).webp({quality:74}).toFile(join(out,outName+'.webp'))
 await sharp(join(srcDir, 'gameplay-v2/cash-sheet.jpg')).resize(512, 512, { fit: 'fill' }).webp({ quality: 88 }).toFile(join(out, 'cash.webp'))
 if (preview) mkdirSync(preview, { recursive: true })

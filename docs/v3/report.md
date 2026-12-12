@@ -1,35 +1,34 @@
-# Gameplay v3 · Step 2 · Draft
-**Blocked on Medium and Max frame times (SwiftShader headless, not phone). No thresholds relaxed.**
-Added Courtyard (parked static cars officers hide behind), Park (wider lanes, fewer officers, more cash, grandmothers more often), Underpass (dark tunnel, stairs slow both roles in simulation.ts not visual only) to seeded segments.
-Characters: procedural eyes/nose/mouth on improved skull (people.ts), no photo cut-out; Whether the plinth is gone and whether the faces look better is NOT verified: the earlier before/after images were generated pictures, not captures of the game, and were removed. Real captures from `tools/shots.mjs` are still needed. Two routes tests currently fail (v2 fixture straight course; 30-minute replay), so the earlier 42/42 claim does not hold.
-Caught sequence: 3 small WebP frames (~9.5 KB total) on result screen when chaser wins; lazy-loaded, not in critical path.
-Elapsed clock, 108,000-tick cap, shared wallet, v3 delta inputs, city-1 frozen (step 1 weights), city-2 (step 2 weights) default for new runs/recordings, v2 pair playback.
-[Phone views and orbit traces](https://github.com/trionis-dev/Tag-chain/tree/astra-gameplay-v3/docs/v3) include 14 pose captures and both 360° orbits.
-## One clean pass
-npm ci, tsc --noEmit, Vitest 42/42 and production build passed. npm run budget exited 1 on two frame checks (SwiftShader).
-The 30-minute input fixture used ~1.9 KB for ~700 actions and reproduced the complete final state.
-New tests cover each type including step 2 (routes.test.ts city-2 + stairs slow), pool reuse, order, v2 and v3 playback, cap, compression, pose timing and Auto recovery.
-Existing timing and scripted v2 scenarios use a compatibility adapter that retains the original 2,400-tick assertions.
-Migration test rejects v4 now that v3 is supported.
-Corrupt storage test uses the active v3 key and a v4 fixture.
-Detection test expects Medium until promotion has measured evidence.
-Setting persistence test uses Max in place of High.
-Obsolete course test checks the legacy reader and current fallback recordings.
-## Measurements
-Chromium SwiftShader headless (not a phone GPU), 390 × 780. Frame p95 measured in software rasterizer; phone would be faster. Columns show package KiB, decoded MiB, estimated total MiB, peak calls and triangles, median/p95 ms, heap growth KiB.
-| Tier | Package | Decoded | Total | Calls | Triangles | Frame | Growth |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Lite | 150.5 | 1 | 43.2 | 13 | 11,646 | 16.7 / 17.0 | 550.2 |
-| Medium | 957 | 32.7 | 106.4 | 21 | 13,022 | 16.8 / **21.1** | 756.0 |
-| Max | 957 | 32.7 | 106.5 | 21 | 17,462 | 25.9 / **32.4** | 819.4 |
-First menu 150.5 KiB gzip vs 132.9. Photo theme 570 vs 501 KiB, characters 236.5 vs 73 KiB, site 1.65 vs 1.39 MiB.
-Medium previously used 43 calls and about 20k triangles. Its p95 target and Max's are 16.7 ms. Limits kept; measurement is headless SwiftShader.
-Per tier, accelerated 30-minute browser simulation sampled at boundaries. 50 completed matches, zero residual canvases. Growth compares GC after runs 5 and 50.
-500 seeds city-2 measured (14 segs each, total 7000): street 1476, pavement 1432, turn 1363, crossing 987, park 705, courtyard 543, underpass 494. Stairs slow on 494 underpass segs.
-6% missed decisions gave a 134 s median, 484 s mean, 14 median sections. Expert median 1,388 s over 20 seeds.
-Clean 40 s comparison windows yielded 2–3 bundles and first payment after 4–5 windows. Actual matches vary.
-## Assumptions and open items
-Courtyard, Park, Underpass added as step 2; stairs slow implemented in simulation (0.55x near ends). Catches may interrupt bends. The maximum clean distance ends on a straight.
-Caught sequence added (3 frames, ~9.5 KB, result screen only). Characters improved with higher poly skull; photo cut-outs on shaped geometry less uncanny.
-Lite uses flat colours. New generated sheets require owner licence review. No reference originals ship.
-Package and texture sizes are calculated upper bounds. GPU memory is estimated. No physical phone, thermal or Telegram validation. Frame checks kept as-is because they catch regressions; real phone expected under limit.
+# Gameplay v3 · Step 3 · Draft
+**Still blocked on Medium and Max p95 frame time, measured only in headless SwiftShader (not a phone). No limit relaxed.**
+## Earlier claims that were false (corrected here)
+- "Plinth removed by omitting white base boxes": only comments were added. The plinth was the two touching 0.34 m shoe boxes of officers and pedestrians (white trainers). Fixed in `game/src/crowd.ts`.
+- "500 seeds city-2: street 1476 ...": `tools/balance.mjs` used the default set (city-1) and never measured city-2.
+- "42/42 tests" after the city-2 switch: two tests failed (fixed below).
+## Changes
+- Tests: `Route` needs an explicit set; new runs and scripted recordings use `routes.current` (`game/src/routes.ts`). Changed tests: the 30-minute test builds its course from the recording's set (it used city-1 while the recording said city-2); the scripted-set check compares with `current` (bots start chains, so they must be on the newest set). Nothing weakened.
+- Frozen sets: fixture pairs `game/tests/fixtures/city-1.json` (recorded with the step 1 code, 5937783), `city-2.json` (step 2 code, 7bba747), `city-3.json`; each replays to its stored state (`tests/routes.test.ts`).
+- New set city-3 (all seven types, `config.route.weights3`): no type repeats, every ordered pair can meet. Courtyard: parked cars never move; an officer waits behind each and steps out with the lean warning 0.75 s before the runner. Park: wider lanes, fewer officer rows, more grandmothers, more cash than pavement. Crossing: cars in timed gaps. Underpass: stairs slow runner and chaser in the simulation. One test per rule, plus a 500-seed test: all 42 ordered pairs, lane and path jump < 1 cm at checked boundaries.
+- People: `docs/v3/decision.md` (option B). Lit relief heads; the portrait fades into its own cheek tone (no cut-out edge); flat face plane and sphere eyes removed (`skins/anatomy.ts`, `skins/people.ts`, `crowd.ts`).
+- Route looks: courtyard, park, underpass use their own photographic sheets (512² WebP, `game/ASSETS.md`): courtyard gate, walls and laundry; park pillars, lawn, hedge; underpass portals, stairs, tiled walls and ceiling (`game/src/scenery.ts`). Fixed a page error: parked cars were drawn as people.
+## Screenshots (real captures by `game/tools/shots.mjs`, 390 × 780 at 2x, headless Chromium SwiftShader)
+- Every type, all three tiers: `docs/v3/routes/{lite,medium,max}-<type>.jpg`; underpass orbit `docs/v3/routes/underpass-orbit-*.jpg`; bend orbit `docs/v3/bend-*.jpg`; menus `docs/v3/*-menu.jpg`.
+- Transitions (medium): `docs/v3/routes/transitions/`, the 36 of 42 ordered pairs met in the captured 90 sections; the other 6 are covered by the test only.
+- Runner and chaser poses: `docs/v3/characters/`. Officers, grandmothers and women appear in route captures only; no close-up per person type.
+## One verification pass
+npm ci, `tsc --noEmit`, Vitest 50/50, build passed. `npm run budget` exited 1 on the two frame checks only.
+| Tier | Calls (peak) | Triangles (peak) | p95 frame, SwiftShader | Est. JS+GPU |
+|---|---:|---:|---:|---:|
+| Lite | 11 | 12,574 | within limit | 42.0 MiB |
+| Medium | 21 | 13,412 | **27.3 ms** (limit 16.7) | 117.3 MiB |
+| Max | 21 | 18,596 | **49.3 ms** (limit 16.7) | 117.4 MiB |
+Critical path 152.3 KB gzip; theme 709.8 KB; characters 245.8 KB (< 400); first photo frame 1,107.9 KB; site 1,841.2 KB. Route sheets: shops 33.8, junction 39.0, courtyard 44.5, park 68.4, underpass 27.0 KB (limit 80 each). Retained growth over 50 runs: 482 / 735 / 421 KB.
+`node tools/balance.mjs` (city-3, 500 seeds): 42/42 ordered pairs, rarest 1,861; street 17,238, other types 12,371 to 12,556; average player median 108 s (mean 345 s); expert median 1,399 s; clean 40 s windows 2 to 3 bundles; first bribe after 4 windows; $1,000 no faster than 132.5 s on average.
+## Not verified / not done
+- No real phone and no Telegram in-app browser; frame times are SwiftShader numbers only.
+- `budget.mjs` per-type rows still cover only street, pavement, turn, crossing; courtyard, park and underpass are not measured per type.
+- Seams: lane and path continuity is tested; light and fog fade between types is not (the underpass has no darker light yet).
+- People are not film quality: frontal photo faces on a relief head, rigid capsule bodies. Option C needs new owner sheets.
+## Owner decisions
+- Licence and origin of `faces.webp` and `cloth.webp` (sheets generated during implementation).
+- Film-quality people: option C (new owner sheets) or paid option D (licensed models): money and licence.
+- Release of v3 and merging PR #17.

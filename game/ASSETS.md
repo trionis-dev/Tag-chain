@@ -54,12 +54,15 @@ The CC0 texture hosts were unreachable from the environment that built this skin
 
 To swap one in: replace the painter's output with the photo (same pixel size and layout region), run `npm run assets`, then `npm run build && npm run budget`, and add a row with its source URL, author and licence here.
 
-## Route set city-1
+## Route sets (city-1 to city-3)
 
 | WebP | Size | Bytes | Source and rights |
 |---|---:|---:|---|
 | shops | 512² | 34,654 | O, gameplay-v2/pavement-shopfronts-atlas.jpg |
 | junction | 512² | 39,886 | O, gameplay-v2/road-crossing-atlas.jpg |
+| courtyard | 512² | 45,552 | O, gameplay-v2/courtyard-atlas.jpg (route type sheet, loaded on first courtyard) |
+| park | 512² | 70,012 | O, gameplay-v2/park-atlas.jpg (route type sheet, loaded on first park) |
+| underpass | 512² | 27,624 | O, gameplay-v2/underpass-atlas.jpg (route type sheet, loaded on first underpass) |
 | faces | 768² | 82,730 | Original generated sheet of nine invented portraits for this sprint |
 | cloth | 512² | 39,698 | Original generated sheet of front and rear cloth panels for this sprint |
 

@@ -33,7 +33,7 @@ for (const tier of tiers)
         Object.assign(window.tagChain, opts)
         for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
       }, options)
-      await page.screenshot({ path: join(out, name + '.jpg'), quality: 90 })
+      await page.screenshot({ path: join(out, name + '.jpg'), quality: 80 })
     }
     if (role === 'runner') await shot(tier + '-menu')
     await page.evaluate((role) => {
@@ -43,32 +43,40 @@ for (const tier of tiers)
     await page.waitForFunction(() => window.tagChain.endurance !== null && window.tagChain.stats.tick > 0)
     await page.evaluate(() => (window.tagChain.paused = true))
     if (role === 'runner') {
+      // Every route type of the current set, then (medium) the first view of each ordered type pair, looking
+      // from 10 m before the boundary into the next section. Files go to routes/ and routes/transitions/.
+      mkdirSync(join(out, 'routes', 'transitions'), { recursive: true })
+      const names = []
       const seen = new Set()
-      for (let i = 0; i < 24 && seen.size < 4; i++) {
-        const distance = i * 108 + 26
+      for (let i = 0; i < 90; i++) {
         const name = await page.evaluate(async (d) => {
           Object.assign(window.tagChain, { distance: d, angle: 0 })
           await new Promise(requestAnimationFrame)
           await new Promise(requestAnimationFrame)
           return window.tagChain.stats.section
-        }, distance)
+        }, i * 108 + 26)
+        names.push(name)
         if (seen.has(name)) continue
         seen.add(name)
-        if (name === 'crossing') {
-          await page.evaluate(
-            (d) => {
-              const s = window.tagChain
-              s.distance = d.distance
-            },
-            { distance: i * 108 + 5 },
-          )
-        }
-        await shot(tier + '-' + name)
+        await shot('routes/' + tier + '-' + name, { distance: i * 108 + (name === 'crossing' ? 5 : 26) })
         if (name === 'turn' && tier === 'medium')
           for (const deg of [0, 90, 180, 270])
             await shot('bend-' + deg, { distance: i * 108 + 54, angle: (deg * Math.PI) / 180 })
+        if (name === 'underpass' && tier === 'medium')
+          for (const deg of [0, 180]) await shot('routes/underpass-orbit-' + deg, { distance: i * 108 + 40, angle: (deg * Math.PI) / 180 })
       }
-      if (seen.size !== 4) throw Error('Missing segment')
+      if (seen.size !== 7) throw Error('Missing segment type: ' + [...seen])
+      if (tier === 'medium') {
+        const pairs = new Set()
+        for (let i = 1; i < names.length; i++) {
+          const pair = names[i - 1] + '-to-' + names[i]
+          if (pairs.has(pair)) continue
+          pairs.add(pair)
+          await shot('routes/transitions/' + pair, { distance: i * 108 - 10, angle: 0 })
+        }
+        console.log('transition pairs captured', pairs.size)
+      }
+      await page.evaluate(() => (window.tagChain.distance = null))
     }
     if (tier === 'medium')
       for (const pose of ['run', 'lean', 'stumble', 'fall', 'rise', 'stop', 'caught'])

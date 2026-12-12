@@ -38,10 +38,13 @@ const themeImages = [
   'cash',
   'shops',
   'junction',
+  'courtyard',
+  'park',
+  'underpass',
 ]
 /** `cast` is the officers' and pedestrians' fabric atlas: counted with the characters. */
 const characterImages = ['runner', 'chaser', 'cast', 'faces', 'cloth', 'seq-caught-1', 'seq-caught-2', 'seq-caught-3']
-const atlases = ['faces', 'facades', 'props', 'skyline', 'runner', 'chaser']
+const atlases = ['faces', 'facades', 'props', 'skyline', 'runner', 'chaser', 'courtyard', 'park', 'underpass']
 /** Runtime textures made in code on the photo tiers: blob shadow 64x64 and a 64 px PMREM environment (upper bound). */
 const runtimeTextures = 1 * MB
 
@@ -96,6 +99,8 @@ const jsBytes = (keys) => keys.reduce((s, k) => s + gz(manifest[k].file), 0)
 const theme = jsBytes(themeChunks) + imageBytes(themeImages)
 const characters = jsBytes(characterChunks) + imageBytes(characterImages)
 check('New gameplay art', imageBytes(['cash', 'shops', 'junction', 'faces', 'cloth']), 300 * KB)
+// Per route type photographic sheet, loaded the first time the type is needed.
+for (const t of ['shops', 'junction', 'courtyard', 'park', 'underpass']) check('Route sheet ' + t, imageBytes([t]), 80 * KB)
 const criticalBytes = criticalFiles.reduce((s, f) => s + gz(f), 0)
 check('Kyiv photo theme, transferred', theme, limits.theme)
 check('Both characters, transferred', characters, limits.characters)

@@ -186,7 +186,7 @@ export function crowd(scene: T.Scene, route:Route, photo: boolean, map?: T.Textu
       if (dz < -7 || dz > (tier==='max'?67:tier==='medium'?39:31)) continue
       const { lane, lean, slide, age, open } = pose(item, tick)
       const x = (lane + slide) * width(route,item.z)
-      if(item.vehicle){
+      if(item.vehicle||item.obstacle.id==='car'){
        const d=-item.z
        const vehicle=frame(route,z)(x,item.z)
        if(Math.abs(x)<8&&Math.hypot(eye.x-vehicle.x,eye.z-vehicle.z)>1.7){
