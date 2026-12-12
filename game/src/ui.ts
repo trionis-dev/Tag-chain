@@ -154,6 +154,8 @@ export function result(
   if (still) article.style.backgroundImage = `linear-gradient(#101f4299, #101f42e6 62%), url("${still}")`
   button('#retry', retry)
   button('#back', back)
+  // Enter or Space starts the next run straight away on a keyboard.
+  main.querySelector<HTMLButtonElement>('#retry')!.focus({ preventScroll: true })
 }
 /** Announce each transition two seconds before the seam. */
 export function sign(route: Route, z: number) {
