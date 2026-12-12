@@ -12,7 +12,7 @@ import { loadHuman, type HumanName } from './mh'
 import { chaserOutfit, grandmotherOutfit, human, runnerOutfit, stroll, womanOutfit } from './human'
 import { blobTexture, relight, stage } from './light'
 import { shapeMaterial } from './shape'
-import { sedan, underShadow, van, vanDoor, vanDoorPanel } from './vehicles'
+import { footprint, sedan, underShadow, van, vanDoor, vanDoorPanel, vehicleMaterial, type Vehicle } from './vehicles'
 
 /** Camera positions of the slice: the game's own run camera first, then close looks at each subject. */
 const views = ['run', 'heroes', 'car', 'van', 'crowd'] as const
@@ -98,17 +98,27 @@ export async function start() {
     person('mh-woman', womanOutfit, maps.cast, -6.7, zc - 8.5, 0, walk),
   ])
   const paint = shapeMaterial({ photo, pbr: true, env: 1.3 })
-  const vehicle = (shape: ReturnType<typeof sedan>, len: number, wid: number) => {
+  // Vehicles: medium gets the photo body (detail 1), max the finer one with interior and see-through glass (2).
+  const vehicle = (shape: Vehicle, len: number, wid: number, bodyLen: number, bodyWid: number) => {
     const g = new T.Group()
-    const mesh = new T.Mesh(shape.build(), paint)
+    const look = photo ? shape.look : undefined
+    const mat = look ? vehicleMaterial(look, tier) : paint
+    const mesh = new T.Mesh(shape.build(), mat)
     mesh.castShadow = mesh.receiveShadow = photo
-    g.add(mesh, underShadow(blob, len, wid))
-    return { g, triangles: shape.triangles }
+    g.add(mesh, underShadow(look ? footprint(look, len, wid, bodyLen, bodyWid) : blob, len, wid))
+    if (look && shape.glass) {
+      const see = new T.Mesh(shape.glass.build(), vehicleMaterial(look, tier, true))
+      see.castShadow = see.receiveShadow = true
+      g.add(see)
+    }
+    return { g, mat, triangles: shape.triangles + (shape.glass?.triangles ?? 0) }
   }
-  const car = vehicle(sedan(photo, 0x8f1d22, detail), 5.3, 2.5)
-  const truck = vehicle(van(photo, detail), 6.2, 2.9)
-  const door = new T.Mesh(vanDoorPanel(photo).build(), paint)
+  const vd = tier === 'max' ? 2 : detail
+  const car = vehicle(sedan(photo, 0x8f1d22, vd), 5.3, 2.5, 4.4, 1.78)
+  const truck = vehicle(van(photo, vd), 6.2, 2.9, 5.15, 2.0)
+  const door = new T.Mesh(vanDoorPanel(photo).build(), truck.mat)
   door.castShadow = photo
+  door.receiveShadow = photo
   door.position.set(vanDoor.out, 0, vanDoor.slide)
   truck.g.add(door)
   place(car.g, 3.4, zc + 1.9, Math.PI / 2)
