@@ -75,6 +75,7 @@ try {
   const { initial, step } = await vite.ssrLoadModule('/src/simulation.ts')
   const { pose } = await vite.ssrLoadModule('/src/world.ts')
   const mix = {},
+    pairs = {},
     durations = [],
     good = [],
     segments = [],
@@ -87,6 +88,7 @@ try {
       route.focus(i * length)
       const s = route.at(i)
       mix[s.type.id] = (mix[s.type.id] ?? 0) + 1
+      if (i) pairs[route.at(i - 1).type.id + '>' + s.type.id] = (pairs[route.at(i - 1).type.id + '>' + s.type.id] ?? 0) + 1
       if (
         ((!i || i === 183) && s.turn) ||
         (i && s.type.id === route.at(i - 1).type.id) ||
@@ -123,8 +125,14 @@ try {
     }
   }
   const affords = earnings.map((_, i) => firstRun((run) => earnings[(i + run - 1) % n]))
+  const types = Object.keys(mix)
+  const missing = types.flatMap((a) => types.filter((b) => a !== b && !pairs[a + '>' + b]).map((b) => a + '>' + b))
   console.log({
+    set: current,
     mix,
+    orderedPairs: Object.keys(pairs).length + ' of ' + types.length * (types.length - 1),
+    missingPairs: missing,
+    rarestPair: Math.min(...Object.values(pairs)),
     seeds: n,
     seconds: summary(durations),
     expertSeconds: summary(good),
