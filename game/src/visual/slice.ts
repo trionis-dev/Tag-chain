@@ -256,13 +256,15 @@ export async function start() {
       label.textContent = `look-dev · ${tier} · ${v} · ${(sorted[sorted.length >> 1] ?? 0).toFixed(1)} ms · ${s.calls} calls · ${s.triangles} tris`
     }
   }
-  // ?bench: measure the frame time on this device with the baked street shade (or the live shadow map under ?shadow=map), at the tier's resolution and
-  // at 1x, and show the table. Nothing is sent anywhere.
+  // ?bench: measure the frame time on this device whole, without vehicles, without people and at 1x, and show the
+  // table (median and how many of 240 frames took over 25 ms). Nothing is sent anywhere.
   const bench = params.has('bench')
     ? {
         plan: [
-          { ratio: opts.pixelRatio },
-          { ratio: 1 },
+          { hide: 'nothing', ratio: opts.pixelRatio },
+          { hide: 'vehicles', ratio: opts.pixelRatio },
+          { hide: 'people', ratio: opts.pixelRatio },
+          { hide: 'nothing', ratio: 1 },
         ],
         step: -1,
         count: 0,
@@ -278,10 +280,14 @@ export async function start() {
       if (b.step >= 0) {
         const sorted = Array.from(b.times).sort((x, y) => x - y)
         const c = b.plan[b.step]
-        b.lines.push(`shade ${live ? 'live map' : 'baked'} · ${Math.min(devicePixelRatio, c.ratio).toFixed(2)}x · median ${sorted[120].toFixed(1)} · p95 ${sorted[228].toFixed(1)} · worst ${sorted[239].toFixed(1)} ms`)
+        let slow = 0
+        for (const one of sorted) if (one > 25) slow++
+        b.lines.push(`hide ${c.hide.padEnd(8)} · ${Math.min(devicePixelRatio, c.ratio).toFixed(2)}x · median ${sorted[120].toFixed(1)} ms · slow ${slow}/240`)
       }
       b.count = 0
       const next = b.plan[++b.step] ?? b.plan[0]
+      car.g.visible = truck.g.visible = next.hide !== 'vehicles'
+      runner.root.visible = chaser.root.visible = granny.root.visible = woman.root.visible = next.hide !== 'people'
       renderer.setPixelRatio(Math.min(devicePixelRatio, next.ratio))
       renderer.setSize(innerWidth, innerHeight)
       // A panel in the middle of the screen: the small status line is too easy to miss on a phone.
