@@ -1,33 +1,105 @@
 name: CI
 
+# Runs on every pull request and on pushes to main. Pushes to other branches are not built on their own:
+# open a (draft) pull request to get a CI run.
 on:
   pull_request:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   game:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: game
     steps:
       - uses: actions/checkout@v4
-      - name: Check for a delivered project
-        id: has
-        working-directory: .
-        run: |
-          if [ -f game/package.json ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; echo "No game/package.json yet, skipping."; fi
+        with:
+          # Full history: the privacy gate reads the last 50 commit identities, the report gate diffs against the base.
+          fetch-depth: 0
       - uses: actions/setup-node@v4
-        if: steps.has.outputs.present == 'true'
         with:
           node-version: 22
-      - name: Install
-        if: steps.has.outputs.present == 'true'
-        run: npm install
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - name: Install (clean, from the lockfile)
+        run: npm ci
+      - name: Image hygiene (no Exif/XMP/C2PA/text chunks, no duplicate docs images)
+        run: npm run check:images
+      - name: Privacy (commit emails, emails in files, model names in new paths)
+        run: npm run check:privacy
+      - name: Type check
+        run: npx tsc --noEmit
       - name: Test
-        if: steps.has.outputs.present == 'true'
-        run: npm test
+        run: npx vitest run --reporter=default --reporter=json --outputFile=vitest.json
+      - name: Report claims (test counts in changed docs/**/report.md match this run)
+        run: npm run check:report -- --vitest-json vitest.json
+        env:
+          REPORT_BASE: ${{ github.event.pull_request.base.sha || 'HEAD~1' }}
       - name: Build
-        if: steps.has.outputs.present == 'true'
         run: npm run build
+      - name: Static budgets (sizes, texture memory; blocking)
+        run: npm run check:budget -- --static-only
+      - name: Write a summary of the run
+        if: always()
+        run: |
+          node -e "const j=require('./vitest.json');console.log('### Tests\n\nVitest '+j.numPassedTests+'/'+j.numTotalTests+' passed, '+j.numFailedTests+' failed, commit ${{ github.sha }}')" >> "$GITHUB_STEP_SUMMARY" || true
+
+      # Preview for the owner (pull requests only).
+      # Why not GitHub Pages: Pages has a single site per repository and the Pages workflow deploys main to it;
+      # deploying a pull request there would replace the live game, and per-PR Pages environments are not
+      # available. Changing Pages settings is the owner's decision, so this job only builds a relocatable copy
+      # (base ./, opens from any folder or static host) and uploads it as the artifact preview-<PR number>.
+      # Artifacts need a GitHub login and come as a zip, so they are not a phone-openable URL; a public link
+      # per PR needs an external static host and its token as a repository secret (owner action).
+      - name: Build relocatable preview (base ./)
+        if: github.event_name == 'pull_request'
+        run: npx vite build --outDir dist-preview --emptyOutDir
+        env:
+          BASE: ./
+      - name: Upload preview artifact
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-${{ github.event.pull_request.number }}
+          path: game/dist-preview
+          retention-days: 14
+
+  # Runtime budgets in headless Chromium (SwiftShader software rendering). Runs in parallel with `game`.
+  # Triangles, draw calls, live geometries/textures, estimated JS+GPU memory, retained growth, residual
+  # canvases and page errors stay blocking. Only the p95 frame time rows are informational
+  # (BUDGET_FRAME=info, read by tools/check-budget.mjs; budget.mjs and its limits are unchanged), because
+  # SwiftShader frame times say nothing about a phone. Set BUDGET_FRAME=enforce to make them blocking.
+  budget-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: game
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - name: Install (clean, from the lockfile) and Playwright Chromium (not a project dependency)
+        run: |
+          npm ci
+          npm install --no-save playwright@1
+          npx playwright install --with-deps chromium
+      - name: Build
+        run: npm run build
+      - name: Budgets (static + runtime)
+        run: npm run check:budget
+        env:
+          BUDGET_FRAME: info

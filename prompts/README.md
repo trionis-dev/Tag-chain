@@ -1,0 +1,31 @@
+# Prompts
+
+One prompt per step. New prompts start from [TEMPLATE.md](TEMPLATE.md). Old prompts are kept as they were run; do not edit them, write a new one.
+
+## Index
+
+Some file names carry an old tag after the topic; they are listed here by topic and pattern.
+
+| File | What it asks for | Status |
+|---|---|---|
+| `mvp-*.md` | First playable game: two roles, recordings, chain, orbit camera | used (the game in `game/`) |
+| `patch-v1-*.md` | Audit of the first version, then the smallest safe patch | used ([report](../docs/patch-v1-report.md)) |
+| `skin-upgrade-photoreal-*.md` | Photographic look, lite tier, budgets, Pages deploy | used ([screenshots](../docs/skin/)) |
+| `gameplay-v2-image-prompts.md` | Image generator prompts for owner reference sheets | used (sheets in `game/assets-src/gameplay-v2/`) |
+| `gameplay-v2-*.md`, longer of the two | Gameplay v2: cash, bribes, officers, grandmothers, visible orbit | superseded by the shorter one (same content) |
+| `gameplay-v2-*.md`, shorter of the two | Same as above, outcome/constraints/acceptance layout | used (PR #11, [report](../docs/v2/report.md)) |
+| [gameplay-v3-routes.md](gameplay-v3-routes.md) | Seven route types, transitions, 30 minute runs, tiers, people | used (PR #17 merged; open items in [report](../docs/v3/report.md)) |
+| [cinematic-heroes.md](cinematic-heroes.md) | Film-quality runner and chaser as a new "Cinematic" tier | planned (waits for the phone test, see [roadmap](../docs/roadmap.md)) |
+
+## How to choose a task
+
+1. Open [docs/roadmap.md](../docs/roadmap.md): take the first item that is "planned" and not marked "owner".
+2. Read the last report (`docs/<step>/report.md`): its "Not verified / not done" and "Owner decisions" lists are the next work.
+3. Add the owner's playtest notes ([docs/playtest.md](../docs/playtest.md)), if any.
+
+## How to start a task
+
+1. Copy [TEMPLATE.md](TEMPLATE.md) into `prompts/<topic>.md` (topic name only, no tool or model name).
+2. Fill GOAL, FACTS (with paths and numbers from the last report), STEPS with time boxes, PROOF, STOP CONDITIONS.
+3. Commit it on its own branch, open a draft PR, and set the roadmap item to "in progress" only when the work PR exists.
+4. Give the prompt to the agent. Review the result with [docs/review-checklist.md](../docs/review-checklist.md).
