@@ -1,5 +1,7 @@
 // Screenshots of menu, run, orbit at 0/90/180/270 degrees and result, per tier and viewport.
-// Usage: npm run build && node tools/shots.mjs [outDir] [tiers]   (default ../docs/v3, "lite,medium,max")
+// Usage: npm run build && node tools/shots.mjs [outDir] [tiers] [feel]   (default ../docs/v3, "lite,medium,max")
+// With "feel" it only plays one runner run per tier on a touch phone and captures menu, first hit, chaser within
+// 2.6 m, the result screen and the screen after pressing Enter there (files feel/<tier>-*.jpg).
 // Needs Playwright with Chromium (not a project dependency). Uses the ?debug hooks from src/debug.ts.
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
@@ -10,10 +12,11 @@ import { preview } from 'vite'
 const here = dirname(fileURLToPath(import.meta.url))
 const out = resolve(process.argv[2] ?? join(here, '../../docs/v3'))
 const tiers = (process.argv[3] ?? 'lite,medium,max').split(',')
+const feel = process.argv[4] === 'feel'
 const { chromium } = createRequire(import.meta.url)('playwright')
 mkdirSync(out, { recursive: true })
 
-const server = await preview({ root: join(here, '..'), preview: { port: 4317, strictPort: true }, logLevel: 'warn' })
+const server = await preview({ root: join(here, '..'), preview: { port: Number(process.env.PORT ?? 4317), strictPort: true }, logLevel: 'warn' })
 const base = server.resolvedUrls.local[0]
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const viewports = [
@@ -21,7 +24,43 @@ const viewports = [
   { name: 'desktop', width: 1280, height: 720 },
 ]
 mkdirSync(join(out, 'characters'), { recursive: true })
-for (const tier of tiers)
+for (const tier of feel ? tiers : []) {
+  const page = await browser.newPage({ viewport: viewports[0], deviceScaleFactor: 2, locale: 'uk-UA', hasTouch: true, isMobile: true })
+  page.on('pageerror', (e) => console.error(e.message))
+  await page.goto(base + '?tier=' + tier + '&debug')
+  await page.waitForFunction((t) => window.tagChain?.stats.tier === t, tier, { timeout: 60000 })
+  const frames = () => page.evaluate(async () => { for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame) })
+  const shot = (name) => page.screenshot({ path: join(out, 'feel', tier + '-' + name + '.jpg'), quality: 80 })
+  mkdirSync(join(out, 'feel'), { recursive: true })
+  await frames()
+  await shot('menu')
+  await page.evaluate(() => document.querySelector('#runner').click())
+  await page.waitForSelector('aside')
+  // The runner never steers. Pause at the first hit, then when the chaser is within 2.6 m without a hit.
+  await page.evaluate(() => {
+    const gap = document.querySelector('#gap'), aside = document.querySelector('aside'), seen = (window.seen = {})
+    const pause = (name) => !seen[name] && (seen[name] = window.tagChain.paused = true)
+    new MutationObserver(() => aside.classList.contains('hit') && pause('hit')).observe(aside, { attributes: true })
+    new MutationObserver(() => parseFloat(gap.textContent) < 2.6 && !aside.classList.contains('hit') && pause('danger'))
+      .observe(gap, { childList: true, characterData: true, subtree: true })
+  })
+  for (const name of ['hit', 'danger']) {
+    await page.evaluate(() => (window.tagChain.paused = false))
+    await page.waitForFunction((n) => window.seen[n], name, { timeout: 120000 })
+    await frames()
+    await page.waitForTimeout(350)
+    await shot(name)
+  }
+  await page.evaluate(() => Object.assign(window.tagChain, { paused: false, timeScale: 6 }))
+  await page.waitForSelector('article h2', { timeout: 120000 })
+  await page.waitForTimeout(400)
+  await shot('result')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(1500)
+  await shot('after-enter')
+  await page.close()
+}
+for (const tier of feel ? [] : tiers)
   for (const role of ['runner', 'chaser']) {
     if (role === 'chaser' && tier !== 'medium') continue
     const page = await browser.newPage({ viewport: viewports[0], deviceScaleFactor: 2, locale: 'uk-UA' })
