@@ -35,7 +35,14 @@ function graphicsControl(g: Graphics) {
     return `<option value="${k}"${k === g.setting ? ' selected' : ''}>${text}</option>`
   })
   const note = g.failed ? ` (${s.photoFailed})` : ''
-  return `<label class="gfx">${s.graphics} <select>${choices.join('')}</select>${note}</label><div class="reason">${names[g.tier]}${g.setting === 'auto' || g.reason === 'drops' || g.reason === 'warning' ? ' &middot; ' + s[g.reason] : ''}</div>`
+  // One line under the select, only with what the select does not already say: a tier other than the
+  // chosen one, and why (auto choice, frame drops, warning).
+  const why = [
+    g.setting !== 'auto' && g.setting !== g.tier ? names[g.tier] : '',
+    g.setting === 'auto' || g.reason === 'drops' || g.reason === 'warning' ? s[g.reason] : '',
+  ].filter(Boolean)
+  const reason = why.length ? `<div class="reason">${why.join(' &middot; ')}</div>` : ''
+  return `<label class="gfx">${s.graphics} <select>${choices.join('')}</select>${note}</label>${reason}`
 }
 /** Show download progress (0..1) under the title, or hide it with null. */
 export function progress(fraction: number | null) {
@@ -85,7 +92,7 @@ export function hud(bus: Bus, role: Role) {
     <b id="time"></b><b id="score"></b></div>
     <div id="funds"></div>
     <div><span>${role === 'runner' ? s.danger : s.close}</span><meter min="0" max="1"></meter>
-    <span id="gap"></span></div></aside><div id="sign"></div><output></output><small>${help()}</small>`
+    <span id="gap"></span></div></aside><div id="sign"></div><output></output><small>${help()}</small><div id="edge"></div>`
   const meter = main.querySelector('meter')!
   const time = main.querySelector('#time')!,
     score = main.querySelector('#score')!,
@@ -93,6 +100,8 @@ export function hud(bus: Bus, role: Role) {
   const funds = main.querySelector('#funds')!
   const note = main.querySelector('output')!
   const panel = main.querySelector('aside')!
+  // Red screen edge: flashes on a hit and, for the runner, grows as the unseen chaser closes in.
+  const edge = main.querySelector<HTMLElement>('#edge')!
   let until = 0,
     tick = 0
   function notify(message: string) {
@@ -109,6 +118,9 @@ export function hud(bus: Bus, role: Role) {
     tick = e.tick
     if (tick > until) note.textContent = ''
     panel.classList.toggle('hit', e.hit)
+    edge.classList.toggle('hit', e.hit)
+    const near = role === 'runner' ? Math.max(0, Math.min(1, (c.lead * 0.8 - e.gap) / (c.lead * 0.6))) : 0
+    edge.style.opacity = e.hit ? '' : (near * 0.85).toFixed(2)
     funds.textContent =
       s.wallet +
       ' ' +
@@ -127,7 +139,7 @@ export function hud(bus: Bus, role: Role) {
     main.querySelector('small')!.textContent = s.saving
   })
 }
-/** End screen after saving. */
+/** End screen after saving. `still` is the last frame of the run (image URL), shown behind the result. */
 export function result(
   role: Role,
   winner: Role,
@@ -137,25 +149,20 @@ export function result(
   saved: boolean,
   retry: () => void,
   back: () => void,
+  still = '',
 ) {
   const s = strings[lang]
-  const caught = winner === 'chaser'
-  const frames = caught ? `<div id="caught" style="display:flex;gap:4px;justify-content:center;margin:8px 0">${caughtFrames.map((src, i) => `<img src="${src}" alt="" width="96" height="54" style="opacity:${i===0?1:0.7}" loading="lazy">`).join('')}</div>` : ''
   main.innerHTML = `<article><strong>${s.chain} ${depth}</strong>
     <h2>${role === winner ? s.win : s.loss}</h2><p>${winner === 'runner' ? s.escaped : s.tagged}</p>
-    ${frames}
-    <p>${Math.floor(metres)} ${s.m}${s.sep}${s.wallet} ${s.currency}${wallet}</p>
+    <b class="metres">${Math.floor(metres)} ${s.m}</b><p>${s.wallet} ${s.currency}${wallet}</p>
     <div class="buttons"><button id="retry">${s.retry}</button>
     <button id="back">${s.menu}</button></div><p>${saved ? s.saved : s.error}</p></article>`
+  const article = main.querySelector('article')!
+  if (still) article.style.backgroundImage = `linear-gradient(#101f4299, #101f42e6 62%), url("${still}")`
   button('#retry', retry)
   button('#back', back)
-  if (caught) {
-    const imgs = main.querySelectorAll('#caught img')
-    let i = 0
-    const cycle = () => { imgs.forEach((img, j) => (img as HTMLImageElement).style.opacity = j === i ? '1' : '0.6'); i = (i + 1) % imgs.length }
-    const id = setInterval(cycle, 600)
-    main.addEventListener('click', () => clearInterval(id), { once: true })
-  }
+  // Enter or Space starts the next run straight away on a keyboard.
+  main.querySelector<HTMLButtonElement>('#retry')!.focus({ preventScroll: true })
 }
 /** Announce each transition two seconds before the seam. */
 export function sign(route: Route, z: number, tick = 0) {
@@ -170,9 +177,3 @@ export function sign(route: Route, z: number, tick = 0) {
   node.textContent = van ? labels.van : (i + 1) * length - z < 24 ? (labels[name] ?? '') : ''
 }
 
-// Caught sequence assets (lazy, result screen only)
-const caughtFrames = [
-  new URL('./skins/assets/seq-caught-1.webp', import.meta.url).href,
-  new URL('./skins/assets/seq-caught-2.webp', import.meta.url).href,
-  new URL('./skins/assets/seq-caught-3.webp', import.meta.url).href,
-]

@@ -29,9 +29,9 @@ footer{position:absolute;bottom:0;width:100%;padding:6vh 12px max(3vh,env(safe-a
 background:linear-gradient(transparent,#101f42da 37%,#101f42)}
 .buttons{margin:auto;max-width:560px}
 button{color:#101f42;background:#ffdc2f;border:3px solid #101f42;border-radius:16px;
-box-shadow:0 6px #101f42;padding:17px 4px;flex:1;font-size:clamp(15px,4vw,25px);letter-spacing:-.035em}
-.buttons button+button{background:#fff}
-button:active{transform:translateY(4px)}
+box-shadow:0 6px #b58f00,0 10px 18px #0008;padding:17px 4px;flex:1;font-size:clamp(15px,4vw,25px);letter-spacing:-.035em}
+.buttons button+button{background:#fff;box-shadow:0 6px #8b97bd,0 10px 18px #0008}
+button:active{transform:translateY(4px);box-shadow:0 2px #0006}
 p,small{white-space:pre-wrap;font-size:clamp(12px,3.4vw,16px);margin:22px 0 12px}
 label{font-size:14px;color:#d0ddff}
 input{vertical-align:middle;accent-color:#ffdc2f;width:17px;height:17px}
@@ -42,7 +42,7 @@ meter::-webkit-meter-optimum-value{background:linear-gradient(90deg,#ffda23,#ff4
 small{position:absolute;bottom:3%;left:50%;transform:translateX(-50%);width:max-content;
 max-width:97%;text-transform:none;letter-spacing:0;animation:fade 1s 4s forwards}
 @keyframes fade{to{opacity:0}}
-article{position:absolute;inset:0;background:#101f42;display:grid;align-content:center;justify-items:center;padding:12px}
+article{position:absolute;inset:0;background:#101f42 center/cover no-repeat;display:grid;align-content:center;justify-items:center;padding:12px}
 article .buttons{width:100%;margin-top:20px}
 h2{font-size:min(12vw,90px)}
 @media(max-height:550px){
@@ -55,3 +55,8 @@ aside.hit {background:#9e2135;box-shadow:0 0 32px #ff604f}
 output:not(:empty){position:absolute;top:21%;left:50%;transform:translateX(-50%);background:#102047e8;padding:8px 14px;border-radius:12px;color:#ffe359;width:max-content}
 .reason{font-size:11px;color:#ffdd6b;margin:4px}
 #sign:not(:empty){position:absolute;top:15%;right:5%;padding:7px 12px;border:2px solid white;border-radius:6px;background:#0753ad;color:white}
+.metres{font:italic 1000 min(16vw,72px) Arial,sans-serif;letter-spacing:-.04em;color:#fff;text-shadow:0 .06em #101f42;margin-top:10px}
+#edge{position:absolute;inset:0;z-index:-1;opacity:0;will-change:opacity;transition:opacity .25s;
+background:radial-gradient(ellipse at 50% 55%,transparent 52%,rgba(255,38,58,.7))}
+#edge.hit{opacity:1;transition:none}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
