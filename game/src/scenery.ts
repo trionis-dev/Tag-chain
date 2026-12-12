@@ -383,12 +383,13 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
         }
       if (kind === 'crossing')
         for (const zc of roads) {
-          // The road runs across the path: side streets left and right, the zebra under the runner, traffic
+          // The road runs across the path: side streets left and right, the zebra before it, traffic
           // lights and signs at the corners. Cars on it move sideways (crowd), never along the zebra.
           flat(road, -carriageway, carriageway, zc - crossHalf, zc + crossHalf, 0.006, photo ? 0xd0d0d0 : 0x3a4450, [0, 0, 2, 1])
           for (const e of [-1, 1]) sideStreet(e, zc, carriageway)
-          for (let k = 0; k < 7; k++) {
-            const d = zc - 3.25 + k * 1.0
+          // The zebra lies on the runner's own street just before the junction, never on the cross road where cars cross.
+          for (let k = 0; k < 5; k++) {
+            const d = zc - crossHalf - 0.9 - k * 1.0
             flat(paint, 0.4 - carriageway, carriageway - 0.4, d, d + 0.5, 0.02, 0xf6f4ee)
           }
           for (const e of [-1, 1]) flat(paint, 0.4 - carriageway, carriageway - 0.4, zc + e * (crossHalf - 0.3) - 0.1, zc + e * (crossHalf - 0.3) + 0.1, 0.02, 0xf6f4ee)
