@@ -3,6 +3,7 @@
 import { expect, it } from 'vitest'
 import * as T from 'three'
 import { chaserOutfit, grandmotherOutfit, human, runnerOutfit, womanOutfit } from '../src/visual/human'
+import { decode } from '../src/visual/mh'
 import { sedan, van } from '../src/visual/vehicles'
 
 /** Share of the surface area whose normal lies within 2 degrees of a coordinate axis: 1 for a box-built model. */
@@ -96,4 +97,39 @@ it('poses a person as a pure function of pose, phase and time', () => {
   }
   expect(state(1.3)).toEqual(state(1.3))
   expect(state(1.3)).not.toEqual(state(2.1))
+})
+
+// ---- max-tier characters (MakeHuman based), read from the shipped files.
+const humanFiles = import.meta.glob<string>('../src/visual/humans/*.bin', { query: '?inline', import: 'default', eager: true })
+const humanNames = ['mh-runner', 'mh-chaser', 'mh-grandmother', 'mh-woman']
+function loadHuman(n: string) {
+  const text = atob(humanFiles[`../src/visual/humans/${n}.bin`].split(',')[1])
+  const bytes = new Uint8Array(text.length)
+  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i)
+  return decode(bytes.buffer)
+}
+it('every max-tier character decodes to a skinned mesh on the 13 pivots of the pose rig', () => {
+  for (const n of humanNames) {
+    const d = loadHuman(n)
+    expect(d.header.bones.map((b) => b.name)).toEqual(['hips', 'torso', 'head', 'arm0', 'fore0', 'arm1', 'fore1', 'thigh0', 'shin0', 'foot0', 'thigh1', 'shin1', 'foot1'])
+    expect(d.index.length).toBe(d.header.indices)
+    let top = 0,
+      bad = 0
+    for (const i of d.index) top = Math.max(top, i)
+    expect(top).toBeLessThan(d.header.vertices)
+    for (let i = 0; i < d.header.vertices; i++) {
+      if (d.weights[i * 4] + d.weights[i * 4 + 1] + d.weights[i * 4 + 2] + d.weights[i * 4 + 3] !== 255) bad++
+      if (Math.max(d.joints[i * 4], d.joints[i * 4 + 1], d.joints[i * 4 + 2], d.joints[i * 4 + 3]) >= 13) bad++
+    }
+    expect(bad).toBe(0)
+    // Hips at the height the poses expect, feet on the ground, side 0 on the negative x side.
+    expect(d.header.bones[0].at[1]).toBeCloseTo(0.94, 2)
+    expect(d.header.min[1]).toBeCloseTo(0, 2)
+    expect(d.header.bones[3].at[0]).toBeLessThan(0)
+    expect(d.header.bones[5].at[0]).toBeGreaterThan(0)
+  }
+})
+it('the four max-tier characters together leave room for the street inside the max triangle limit', () => {
+  const total = humanNames.reduce((s, n) => s + loadHuman(n).header.indices / 3, 0)
+  expect(total).toBeLessThanOrEqual(35000)
 })

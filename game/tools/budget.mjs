@@ -25,6 +25,8 @@ const limits = {
   normals: 2,
   triangles: 100_000,
   calls: 120,
+  maxCharacters: 1.5 * MB,
+  maxAtlas: 2048,
 }
 /** Images of the Kyiv photo theme and of the two characters (names before the hash). Atlases may be 1024 px. */
 const themeImages = [
@@ -44,6 +46,8 @@ const themeImages = [
 ]
 /** `cast` is the officers' and pedestrians' fabric atlas: counted with the characters. */
 const characterImages = ['runner', 'chaser', 'cast', 'faces', 'cloth', 'seq-caught-1', 'seq-caught-2', 'seq-caught-3']
+/** Max-tier characters (src/visual/humans, built by tools/make-humans.mjs): atlases up to 2048 px, plus their .bin meshes. */
+const maxImages = ['runner', 'chaser', 'grandmother', 'woman'].flatMap((n) => ['mh-' + n, 'mh-' + n + '_n'])
 const atlases = ['faces', 'facades', 'props', 'skyline', 'runner', 'chaser', 'courtyard', 'park', 'underpass']
 /** Runtime textures made in code on the photo tiers: blob shadow 64x64 and a 64 px PMREM environment (upper bound). */
 const runtimeTextures = 1 * MB
@@ -85,7 +89,7 @@ const characterChunks = lazy(/skins\/people\.ts$/).filter((k) => !themeChunks.in
 const assets = readdirSync(join(dist, 'assets'))
 const imageName = (f) => basename(f).replace(/-[\w-]{8}\.(webp|avif)$/, '')
 const images = assets.filter((f) => /\.(webp|avif)$/.test(f))
-const unknown = images.filter((f) => ![...themeImages, ...characterImages].includes(imageName(f)))
+const unknown = images.filter((f) => ![...themeImages, ...characterImages, ...maxImages].includes(imageName(f)))
 if (unknown.length) failures.push(`Unclassified images: ${unknown.join(', ')}`)
 /** Worst case per image: the larger of its WebP and AVIF files (the browser downloads one). */
 function imageBytes(names) {
@@ -98,6 +102,8 @@ function imageBytes(names) {
 const jsBytes = (keys) => keys.reduce((s, k) => s + gz(manifest[k].file), 0)
 const theme = jsBytes(themeChunks) + imageBytes(themeImages)
 const characters = jsBytes(characterChunks) + imageBytes(characterImages)
+const maxCharacters = imageBytes(maxImages) + assets.filter((f) => /^mh-[\w-]+\.bin$/.test(f)).reduce((s, f) => s + size(join('assets', f)), 0)
+check('Max-tier characters, transferred', maxCharacters, limits.maxCharacters)
 check('New gameplay art', imageBytes(['cash', 'shops', 'junction', 'faces', 'cloth']), 300 * KB)
 // Per route type photographic sheet, loaded the first time the type is needed.
 for (const t of ['shops', 'junction', 'courtyard', 'park', 'underpass']) check('Route sheet ' + t, imageBytes([t]), 80 * KB)
@@ -123,6 +129,13 @@ for (const n of [...themeImages, ...characterImages]) {
   check(`Texture size ${n} (px)`, Math.max(width, height), cap, 'count')
   if (n.endsWith('_n')) normals++
 }
+let maxMemory = 0
+for (const n of maxImages) {
+  const file = images.find((f) => imageName(f) === n && f.endsWith('.webp'))
+  const { width, height } = await sharp(join(dist, 'assets', file)).metadata()
+  maxMemory += (width * height * 4 * 4) / 3
+  check(`Texture size ${n} (px)`, Math.max(width, height), limits.maxAtlas, 'count')
+}
 check('Decoded texture memory, medium tier (with mipmaps)', memory, limits.textureMemory)
 check('Normal maps', normals, limits.normals, 'count')
 
@@ -134,8 +147,8 @@ const profiles = {
 for (const [tier, [first, whole, decoded]] of Object.entries(profiles)) {
   // The first painted menu uses only the static closure. Count both photo groups against either photo package.
   check(tier + ' first frame', criticalBytes, first * MB)
-  check(tier + ' package', criticalBytes + (tier === 'lite' ? 0 : theme + characters), whole * MB)
-  check(tier + ' textures', tier === 'lite' ? runtimeTextures : memory, decoded * MB)
+  check(tier + ' package', criticalBytes + (tier === 'lite' ? 0 : theme + characters) + (tier === 'max' ? maxCharacters : 0), whole * MB)
+  check(tier + ' textures', (tier === 'lite' ? runtimeTextures : memory) + (tier === 'max' ? maxMemory : 0), decoded * MB)
 }
 if (!process.argv.includes('--static-only')) {
   const { chromium } = createRequire(import.meta.url)('playwright')

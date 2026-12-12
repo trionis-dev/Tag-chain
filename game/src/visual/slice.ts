@@ -8,6 +8,7 @@ import { Route, current, length } from '../routes'
 import { crossRoads, scenery } from '../scenery'
 import { texture } from '../skins/kit'
 import { options } from '../tier'
+import { loadHuman, type HumanName } from './mh'
 import { chaserOutfit, grandmotherOutfit, human, runnerOutfit, stroll, womanOutfit } from './human'
 import { blobTexture, relight, stage } from './light'
 import { shapeMaterial } from './shape'
@@ -80,16 +81,22 @@ export async function start() {
     scene.add(node)
     return node
   }
-  const person = (outfit: Parameters<typeof human>[0], atlas: T.Texture | undefined, x: number, d: number, yaw: number) => {
-    const p = human(outfit, photo, detail, { atlas, cloth: maps.cloth, faces: maps.faces })
+  /** Height of the pavement slabs above the carriageway in a crossing section (scenery.ts). */
+  const walk = 0.15
+  // Max tier: the MakeHuman-based characters. Lite and medium keep the procedural ones.
+  const person = async (name: HumanName, outfit: Parameters<typeof human>[0], atlas: T.Texture | undefined, x: number, d: number, yaw: number, y = 0) => {
+    const p = tier === 'max' ? await loadHuman(name) : human(outfit, photo, detail, { atlas, cloth: maps.cloth, faces: maps.faces })
     p.root.add(contact(0.9, photo ? 0.55 : 0.8))
     place(p.root, x, d, yaw)
+    p.root.position.y = y
     return p
   }
-  const runner = person(runnerOutfit, maps.runner, 0, d0, 0)
-  const chaser = person(chaserOutfit, maps.chaser, -1.15, d0 - 1.7, 0)
-  const granny = person(grandmotherOutfit, maps.cast, 6.9, zc - 6.5, Math.PI)
-  const woman = person(womanOutfit, maps.cast, -6.7, zc - 8.5, 0)
+  const [runner, chaser, granny, woman] = await Promise.all([
+    person('mh-runner', runnerOutfit, maps.runner, 0, d0, 0),
+    person('mh-chaser', chaserOutfit, maps.chaser, -1.15, d0 - 1.7, 0),
+    person('mh-grandmother', grandmotherOutfit, maps.cast, 6.9, zc - 6.5, Math.PI, walk),
+    person('mh-woman', womanOutfit, maps.cast, -6.7, zc - 8.5, 0, walk),
+  ])
   const paint = shapeMaterial({ photo, pbr: true, env: 1.3 })
   const vehicle = (shape: ReturnType<typeof sedan>, len: number, wid: number) => {
     const g = new T.Group()

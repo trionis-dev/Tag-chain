@@ -1,38 +1,40 @@
-# Visual overhaul: steps 1 and 2 (decision and look-dev slice)
+# Visual overhaul: steps 1 and 2, second pass (characters on a MakeHuman base)
 
-**Owner gate: approve the look on a real phone.** Steps 3 to 7 have not started. Preview of commit ad4d8fa (manual deploy, not updated by later pushes): https://tag-chain-lookdev.vercel.app/?lookdev&tier=medium (also `tier=lite`, `tier=max`; without `?lookdev` it is the unchanged game). Checked: answers 200 without a login from an outside fetch; not opened on a phone.
+**Owner gate: approve the look on a real phone.** Steps 3 to 7 have not started. Preview (manual deploy; the deployed commit is named in the pull request): https://tag-chain-lookdev.vercel.app/?lookdev&tier=max (tap changes the view, drag orbits; without `?lookdev` it is the unchanged game).
 
-## What changed
-- Decision: `docs/visual/decision.md`. Real-time, built in code, no downloaded asset; sprite strips for heroes rejected for Medium and Max (about 186 MB decoded and 4 to 7 MB per hero, estimate).
-- Slice: `game/src/visual/` (`shape`, `vehicles`, `human`, `light`, `slice`), a lazy chunk opened with `?lookdev&tier=lite|medium|max` (tap changes the view, drag orbits). One crossing street, runner, chaser, sedan, unmarked van with a sliding door, two crowd people, sun with one shadow map, wet asphalt, haze, colour grade, film grain on Max.
-- The game itself is unchanged: `scenery.ts`, `crowd.ts`, `render.ts` untouched. `main.ts` +1 line (the switch), `debug.ts` +1 field, `skins/poses.ts` rig type widened from Group to Object3D so bones can be posed (same maths).
-- `game/tools/shots.mjs` gained a `lookdev` mode. `docs/visual/owner-prompts.md`: ten image generator prompts.
+## What changed since the first pass
+- Owner feedback at the gate: procedural people too weak; only Max matters. The owner approved MakeHuman (CC0). Recorded in `docs/visual/decision.md` (addendum).
+- Max tier of the slice now shows four characters built from MakeHuman data: runner, chaser, grandmother, woman. Real body, face, hands, clothes with folds, hair, skin and normal maps. `game/tools/make-humans.mjs` converts the sources offline into `game/src/visual/humans/` (`.bin` mesh with 13 bones on the existing pose pivots, colour atlas, normal atlas); `game/src/visual/mh.ts` loads them.
+- Sources and licence: `game/assets-src/visual/makehuman/SOURCES.md` (not committed, 440 MB), table in `game/ASSETS.md`. The printed logo on one shirt and the striped trainers were repainted plain; the only insignia is the chaser's sleeve patch.
+- Lite and Medium: procedural people as before, no new work, nothing removed. Fix for all tiers: the two crowd people now stand on the pavement (0.15 m), not at road level inside it.
+- `game/tools/budget.mjs`: new rows for the max-tier characters (see below); `vite.config.ts`: `.bin` is an asset; dev dependency `meshoptimizer` (MIT) for mesh simplification.
 
 ## Evidence
-- After: 25 real captures in `docs/visual/slice/` (`<tier>-slice-<view>.jpg`, 390 x 780 at 2x, by `node tools/shots.mjs ../docs/visual/slice lite,medium,max lookdev`). Before: `docs/v3/route-feel/` (crossing captures of the current game).
-- Tests: Vitest 70/70 (8 files). New `game/tests/visual.test.ts` (4 tests): vehicle and people shapes are not axis-aligned boxes, normals face out, 13 bones with weights summing to 1, triangle caps, pose determinism. No existing test changed.
-- `npx tsc --noEmit` clean; `npm run build` ok (slice chunk 26.74 kB, 11.56 kB gzip; entry 162.20 kB gzip, was 158.2).
-- `npm run check:images`: "Image hygiene passes". `npm run check:privacy`: "Privacy gate passes: 50 commits, 445 tracked files" (run before the commit).
-- `npm run check:budget` (as CI runs it): every size, memory, triangle and call row passes; lite package 158.3 KB, medium and max 1113.9 KB. Plain `npm run budget` exits 1 on "medium p95 frame time; max p95 frame time" only; unmodified main does the same in this container (211 and 312 against this branch's 248 and 327, in 0.1 ms). `node tools/balance.mjs` ran to the end.
+- 25 real captures in `docs/visual/slice/` retaken on this build (`node tools/shots.mjs ../docs/visual/slice lite,medium,max lookdev`); characters: `max-slice-heroes.jpg`, `max-slice-crowd.jpg`, `max-slice-run.jpg`.
+- Tests: Vitest 72/72 (8 files). Two new tests in `game/tests/visual.test.ts`: every character file decodes to 13 bones with full weights, hips at 0.94 m, feet on the ground; the four together stay under 35,000 triangles. No existing test changed.
+- `npx tsc --noEmit` clean; `npm run build` ok; `npm run check:images` and `npm run check:privacy` pass; `node tools/balance.mjs` ran to the end.
+- `npm run check:budget` exits 0: every size, memory, triangle and call row passes. Frame time rows (medium 20.1 ms, max 29.8 ms p95 against 16.7) are SwiftShader, not a phone, informational as before; plain `npm run budget` exits 1 on them, as on main.
 
-## Slice numbers (run view; current set, seed 3, first crossing)
+## Numbers (run view; current set, seed 3, first crossing)
 | Tier | Calls (limit) | Triangles (limit) | Frame ms, SwiftShader, not a phone (median / p95 at 2x) |
 |---|---|---|---|
-| lite | 21 (30) | 9,503 (15,000) | 16.7 / 16.7 |
-| medium | 21 (50) | 17,382 (25,000) | 133.3 / 150 |
-| max | 21 (80) | 18,966 (45,000) | 166.7 / 200 |
+| lite | 21 (30) | 9,503 (15,000) | 16.7 / 16.8 |
+| medium | 21 (50) | 17,382 (25,000) | 133.3 / 166.7 |
+| max | 23 (80) | 43,752 (45,000); worst view 43,780 | 183.4 / 200.1 |
 
-Per part: person 2,560 to 2,592 (lite 1,110 to 1,185), sedan 1,320 (612), van 1,200 (544). Medium at 1x in SwiftShader: 66.7 ms median; without the shadow map and multisampling 33.4 (`?shadow=0&aa=0`).
+Max characters: runner 9,730, chaser 9,484, grandmother 7,431, woman 7,431 triangles. Files: 1,252.8 KB for the four (new limit 1,536 KB). Max package 2,369.9 KB of 3,072 KB. Decoded textures on Max 112 MB of 192 MB (was 64 MB).
+
+## Budget tool changes
+- New rows, nothing loosened: "Max-tier characters, transferred" (limit 1.5 MB, new), "Texture size mh-*" (limit 2048 px, new, max tier only); the max package and max texture rows now add these files. All older limits are unchanged.
 
 ## Not verified, not done
-- Any real phone or Telegram measurement; the slice is not covered by `npm run budget` (it measures the game).
-- The counters above exclude the shadow pass (three.js resets them after it): the real cost is roughly double for shadow casters.
-- Faces are still projected photos; lamp posts, signs and the arch are still thin boxes; facades are flat planes; heroes run in place; the crowd is not instanced; no baked occlusion, no window glow, no automatic downgrade, no swap in the real game.
-- Honest level: clean mid-poly with modern light, not PS4 or PS5 (see decision.md).
+- No real phone or Telegram measurement of this build. The counters exclude the shadow pass (three.js resets them after it). Max sits 1,220 triangles under its limit in the worst view: the game's own crowd will not fit at this detail without a distance swap (not built).
+- People still run in place with the old procedural poses (no motion capture); fingers do not move; the grandmother's hair covers one eye; faces have no expressions.
+- Street props unchanged (thin lamp posts, flat facades); no swap in the real game. The CC0 licence was read from the MakeHuman repository and pack page; no lawyer checked it.
 
 ## Assumptions
-- Blender or other offline tools were not used; nothing was downloaded. Caps in the new tests are this step's own, set to the measured shapes.
+- "Only Max" means new character work targets Max; Lite and Medium stay as they are. The preview is a new Vercel project `tag-chain-lookdev` (free tier, owner's account, approved in chat).
 
 ## Owner decisions
-1. Approve or reject the look on a phone at the preview address above.
-2. Whether to allow a licensed or CC0 human base model later (licence and money) for sculpted faces and cloth.
+1. Approve or reject the characters on a phone at the preview address.
+2. If approved: which comes first in step 3, the swap into the real game or better motion.

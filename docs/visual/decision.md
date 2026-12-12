@@ -29,3 +29,13 @@ Rejected: A (breaks Medium triangles, needs licensed models, +260 KB before any 
 ## What is honestly possible
 
 Not possible in a phone browser inside these budgets: a PS5 picture, ray tracing, real reflections of buildings in puddles, film-quality skin and hair. The honest target of C-rt is clean mid-poly shapes with modern light: about a PS3-era silhouette with PS4-era lighting and grading. A PS4-level face or jacket needs sculpted or scanned models and normal maps, which is a licence and money decision for the owner (see report.md, owner decisions).
+
+## Addendum after the owner gate (2026-12-12)
+
+The owner saw the slice on a phone: the procedural people are too weak, and only Max matters. The owner approved MakeHuman (CC0) as the human base. Change to the decision, Max tier only:
+
+- People: MakeHuman base mesh, clothes, hair and skin textures, converted offline by `game/tools/make-humans.mjs` into one skinned mesh (13 bones on the existing pose pivots), one colour atlas and one normal atlas per character. 7,431 to 9,730 triangles each, 1,253 KB for the four (limit set at 1.5 MB), max package 2,370 KB of 3,072 KB.
+- Rejected again: sprite strips (same numbers as above). Rejected: glTF with a loader (about 50 KB of code for nothing the small own format does not do).
+- Lite and Medium keep the procedural people and get no new work; nothing was removed.
+- Cost: decoded textures on Max rise from 64 MB to 112 MB of 192 MB (two 2048 px hero atlases). Not measured on a phone.
+
