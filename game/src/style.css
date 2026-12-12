@@ -56,3 +56,6 @@ output:not(:empty){position:absolute;top:21%;left:50%;transform:translateX(-50%)
 .reason{font-size:11px;color:#ffdd6b;margin:4px}
 #sign:not(:empty){position:absolute;top:15%;right:5%;padding:7px 12px;border:2px solid white;border-radius:6px;background:#0753ad;color:white}
 .metres{font:italic 1000 min(16vw,72px) Arial,sans-serif;letter-spacing:-.04em;color:#fff;text-shadow:0 .06em #101f42;margin-top:10px}
+#edge{position:absolute;inset:0;z-index:-1;opacity:0;will-change:opacity;transition:opacity .25s;
+background:radial-gradient(ellipse at 50% 55%,transparent 52%,rgba(255,38,58,.7))}
+#edge.hit{opacity:1;transition:none}

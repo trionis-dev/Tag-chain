@@ -85,7 +85,7 @@ export function hud(bus: Bus, role: Role) {
     <b id="time"></b><b id="score"></b></div>
     <div id="funds"></div>
     <div><span>${role === 'runner' ? s.danger : s.close}</span><meter min="0" max="1"></meter>
-    <span id="gap"></span></div></aside><div id="sign"></div><output></output><small>${help()}</small>`
+    <span id="gap"></span></div></aside><div id="sign"></div><output></output><small>${help()}</small><div id="edge"></div>`
   const meter = main.querySelector('meter')!
   const time = main.querySelector('#time')!,
     score = main.querySelector('#score')!,
@@ -93,6 +93,8 @@ export function hud(bus: Bus, role: Role) {
   const funds = main.querySelector('#funds')!
   const note = main.querySelector('output')!
   const panel = main.querySelector('aside')!
+  // Red screen edge: flashes on a hit and, for the runner, grows as the unseen chaser closes in.
+  const edge = main.querySelector<HTMLElement>('#edge')!
   let until = 0,
     tick = 0
   function notify(message: string) {
@@ -109,6 +111,9 @@ export function hud(bus: Bus, role: Role) {
     tick = e.tick
     if (tick > until) note.textContent = ''
     panel.classList.toggle('hit', e.hit)
+    edge.classList.toggle('hit', e.hit)
+    const near = role === 'runner' ? Math.max(0, Math.min(1, (c.lead * 0.8 - e.gap) / (c.lead * 0.6))) : 0
+    edge.style.opacity = e.hit ? '' : (near * 0.85).toFixed(2)
     funds.textContent =
       s.wallet +
       ' ' +
