@@ -135,7 +135,7 @@ export async function start() {
       see.castShadow = see.receiveShadow = true
       g.add(see)
     }
-    return { g, mat, triangles: shape.triangles + (shape.glass?.triangles ?? 0) }
+    return { g, mat, radius: look?.wheel.y ?? 1, triangles: shape.triangles + (shape.glass?.triangles ?? 0) }
   }
   const vd = tier === 'max' ? 2 : detail
   const car = vehicle(sedan(photo, 0x8f1d22, vd), 5.3, 2.5, 4.4, 1.78)
@@ -145,6 +145,8 @@ export async function start() {
   door.receiveShadow = photo
   door.position.set(vanDoor.out, 0, vanDoor.slide)
   truck.g.add(door)
+  const carSpin = car.mat.userData.spin as { value: number } | undefined
+  const carRadius = car.radius
   place(car.g, 3.4, zc + 1.9, Math.PI / 2)
   place(truck.g, -6.5, zc - 1.9, -Math.PI / 2)
   // ---- views and input.
@@ -234,6 +236,8 @@ export async function start() {
     }
     // The car drives the far lane of the cross road and loops; the van stands with its door sliding open.
     car.g.position.x = 16 - ((((t * 5 + 12.6) % 32) + 32) % 32)
+    // Its wheels roll with the unwrapped distance (no jump at the loop); the parked van's stay still.
+    if (carSpin) carSpin.value = ((t * 5) / carRadius) % (2 * Math.PI)
     const open = 0.5 - 0.5 * Math.cos(Math.min(1, ((t + 2.2) % 6) / 1.2) * Math.PI)
     door.position.set(vanDoor.out * Math.min(1, open * 4), 0, vanDoor.slide * open)
     const v = aim((debug.angle ?? orbit) % (2 * Math.PI))

@@ -775,6 +775,9 @@ export function vehicleMaterial(look: Look, tier: Tier, glass = false) {
     C.push(new T.Vector4(0, -1, 0, 0))
   }
   const w = look.wheel
+  /** Wheel turn in radians: distance travelled over the wheel radius (0 for a parked vehicle). */
+  const spin = { value: 0 }
+  m.userData.spin = spin
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       vmA: { value: A },
@@ -783,9 +786,26 @@ export function vehicleMaterial(look: Look, tier: Tier, glass = false) {
       vmWheel: { value: new T.Vector4(w.z[0], w.z[1], w.y, w.arch) },
       vmTrack: { value: new T.Vector2(w.x, w.half) },
     })
+    shader.uniforms.vmSpin = spin
+    // Tyre and rim vertices (parts 3 and 4) turn about their axle: the x axis through the nearer wheel centre.
     shader.vertexShader =
-      'attribute vec4 surf;\nattribute vec4 cell;\nvarying vec4 vSurf;\nvarying vec3 vObjP;\nvarying vec3 vObjN;\nvarying vec2 vLoc;\nvarying float vPart;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf = surf;\nvObjP = position;\nvObjN = normal;\nvLoc = uv;\nvPart = cell.x;')
+      'attribute vec4 surf;\nattribute vec4 cell;\nuniform vec4 vmWheel;\nuniform float vmSpin;\nvarying vec4 vSurf;\nvarying vec3 vObjP;\nvarying vec3 vObjN;\nvarying vec2 vLoc;\nvarying float vPart;\n' +
+      shader.vertexShader
+        .replace(
+          '#include <beginnormal_vertex>',
+          `#include <beginnormal_vertex>
+          float vmTurn = step( 2.5, cell.x ) * step( cell.x, 4.5 ) * vmSpin;
+          float vmC = cos( vmTurn ), vmS = sin( vmTurn );
+          float vmAxle = abs( position.z - vmWheel.x ) < abs( position.z - vmWheel.y ) ? vmWheel.x : vmWheel.y;
+          objectNormal.zy = vec2( objectNormal.z * vmC - objectNormal.y * vmS, objectNormal.z * vmS + objectNormal.y * vmC );`,
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          vec2 vmQ = vec2( transformed.z - vmAxle, transformed.y - vmWheel.z );
+          transformed.zy = vec2( vmAxle, vmWheel.z ) + vec2( vmQ.x * vmC - vmQ.y * vmS, vmQ.x * vmS + vmQ.y * vmC );
+          vSurf = surf;\nvObjP = transformed;\nvObjN = objectNormal;\nvLoc = uv;\nvPart = cell.x;`,
+        )
     shader.fragmentShader = (glsl + shader.fragmentShader)
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + shade)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vgRough >= 0.0 ? vgRough : roughnessFactor * vSurf.x;\nroughnessFactor = mix( roughnessFactor, 0.03, vgGlass );')
