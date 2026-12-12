@@ -19,8 +19,7 @@
 Lite and the first frame are unchanged. The scene-wide caps (100,000 triangles, 120 calls) are unchanged and lower than the new Max; they need the owner's word before Max content passes them.
 
 ## What changed
-- Medium now shows the MakeHuman characters (`game/src/visual/slice.ts`); Lite keeps the procedural people.
-- Smoothness: shaders and textures are prepared before the first frame (`compileAsync`, `initTexture`); `?bench` mode measures frame time.
+- Medium now shows the MakeHuman characters (`game/src/visual/slice.ts`); Lite keeps the procedural people. Smoothness: shaders and textures are prepared before the first frame (`compileAsync`, `initTexture`); `?bench` mode measures frame time.
 - Sharpness: film grain only on Max and weaker (0.055 to 0.03, off with `&grain=0`); softer contrast curve (0.3 to 0.18) and soft shadow edges (`light.ts`); hair edges blended instead of cut, skin and hair relief 0.7 (`mh.ts`).
 
 ## Evidence
