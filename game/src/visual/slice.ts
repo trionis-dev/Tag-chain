@@ -1,0 +1,226 @@
+import * as T from 'three'
+import { config } from '../config'
+import { content, home } from '../content'
+import { debug } from '../debug'
+import type { StreetLook, Tier } from '../look'
+import { places } from '../places'
+import { Route, current, length } from '../routes'
+import { crossRoads, scenery } from '../scenery'
+import { texture } from '../skins/kit'
+import { options } from '../tier'
+import { chaserOutfit, grandmotherOutfit, human, runnerOutfit, stroll, womanOutfit } from './human'
+import { blobTexture, relight, stage } from './light'
+import { shapeMaterial } from './shape'
+import { sedan, underShadow, van, vanDoor, vanDoorPanel } from './vehicles'
+
+/** Camera positions of the slice: the game's own run camera first, then close looks at each subject. */
+const views = ['run', 'heroes', 'car', 'van', 'crowd'] as const
+type View = (typeof views)[number]
+/**
+ * Look-dev slice (?lookdev, with ?tier=lite|medium|max): one crossing of the current route set built by the
+ * game's own scenery, relit, with the new runner, chaser, sedan, van and two crowd people. Nothing here touches
+ * the simulation. Tap to change the view, drag sideways to orbit; ?aa=0 and ?shadow=0 switch off multisampling
+ * and the shadow map to compare their cost on a phone. With ?debug the tools set `view`, `angle`
+ * and `tick` through `window.tagChain` and read draw calls and triangles from `stats`.
+ */
+export async function start() {
+  const params = new URLSearchParams(location.search)
+  const tier = (['lite', 'medium', 'max'].includes(params.get('tier') ?? '') ? params.get('tier') : 'medium') as Tier
+  const photo = tier !== 'lite'
+  const detail = photo ? 1 : 0
+  let look: StreetLook | undefined
+  let maps: Partial<Record<'runner' | 'chaser' | 'cloth' | 'faces' | 'cast' | 'skyline', T.Texture>> = {}
+  if (photo) {
+    const names = ['runner', 'chaser', 'cloth', 'faces', 'cast', 'skyline'] as const
+    const [street, ...loaded] = await Promise.all([content.themes.get(home.theme).photo!(), ...names.map((n) => texture(n))])
+    look = street
+    await look.extras?.()
+    maps = Object.fromEntries(names.map((n, i) => [n, loaded[i]]))
+    for (const n of ['runner', 'chaser', 'cloth', 'cast'] as const) maps[n]!.anisotropy = 4
+  }
+  const opts = options(tier, config.maxPixelRatio)
+  // Cost switches for phone tests: ?aa=0 turns multisampling off, ?shadow=0 the shadow map.
+  const renderer = new T.WebGLRenderer({ antialias: photo && params.get('aa') !== '0', alpha: !photo, powerPreference: 'high-performance' })
+  const canvas = renderer.domElement
+  document.body.prepend(canvas)
+  document.body.classList.toggle('photo', photo)
+  const scene = new T.Scene()
+  const camera = new T.PerspectiveCamera(54, 1, 0.05, 130)
+  // ---- the street: the first crossing of the route, built by the game's scenery and then relit.
+  const route = new Route(3, current)
+  let index = 1
+  for (; index < 300; index++) {
+    route.focus(index * length)
+    const s = route.at(index)
+    if (s.type.id === 'crossing' && !s.van && crossRoads(s).some((z) => z - index * length > 30 && z - index * length < 80)) break
+  }
+  const zc = crossRoads(route.at(index)).find((z) => z - index * length > 30)!
+  const d0 = zc - 13
+  const city = scenery(scene, route, tier, look)
+  const stale: T.Object3D[] = []
+  scene.traverse((n) => n instanceof T.Light && stale.push(n))
+  stale.forEach((n) => n.removeFromParent())
+  route.focus(d0)
+  city.rebuild(d0)
+  const rig = stage(scene, renderer, tier, maps.skyline)
+  if (params.get('shadow') === '0') renderer.shadowMap.enabled = false
+  const undo = look ? relight(scene, look) : () => {}
+  if (!photo) document.body.style.setProperty('--sky', '#' + content.themes.get(home.theme).palette.sky.toString(16).padStart(6, '0'))
+  // ---- actors.
+  const blob = blobTexture()
+  const contact = (size: number, opacity: number) => {
+    const m = new T.Mesh(new T.PlaneGeometry(size, size).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false, color: 0x06080d, opacity }))
+    m.position.y = 0.014
+    m.renderOrder = 1
+    return m
+  }
+  const place = (node: T.Object3D, x: number, d: number, yaw = 0) => {
+    node.position.set(x, 0, -d)
+    node.rotation.y = yaw
+    scene.add(node)
+    return node
+  }
+  const person = (outfit: Parameters<typeof human>[0], atlas: T.Texture | undefined, x: number, d: number, yaw: number) => {
+    const p = human(outfit, photo, detail, { atlas, cloth: maps.cloth, faces: maps.faces })
+    p.root.add(contact(0.9, photo ? 0.55 : 0.8))
+    place(p.root, x, d, yaw)
+    return p
+  }
+  const runner = person(runnerOutfit, maps.runner, 0, d0, 0)
+  const chaser = person(chaserOutfit, maps.chaser, -1.15, d0 - 1.7, 0)
+  const granny = person(grandmotherOutfit, maps.cast, 6.9, zc - 6.5, Math.PI)
+  const woman = person(womanOutfit, maps.cast, -6.7, zc - 8.5, 0)
+  const paint = shapeMaterial({ photo, pbr: true, env: 1.3 })
+  const vehicle = (shape: ReturnType<typeof sedan>, len: number, wid: number) => {
+    const g = new T.Group()
+    const mesh = new T.Mesh(shape.build(), paint)
+    mesh.castShadow = mesh.receiveShadow = photo
+    g.add(mesh, underShadow(blob, len, wid))
+    return { g, triangles: shape.triangles }
+  }
+  const car = vehicle(sedan(photo, 0x8f1d22, detail), 5.3, 2.5)
+  const truck = vehicle(van(photo, detail), 6.2, 2.9)
+  const door = new T.Mesh(vanDoorPanel(photo).build(), paint)
+  door.castShadow = photo
+  door.position.set(vanDoor.out, 0, vanDoor.slide)
+  truck.g.add(door)
+  place(car.g, 3.4, zc + 1.9, Math.PI / 2)
+  place(truck.g, -6.5, zc - 1.9, -Math.PI / 2)
+  // ---- views and input.
+  let view: View = (views as readonly string[]).includes(params.get('view') ?? '') ? (params.get('view') as View) : 'run'
+  let orbit = 0
+  const label = document.createElement('small')
+  label.style.cssText = 'position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;margin:0;padding:5px 10px;font-size:10px;white-space:nowrap;text-transform:none;opacity:.8'
+  document.body.append(label)
+  let drag: { x: number; moved: boolean } | undefined
+  canvas.addEventListener('pointerdown', (e) => (drag = { x: e.clientX, moved: false }))
+  canvas.addEventListener('pointermove', (e) => {
+    if (!drag) return
+    const dx = e.clientX - drag.x
+    if (Math.abs(dx) > 6) drag.moved = true
+    if (drag.moved) {
+      orbit += (dx / innerWidth) * 4
+      drag.x = e.clientX
+    }
+  })
+  canvas.addEventListener('pointerup', () => {
+    if (drag && !drag.moved) {
+      view = views[(views.indexOf(view) + 1) % views.length]
+      orbit = 0
+    }
+    drag = undefined
+  })
+  function resize() {
+    camera.aspect = innerWidth / innerHeight
+    camera.fov = camera.aspect < 0.7 ? 65 : 54
+    camera.updateProjectionMatrix()
+    renderer.setPixelRatio(Math.min(devicePixelRatio, opts.pixelRatio))
+    renderer.setSize(innerWidth, innerHeight)
+  }
+  resize()
+  window.addEventListener('resize', resize)
+  if (tier === 'max') grain()
+  /** The run camera of `render.ts` on a straight street; the close views circle their subject. */
+  function aim(angle: number) {
+    const v = views.find((name) => name === debug.view) ?? view
+    const round = (cx: number, cz: number, r: number, h: number, ty: number, a0: number) => {
+      camera.position.set(cx + Math.sin(a0 + angle) * r, h, cz + Math.cos(a0 + angle) * r)
+      camera.lookAt(cx, ty, cz)
+    }
+    if (v === 'run') {
+      const arc = Math.sin(angle / 2),
+        radius = 5.7 - 2.55 * Math.min(1, arc * 2),
+        eye = places.get('crossing').eye
+      camera.position.set(Math.sin(angle) * radius, eye - 1.18 * arc * (eye / 3.05), -(d0 - Math.cos(angle) * radius))
+      camera.lookAt(0, 1.03, -(d0 + 3.7 * (1 - Math.min(1, arc * 3))))
+    } else if (v === 'heroes') round(-0.55, -(d0 - 0.85), 3.3, 1.5, 1.1, Math.PI + 0.5)
+    else if (v === 'car') round(car.g.position.x, car.g.position.z, 5.2, 1.5, 0.75, 0.75)
+    else if (v === 'van') round(truck.g.position.x, truck.g.position.z, 6.6, 1.8, 1.1, 0.55)
+    else round(granny.root.position.x - 0.2, granny.root.position.z, 2.9, 1.45, 1.05, -0.45)
+    return v
+  }
+  let last = 0,
+    shown = 0,
+    began = 0
+  function frame(now: number) {
+    requestAnimationFrame(frame)
+    began ||= now
+    const t = debug.tick !== null ? debug.tick / config.hz : (now - began) / 1000
+    const phase = t * config.hz * 0.23
+    runner.animate(debug.pose ?? 'run', phase, 0.84)
+    chaser.animate(debug.pose ?? 'run', phase + 1.9, 0.84)
+    stroll(granny.rig, t * 5.2, true, 0.16)
+    stroll(woman.rig, t * 6.4 + 1, true)
+    // The car drives the far lane of the cross road and loops; the van stands with its door sliding open.
+    car.g.position.x = 16 - ((((t * 5 + 12.6) % 32) + 32) % 32)
+    const open = 0.5 - 0.5 * Math.cos(Math.min(1, ((t + 2.2) % 6) / 1.2) * Math.PI)
+    door.position.set(vanDoor.out * Math.min(1, open * 4), 0, vanDoor.slide * open)
+    const v = aim((debug.angle ?? orbit) % (2 * Math.PI))
+    rig.follow(0, 0, -(d0 + 6), camera)
+    renderer.render(scene, camera)
+    const s = debug.stats
+    s.calls = renderer.info.render.calls
+    s.triangles = renderer.info.render.triangles
+    s.geometries = renderer.info.memory.geometries
+    s.textures = renderer.info.memory.textures
+    s.tier = tier
+    s.section = 'lookdev'
+    if (last) s.frames.push(now - last)
+    if (s.frames.length > 240) s.frames.shift()
+    last = now
+    if (now - shown > 500) {
+      shown = now
+      const sorted = [...s.frames].sort((a, b) => a - b)
+      label.textContent = `look-dev · ${tier} · ${v} · ${(sorted[sorted.length >> 1] ?? 0).toFixed(1)} ms · ${s.calls} calls · ${s.triangles} tris`
+    }
+  }
+  Object.assign(debug.stats, {
+    parts: { runner: runner.triangles, chaser: chaser.triangles, grandmother: granny.triangles, woman: woman.triangles, sedan: car.triangles, van: truck.triangles },
+  })
+  window.addEventListener('pagehide', () => {
+    undo()
+    rig.dispose()
+    city.dispose()
+  })
+  requestAnimationFrame(frame)
+}
+/** Light film grain (max tier): a small noise tile over the canvas, shifted every few frames. */
+function grain() {
+  const c = document.createElement('canvas')
+  c.width = c.height = 128
+  const g = c.getContext('2d')!
+  const img = g.createImageData(128, 128)
+  let seed = 7
+  for (let i = 0; i < img.data.length; i += 4) {
+    seed = (Math.imul(seed, 1103515245) + 12345) | 0
+    const v = (seed >>> 16) & 255
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v
+    img.data[i + 3] = 255
+  }
+  g.putImageData(img, 0, 0)
+  const layer = document.createElement('div')
+  layer.style.cssText = `position:fixed;inset:-64px;z-index:1;pointer-events:none;opacity:.055;background:url(${c.toDataURL()});animation:grain .5s steps(4) infinite`
+  const style = document.createElement('style')
+  style.textContent = '@keyframes grain{0%{transform:translate(0,0)}25%{transform:translate(-31px,17px)}50%{transform:translate(23px,-41px)}75%{transform:translate(-13px,-29px)}}'
+  document.body.append(style, layer)
+}

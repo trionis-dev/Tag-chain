@@ -5,6 +5,9 @@
 // With "feel" as the third argument only the route-feel set is captured (phone size, every tier): each place,
 // its transitions, the crossing with cross traffic, the van before and after the doors open (both roles) and
 // the background runners. Files go to <outDir>/<tier>-*.jpg and <outDir>/transitions/.
+// With "lookdev" as the third argument it captures the look-dev slice of the visual overhaul (?lookdev, phone size,
+// every tier): the run camera, its orbit and a close view of each subject; files <outDir>/<tier>-slice-*.jpg, and
+// the draw calls and triangles of each capture are printed.
 // Needs Playwright with Chromium (not a project dependency). Uses the ?debug hooks from src/debug.ts.
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
@@ -17,6 +20,7 @@ const out = resolve(process.argv[2] ?? join(here, '../../docs/v3'))
 const tiers = (process.argv[3] ?? 'lite,medium,max').split(',')
 const feel = process.argv[4] === 'feel'
 const polish = process.argv[4] === 'polish'
+const lookdev = process.argv[4] === 'lookdev'
 const { chromium } = createRequire(import.meta.url)('playwright')
 mkdirSync(out, { recursive: true })
 
@@ -27,6 +31,58 @@ const viewports = [
   { name: 'phone', width: 390, height: 780 },
   { name: 'desktop', width: 1280, height: 720 },
 ]
+if (lookdev) {
+  // [file name, view, orbit angle in degrees, tick]
+  // Medium captures every view; lite and max the six that show each subject once.
+  const plan = [
+    ['run', 'run', 0, 0, true],
+    ['run-traffic', 'run', 0, 96],
+    ['orbit-90', 'run', 90, 30],
+    ['orbit-180', 'run', 180, 30, true],
+    ['orbit-270', 'run', 270, 30],
+    ['heroes', 'heroes', 0, 12, true],
+    ['heroes-back', 'heroes', 150, 40],
+    ['car', 'car', 0, 0, true],
+    ['car-rear', 'car', 150, 0],
+    ['van', 'van', 0, 150, true],
+    ['van-rear', 'van', 250, 150],
+    ['crowd', 'crowd', 0, 20, true],
+    ['crowd-back', 'crowd', 170, 50],
+  ]
+  for (const tier of tiers) {
+    const page = await browser.newPage({ viewport: viewports[0], deviceScaleFactor: 2, locale: 'en-GB' })
+    page.on('pageerror', (e) => console.error(e.message))
+    page.on('console', (m) => m.type() === 'error' && console.error(m.text()))
+    await page.goto(base + '?lookdev&tier=' + tier + '&debug')
+    await page.waitForFunction((t) => window.tagChain?.stats.section === 'lookdev' && window.tagChain.stats.tier === t, tier, { timeout: 90000 })
+    console.log(tier, 'triangles per part', JSON.stringify(await page.evaluate(() => window.tagChain.stats.parts)))
+    for (const [name, view, deg, tick, every] of plan) {
+      if (tier !== 'medium' && !every) continue
+      const stats = await page.evaluate(async (o) => {
+        Object.assign(window.tagChain, o)
+        for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame)
+        return { calls: window.tagChain.stats.calls, triangles: window.tagChain.stats.triangles }
+      }, { view, angle: (deg * Math.PI) / 180, tick })
+      await page.screenshot({ path: join(out, tier + '-slice-' + name + '.jpg'), quality: 82 })
+      console.log(tier, name, JSON.stringify(stats))
+    }
+    // Frame time of the run view on this renderer (headless software rendering at 2x: not a phone).
+    const ms = await page.evaluate(async () => {
+      Object.assign(window.tagChain, { view: 'run', angle: 0, tick: null })
+      const f = window.tagChain.stats.frames
+      for (let i = 0; i < 10; i++) await new Promise(requestAnimationFrame)
+      f.length = 0
+      for (let i = 0; i < 60; i++) await new Promise(requestAnimationFrame)
+      const s = f.slice().sort((a, b) => a - b)
+      return { median: s[s.length >> 1], p95: s[Math.floor(s.length * 0.95)] }
+    })
+    console.log(tier, 'SwiftShader at 2x, not a phone: frame ms', JSON.stringify(ms))
+    await page.close()
+  }
+  await browser.close()
+  await server.close()
+  process.exit(0)
+}
 mkdirSync(join(out, 'characters'), { recursive: true })
 for (const tier of polish ? tiers : []) {
   const page = await browser.newPage({ viewport: viewports[0], deviceScaleFactor: 2, locale: 'uk-UA', hasTouch: true, isMobile: true })

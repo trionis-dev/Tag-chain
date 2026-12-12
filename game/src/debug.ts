@@ -13,6 +13,8 @@ export const debug = {
   tick: null as number | null,
   /** Route of the current run, for tools that look up sections, cars and vans. */
   route: null as import('./routes').Route | null,
+  /** Camera position of the look-dev slice (src/visual/slice.ts). */
+  view: null as string | null,
   paused: false,
   timeScale: 1,
   stats: {

@@ -1,0 +1,31 @@
+# Decision: how the game reaches a console-quality look (visual overhaul, step 1)
+
+Goal: no box silhouettes, people, cars and streets that read as a modern third-person game on a phone browser, inside the unchanged budgets. Headroom today (docs/v3/route-feel.md, Medium): package 1,114 of 1,536 KB, decoded textures about 23 of 128 MB, 17,126 of 25,000 triangles, 21 of 50 calls. Max: about 1.9 MB of package left. Lite: 13,366 of 15,000 triangles.
+
+## Options (M = measured here, E = estimate; frame times are SwiftShader at 390 x 780, not a phone)
+
+| | A. Real-time skinned glTF, PBR, KTX2 | B. Offline render as sprite strips (heroes and crowd) | C. Hybrid as proposed: real-time traffic and crowd, strips for the two heroes, baked street light | C-rt (chosen). Real-time everything, built in code; strips only as a later optional tier |
+|---|---|---|---|---|
+| Download | +260 KB transcoder (M, game/ASSETS.md) + 0.6 to 2 MB models (E) | 3.7 to 7 MB per hero as WebP, about 0.6x as AVIF (E: 632 frames of 192 x 384 at the 0.08 to 0.15 bytes/px of our shipped sheets) | heroes as in B, rest as C-rt | +11.5 KB gzip code, 0 KB images (M: `slice-*.js`) |
+| Decoded memory | +30 to 60 MB (E) | 186 MB per hero, 248 MB with mipmaps (E, same frame set) | about 370 MB for two heroes (E) | +0 MB textures; one shadow map 4 MB (Medium) or 16 MB (Max) (M) |
+| Triangles, calls | 20 to 30k per hero (E): over Medium | 2 per sprite, 1 call | low | hero 2,590, person 2,560 to 2,590, sedan 1,320, van 1,200; slice total 17,382 and 21 calls on Medium (M) |
+| Frame cost | skinning + PBR | alpha overdraw only | mixed | 66.7 ms median, of which shadow map about 17 and multisampling about 17; 33.4 with both off, equal to today's game at 33.5 p95 (M) |
+| Effort, risk | needs licensed or hand-made models: money and licence | needs a film-quality source model first; flicker between angles | both of the above for heroes | 1 lazy chunk, no new asset; risk: people stay stylised without sculpted models |
+
+## Five views
+
+- Art: A or B with sculpted, scanned or licensed humans is the only road to real faces and cloth folds. Code-built bodies (C-rt) remove every box and give correct light, glass and wheels, but faces stay photo-projected and cloth stays smooth.
+- Performance: B and C cannot ship on Medium or Max: one hero alone is over the 128 and 192 MB texture lines and over the 1.5 and 3 MB packages. A breaks the Medium triangle line with one hero. C-rt fits every line; its shadow pass is not counted by `npm run budget` (three.js resets its counters after the shadow pass), so the real GPU cost is higher than the table of calls says and must be judged on a phone.
+- Gameplay: all options are visual only. C-rt poses its skeleton with the existing `skins/poses.ts`, a pure function of the simulation state, so recordings and fixtures cannot change. Strips would need clip timing tied to ticks.
+- Player: the run is seen from behind at about a quarter of the screen height. Silhouette, light, shadow and wet ground carry the picture there; faces matter in the 1.6 s orbit and on the result screen.
+- Rights and privacy: C-rt ships no new image and no third-party file. A, B and C need a source for human models; downloading one (even CC0) needs the owner's written word.
+
+## Decision
+
+C-rt now: everything real-time and built in code (`game/src/visual/`): lofted PBR vehicles, skinned people on the existing pose pivots, a relit wet street with one shadow map, haze and a colour grade in the tone-mapping slot. Lite gets the same shapes with flat colours and no shadow map. Sprite strips for the two heroes stay possible later as an optional "Cinematic" tier with its own budget (prompts/cinematic-heroes.md: 8 MB, 96 MB decoded), once a source model exists.
+
+Rejected: A (breaks Medium triangles, needs licensed models, +260 KB before any model). B (4 to 7 MB and 186 MB decoded per hero). C as proposed (its hero strips carry B's numbers, so Medium and Max could not show the new heroes at all).
+
+## What is honestly possible
+
+Not possible in a phone browser inside these budgets: a PS5 picture, ray tracing, real reflections of buildings in puddles, film-quality skin and hair. The honest target of C-rt is clean mid-poly shapes with modern light: about a PS3-era silhouette with PS4-era lighting and grading. A PS4-level face or jacket needs sculpted or scanned models and normal maps, which is a licence and money decision for the owner (see report.md, owner decisions).

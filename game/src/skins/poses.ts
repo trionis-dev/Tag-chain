@@ -1,13 +1,13 @@
 import type * as T from 'three'
 import type { Pose } from '../look'
 
-/** Pivots of a rigid-segment character. Positive x rotation swings a hanging limb forward (-Z). */
+/** Pivots (groups or bones) of a character. Positive x rotation swings a hanging limb forward (-Z). */
 export interface Rig {
-  body: T.Group
-  torso: T.Group
-  head: T.Group
-  arms: { shoulder: T.Group; elbow: T.Group }[]
-  legs: { hip: T.Group; knee: T.Group; ankle: T.Group }[]
+  body: T.Object3D
+  torso: T.Object3D
+  head: T.Object3D
+  arms: { shoulder: T.Object3D; elbow: T.Object3D }[]
+  legs: { hip: T.Object3D; knee: T.Object3D; ankle: T.Object3D }[]
 }
 /** Hip height of the photo characters when standing. */
 const hip = 0.94

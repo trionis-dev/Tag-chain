@@ -16,7 +16,7 @@ Some file names carry an old tag after the topic; they are listed here by topic 
 | `gameplay-v2-*.md`, shorter of the two | Same as above, outcome/constraints/acceptance layout | used (PR #11, [report](../docs/v2/report.md)) |
 | [gameplay-v3-routes.md](gameplay-v3-routes.md) | Seven route types, transitions, 30 minute runs, tiers, people | used (PR #17 merged; open items in [report](../docs/v3/report.md)) |
 | [cinematic-heroes.md](cinematic-heroes.md) | Film-quality runner and chaser as a new "Cinematic" tier | planned (waits for the phone test, see [roadmap](../docs/roadmap.md)) |
-| [visual-overhaul.md](visual-overhaul.md) | Replace boxes with a console-quality look: decision, look-dev slice with owner gate, heroes, traffic, crowd, street light, tiers | planned (contains cinematic-heroes; run one of them) |
+| [visual-overhaul.md](visual-overhaul.md) | Replace boxes with a console-quality look: decision, look-dev slice with owner gate, heroes, traffic, crowd, street light, tiers | in progress (decision and look-dev slice in [docs/visual](../docs/visual/); stopped at the owner gate) |
 
 ## How to choose a task
 

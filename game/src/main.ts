@@ -251,4 +251,6 @@ function play(recording: RunRecording, opponent: RunRecording, view: ReturnType<
   }
   requestAnimationFrame(frame)
 }
-title()
+// Look-dev slice of the visual overhaul (docs/visual): a separate chunk, opened only with ?lookdev.
+if (new URLSearchParams(location.search).has('lookdev')) void import('./visual/slice').then((m) => m.start())
+else title()
