@@ -10,6 +10,10 @@ Open the URL Vite prints. Run `npm test` for Vitest or `npm run build` for stric
 
 The build is served below `/Tag-chain/` (GitHub Pages). For another host or path set `BASE`, for example `BASE=./ npm run build`. `npm run budget` checks the size, texture and scene budgets on `dist/` (its runtime part needs Playwright with Chromium; `-- --static-only` skips it). `npm run assets` regenerates the photo textures and `npm run shots` writes screenshots to `docs/v3/`; both need Playwright too.
 
+Look reference set (for before/after art changes): after `npm run build`, `node tools/shots.mjs <dir> medium look` captures runner, chaser, a crossing car, the van, the crowd and each of the seven places at 390 by 780 at 2x, from a fixed seed and fixed ticks (`lite,medium,max` for every tier). `node tools/compare.mjs <beforeDir> <afterDir> [sheet.jpg]` writes a side-by-side contact sheet and prints the SHA-256 of every image, flagging duplicates. The committed baseline is `docs/perf/look-baseline/`.
+
+Phone telemetry: add `?stats` to the URL (for example `https://trionis-dev.github.io/Tag-chain/?stats`) to show tier, fps, frame time p50/p95 and dropped frames over the last 5 s, draw calls, triangles, JS heap (Chromium only), pixel ratio, viewport and browser family. "Copy report" copies a short text report to the clipboard; nothing is sent anywhere. Without `?stats` the overlay code is not even downloaded.
+
 ## Play
 
 Choose Runner to escape until the 30-minute cap or Chaser to tag the runner. Switch lanes with left/right arrows, A/D, or a sideways swipe. Watch the officer's lean and amber chevron before a sidestep. A hit costs 3 m. Pedestrians sometimes swing a bag, clearing a lane for both players for 3 seconds.
