@@ -2,6 +2,8 @@
 
 Tag Chain is built by a small indie team: one owner who decides, and AI agents (and sometimes people) who build. This file is for every agent and contributor. It is deliberately short: read it in two minutes. Where it says nothing, use judgment and keep the game playable.
 
+> **Graphics, lookdev, animation & mobile WebGL performance:** Before changing visuals, lighting, shadows, shaders, materials, camera, tiers, or assets under `game/`, read and strictly follow [`game/AGENTS.md`](game/AGENTS.md) (technical reference: [`docs/graphics-research.md`](docs/graphics-research.md)). It is subordinate to this file; violating its budgets, visual priority order, or forbidden anti-patterns is an automatic reject.
+
 ## 1. Indie team, not a corporate cycle
 
 | | Indie team (this project) | Corporate cycle (not here) |
