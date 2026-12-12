@@ -42,14 +42,54 @@ export interface RouteSet {
    * grandmothers per row.
    */
   rules?: number
+  /** Rules 4: chance that an eligible turn or crossing section holds a van ambush (see `Route.van`). */
+  ambush?: number
 }
 /** Versioned distribution. A set's order, weights and generation law must stay fixed. */
 export const sets = new Registry<RouteSet>()
 sets.register({ id: 'city-1', weights: c.route.weights })
 sets.register({ id: 'city-2', weights: { street: 3, pavement: 2, crossing: 2, turn: 2, courtyard: 1, park: 1, underpass: 1 } })
 sets.register({ id: 'city-3', weights: c.route.weights3, rules: 3 })
+/**
+ * city-4: the city-3 weights and law plus two-way cross traffic on crossings and the van ambush on turns and
+ * crossings (rules 4). The ambush chance is part of the set and frozen with it.
+ */
+sets.register({ id: 'city-4', weights: c.route.weights3, rules: 4, ambush: 0.3 })
 /** Set for new runs and the scripted recordings. Replays always use the set stored in the recording. */
-export const current = 'city-3'
+export const current = 'city-4'
+/** Van ambush timings, ticks relative to the nominal runner arrival at the van, and placement in metres. */
+export const ambush = {
+  /** The van starts rolling out of the side street. */
+  roll: -7.5 * c.hz,
+  /** The van stands still at the kerb, doors shut (the warning). */
+  stop: -6 * c.hz,
+  /** Doors slide open; officers jump out one after another. */
+  open: -4.6 * c.hz,
+  /** Delay between two officers leaving the van. */
+  stagger: 0.3 * c.hz,
+  /** Officers' running speed from the van to their posts, metres per second. */
+  run: 8,
+  /** Officer posts after the van: first one, spacing, and how many candidate posts are tried. */
+  first: 8,
+  spacing: 7,
+  posts: 6,
+  /** Sections without a van after one (no two vans within this many sections). */
+  gap: 7,
+  /** Distance of the van's centre from the path centre, beyond the lanes. */
+  side: 6.6,
+  /** Van position in the section: crossing (first cross road) and turn (side street before the bend). */
+  at: { crossing: c.route.length / 8, turn: 12 } as Record<string, number>,
+}
+/** A van ambush in one section: where the van stops, on which side, when the doors open. */
+export interface Van {
+  z: number
+  side: number
+  roll: number
+  stop: number
+  open: number
+  /** Officers that leave the van, in leaving order. */
+  officers: Item[]
+}
 /** Metres per segment. */
 export const length = c.route.length
 /** Counter-based random access allows replaying sections in either direction. */
@@ -65,8 +105,12 @@ export interface Section {
   type: SegmentType
   turn: number
   items: Item[]
+  /** Van ambush of this section (rules 4), if any. */
+  van?: Van
 }
-function populate(seed: number, index: number, section: Section, rules: number) {
+/** Nominal (earliest) runner arrival tick at a distance. */
+const arrive = (z: number) => Math.round(((z - c.lead) * c.hz) / c.speed.runner)
+function populate(seed: number, index: number, section: Section, rules: number, van?: Van) {
   const start = index * length,
     type = section.type
   const random = (k: number) => sample(seed, index, k)
@@ -122,7 +166,11 @@ function populate(seed: number, index: number, section: Section, rules: number) 
       item.helper = content.obstacles.get(['scarf', 'beret', 'trench', 'puffer'][Math.floor(rand(3) * 4)])
     }
     // Start schedules shortly before the earliest possible arrival. Later motion is periodic.
-    if (car) item.traffic = arrival - Math.floor(rand(8) * 210)
+    if (car) {
+      item.traffic = arrival - Math.floor(rand(8) * 210)
+      // Rules 4: two-way cross traffic, each car's direction drawn from the seed.
+      if (rules >= 4 && rand(9) < 0.5) item.dir = -1
+    }
     else {
       const startTick = Math.max(40, Math.floor((z / c.speed.chaser) * c.hz) - 330)
       for (
@@ -138,7 +186,56 @@ function populate(seed: number, index: number, section: Section, rules: number) 
     }
     items.push(item)
   }
+  if (van) stage(seed, index, items, van)
   items.sort((a, b) => a.z - b.z)
+}
+/**
+ * The van stops at the kerb of a side street; its cross road carries no traffic while it stands there. Its
+ * officers replace the rows of the stretch they guard, take posts after the van (never within 6 m of a bundle)
+ * and, from the moment they reach their post, follow the usual officer rules: sidesteps with a lean warning,
+ * periodic patrol later, and exactly one of them can be stopped by a grandmother or a woman.
+ */
+function stage(seed: number, index: number, items: Item[], van: Van) {
+  const random = (k: number) => sample(seed, index, 300 + k)
+  const cash = items.filter((a) => a.obstacle.kind === 'cash')
+  const end = van.z + ambush.first + ambush.spacing * ambush.posts
+  for (let k = items.length - 1; k >= 0; k--) {
+    const a = items[k]
+    if (a.obstacle.kind !== 'cash' && a.z > van.z - 4 && a.z < end) items.splice(k, 1)
+  }
+  const count = 2 + Math.floor(random(0) * 3)
+  const posts: number[] = []
+  for (let k = 0; k < ambush.posts && posts.length < count; k++) {
+    const z = van.z + ambush.first + ambush.spacing * k
+    if (cash.every((b) => Math.abs(b.z - z) >= 6)) posts.push(z)
+  }
+  const stoppable = Math.floor(random(1) * posts.length)
+  van.officers = posts.map((z, n) => {
+    const leave = van.open + Math.round(n * ambush.stagger)
+    const run = Math.hypot(z - van.z, ambush.side)
+    const arrival = arrive(z)
+    const item: Item = {
+      z,
+      lane: Math.floor(random(10 + n) * 3) - 1,
+      obstacle: content.obstacles.get('pixel'),
+      moves: [],
+      enter: leave + Math.ceil((run / ambush.run) * c.hz) + 12,
+      from: { z: van.z, side: van.side, tick: leave },
+    }
+    if (n === stoppable) {
+      item.strike = arrival - Math.round((21 * c.hz) / c.speed.runner)
+      item.helper = content.obstacles.get(['scarf', 'beret', 'trench', 'puffer'][Math.floor(random(20) * 4)])
+    }
+    let lane = item.lane
+    for (let t = item.enter! + 30 + Math.floor(random(30 + n) * 30), m = 0; t < arrival + 850; t += 60 + Math.floor(random(40 + n * 10 + m++) * 55)) {
+      if (item.strike !== undefined && t >= item.strike - 80 && t < item.strike + c.stun * c.hz + 40) continue
+      lane = lane === 0 ? (random(60 + n * 10 + m) > 0.5 ? 1 : -1) : 0
+      item.moves!.push({ tick: t, lane })
+    }
+    item.repeat = arrival + 900
+    items.push(item)
+    return item
+  })
 }
 /** Ring of three sections, re-centred at the local player. */
 export class Route {
@@ -152,6 +249,7 @@ export class Route {
   private center = -99
   private weights
   private rules
+  private chance
   /** Make no future sections beyond the adjacent window. */
   constructor(
     readonly seed: number,
@@ -159,6 +257,7 @@ export class Route {
   ) {
     this.weights = Object.entries(sets.get(set).weights)
     this.rules = sets.get(set).rules ?? 1
+    this.chance = sets.get(set).ambush ?? 0
     this.focus(0)
   }
   /** Adjacent pairs use disjoint groups so a change is guaranteed without storing history. */
@@ -187,6 +286,29 @@ export class Route {
     const even = (j: number) => (j <= 0 ? segments.get('street') : draw(j, []))
     return i % 2 === 0 ? even(i) : draw(i, [even(i - 1).id, even(i + 1).id])
   }
+  /** Section that may draw a van: a turn or crossing past the first sections, with a seeded roll. */
+  private candidate(i: number) {
+    const id = this.typeAt(i).id
+    return i >= 3 && (id === 'turn' || id === 'crossing') && sample(this.seed, i, 7) < this.chance
+  }
+  /**
+   * Van ambush of section i (rules 4), from the seed alone: a candidate with no other candidate in the
+   * previous `ambush.gap` sections. Officers are filled in when the section is populated.
+   */
+  van(i: number): Van | undefined {
+    if (this.rules < 4 || !this.candidate(i)) return
+    for (let j = i - ambush.gap; j < i; j++) if (this.candidate(j)) return
+    const z = i * length + ambush.at[this.typeAt(i).id],
+      at = arrive(z)
+    return {
+      z,
+      side: sample(this.seed, i, 8) < 0.5 ? -1 : 1,
+      roll: at + ambush.roll,
+      stop: at + ambush.stop,
+      open: at + ambush.open,
+      officers: [],
+    }
+  }
   /** Absolute index lookup in the live window. */
   at(i: number) {
     return this.slots[(i + 3) % 3]
@@ -202,7 +324,8 @@ export class Route {
       s.index = j
       s.type = this.typeAt(j)
       s.turn = s.type.bend ? (sample(this.seed, j, 2) < 0.5 ? -1 : 1) : 0
-      if (j >= 0) populate(this.seed, j, s, this.rules)
+      s.van = j >= 0 ? this.van(j) : undefined
+      if (j >= 0) populate(this.seed, j, s, this.rules, s.van)
       else s.items.length = 0
     }
   }
@@ -215,8 +338,8 @@ export class Route {
     for (let j = i; j <= i + 1; j++) {
       let s = this.at(j)
       if (s.index !== j) {
-        s = { index: j, type: this.typeAt(j), turn: 0, items: [] }
-        populate(this.seed, j, s, this.rules)
+        s = { index: j, type: this.typeAt(j), turn: 0, items: [], van: this.van(j) }
+        populate(this.seed, j, s, this.rules, s.van)
       }
       const item = s.items.find((it) => it.z > consumed && it.z >= z - 1e-8)
       if (item) {

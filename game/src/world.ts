@@ -16,6 +16,14 @@ export interface Item {
   moves?: { tick: number; lane: number }[]
   strike?: number
   helper?: Obstacle
+  /** Traffic direction across the path (city-4): -1 drives from right to left. Absent means left to right. */
+  dir?: number
+  /**
+   * Van officer (city-4): before this tick the officer is still on the way from the van and blocks nobody.
+   * `from` is where and when he leaves the van (visual only).
+   */
+  enter?: number
+  from?: { z: number; side: number; tick: number }
 }
 /** Lane, warning direction and remaining time of a pavement intervention. */
 export function pose(item: Item, tick: number) {
@@ -23,14 +31,17 @@ export function pose(item: Item, tick: number) {
     const t = (((tick - item.traffic) % 210) + 210) % 210
     const x = (t - 75) / 36
     const lane = Math.floor(x + 0.5)
+    const dir = item.dir ?? 1
     return {
-      lane,
-      lean: t % 36 >= 0 && x - lane >= -0.25 ? 1 : 0,
-      slide: x - lane,
+      lane: dir * lane,
+      lean: dir * (t % 36 >= 0 && x - lane >= -0.25 ? 1 : 0),
+      slide: dir * (x - lane),
       age: -Infinity,
       open: Math.abs(lane) > 1,
     }
   }
+  if (item.enter !== undefined && tick < item.enter)
+    return { lane: item.lane, lean: 0, slide: 0, age: -Infinity, open: true }
   if (item.repeat !== undefined && tick >= item.repeat) {
     const start = item.moves?.at(-1)?.lane ?? item.lane
     const cycle = [-1, 0, 1, 0],
