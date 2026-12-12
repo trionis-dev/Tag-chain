@@ -29,9 +29,9 @@ footer{position:absolute;bottom:0;width:100%;padding:6vh 12px max(3vh,env(safe-a
 background:linear-gradient(transparent,#101f42da 37%,#101f42)}
 .buttons{margin:auto;max-width:560px}
 button{color:#101f42;background:#ffdc2f;border:3px solid #101f42;border-radius:16px;
-box-shadow:0 6px #101f42;padding:17px 4px;flex:1;font-size:clamp(15px,4vw,25px);letter-spacing:-.035em}
-.buttons button+button{background:#fff}
-button:active{transform:translateY(4px)}
+box-shadow:0 6px #b58f00,0 10px 18px #0008;padding:17px 4px;flex:1;font-size:clamp(15px,4vw,25px);letter-spacing:-.035em}
+.buttons button+button{background:#fff;box-shadow:0 6px #8b97bd,0 10px 18px #0008}
+button:active{transform:translateY(4px);box-shadow:0 2px #0006}
 p,small{white-space:pre-wrap;font-size:clamp(12px,3.4vw,16px);margin:22px 0 12px}
 label{font-size:14px;color:#d0ddff}
 input{vertical-align:middle;accent-color:#ffdc2f;width:17px;height:17px}
