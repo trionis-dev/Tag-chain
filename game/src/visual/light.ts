@@ -33,6 +33,10 @@ export function installGrade() {
     }`,
   )
 }
+const white = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
+white.needsUpdate = true
+/** Baked street shade shared by the ground materials: the map and its box (centre x, centre z, 1 / size). */
+const shade = { map: { value: white as T.Texture }, box: { value: new T.Vector3(0, 0, 0) } }
 let fastShadow = false
 /**
  * Replace three's one-tap shadow lookup with four taps blended by position inside the texel: smooth edges for
@@ -80,23 +84,25 @@ export function blobTexture() {
   return new T.CanvasTexture(c)
 }
 /**
- * Light rig of the new look. Photo tiers: tone-mapped output with the grade, a low sun with one shadow map
- * that follows the player (medium 1024 px with the fast four-tap filter, max 2048 px soft), sky and ground fill, a small prefiltered sky
- * for reflections, depth haze and the sky paintings. Lite: the flat lights and fog of today, no shadow map.
+ * Light rig of the new look. Photo tiers: tone-mapped output with the grade, a low sun whose street shade is
+ * baked once into a ground texture (no shadow map per frame), sky and ground fill, a small prefiltered sky
+ * for reflections, depth haze and the sky paintings. Lite: the flat lights and fog of today.
  */
 export function stage(scene: T.Scene, renderer: T.WebGLRenderer, tier: Tier, skyMap?: T.Texture) {
   const photo = tier !== 'lite'
   const sun = new T.DirectionalLight(photo ? mood.sunColor : 0xfff3d9, photo ? 2.7 : 2.1)
   scene.add(sun, sun.target)
   const extras: T.Object3D[] = []
+  let baked: T.Texture | undefined
+  let bakedTarget: T.WebGLRenderTarget | undefined
   let env: T.WebGLRenderTarget | undefined
   if (photo) {
     installGrade()
     renderer.toneMapping = T.CustomToneMapping
     renderer.toneMappingExposure = 1.0
     renderer.shadowMap.enabled = true
-    // Medium takes the fast filter: on a mid phone the soft one cost two frames out of three.
-    shadowFilter(renderer, scene, tier === 'max')
+    // The shadow map is drawn once by bake() and then switched off; ?shadow=map in the slice keeps it live to compare.
+    shadowFilter(renderer, scene, false)
     sun.castShadow = true
     const size = tier === 'max' ? 2048 : 1024
     sun.shadow.mapSize.set(size, size)
@@ -129,7 +135,53 @@ export function stage(scene: T.Scene, renderer: T.WebGLRenderer, tier: Tier, sky
       sun.position.copy(sun.target.position).addScaledVector(photo ? mood.sun : new T.Vector3(-5, 9, 5).normalize(), 55)
       for (const e of extras) e.position.set(camera.position.x, e === extras[0] ? camera.position.y : 0, camera.position.z)
     },
+    /**
+     * Bake the shade of the static street once: draw the shadow map a single time, copy what the ground receives
+     * into a top-down texture, then switch the shadow map off for good. No shadow map is drawn or read per frame.
+     */
+    bake(x: number, z: number, size: number) {
+      if (!photo) return
+      const cam = sun.shadow.camera
+      cam.left = cam.bottom = -size * 0.75
+      cam.right = cam.top = size * 0.75
+      cam.far = 260
+      cam.updateProjectionMatrix()
+      sun.shadow.mapSize.set(2048, 2048)
+      sun.target.position.set(x, 0, z)
+      sun.position.copy(sun.target.position).addScaledVector(mood.sun, 130)
+      sun.castShadow = true
+      renderer.shadowMap.enabled = true
+      const target = new T.WebGLRenderTarget(1024, 1024, { depthBuffer: true })
+      const top = new T.OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, 9.2, 10.6)
+      top.position.set(x, 10, z)
+      top.up.set(0, 0, -1)
+      top.lookAt(x, 0, z)
+      const only = new T.ShadowMaterial({ opacity: 1 })
+      const before = { fog: scene.fog, background: scene.background, color: renderer.getClearColor(new T.Color()), alpha: renderer.getClearAlpha() }
+      scene.fog = null
+      scene.background = null
+      scene.overrideMaterial = only
+      renderer.setClearColor(0xffffff, 1)
+      renderer.setRenderTarget(target)
+      renderer.clear()
+      renderer.render(scene, top)
+      renderer.setRenderTarget(null)
+      renderer.setClearColor(before.color, before.alpha)
+      scene.overrideMaterial = null
+      scene.fog = before.fog
+      scene.background = before.background
+      only.dispose()
+      sun.castShadow = false
+      renderer.shadowMap.enabled = false
+      sun.shadow.map?.dispose()
+      sun.shadow.map = null
+      shade.map.value = baked = target.texture
+      shade.box.value.set(x, z, 1 / size)
+      bakedTarget = target
+    },
     dispose() {
+      bakedTarget?.dispose()
+      if (baked) shade.map.value = white
       env?.dispose()
       sun.shadow.map?.dispose()
     },
@@ -147,9 +199,11 @@ export function wetMaterial(map: T.Texture | null, normal: T.Texture | null, dam
   const m = new T.MeshStandardMaterial({ map, normalMap: normal, vertexColors: true, side: T.DoubleSide, roughness: 1, metalness: 0, envMapIntensity: 0.9 })
   if (normal) m.normalScale.set(0.16, 0.16)
   m.onBeforeCompile = (shader) => {
+    shader.uniforms.shadeMap = shade.map
+    shader.uniforms.shadeBox = shade.box
     shader.vertexShader = 'varying vec2 vWet;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvWet = ( modelMatrix * vec4( transformed, 1.0 ) ).xz;')
     shader.fragmentShader =
-      'varying vec2 vWet;\n' +
+      'varying vec2 vWet;\nuniform sampler2D shadeMap;\nuniform vec3 shadeBox;\n' +
       noise +
       '\n' +
       shader.fragmentShader
@@ -158,6 +212,13 @@ export function wetMaterial(map: T.Texture | null, normal: T.Texture | null, dam
           `#include <map_fragment>
           float wet = smoothstep( 0.57, 0.61, wetNoise( vWet * 0.33 ) * 0.7 + wetNoise( vWet * 1.4 ) * 0.3 ) * ${puddles.toFixed(2)};
           diffuseColor.rgb *= mix( ${(1 - 0.45 * damp).toFixed(2)}, 0.3, wet );`,
+        )
+        .replace(
+          '#include <lights_fragment_end>',
+          `#include <lights_fragment_end>
+          float sunlit = texture2D( shadeMap, vec2( 0.5 + ( vWet.x - shadeBox.x ) * shadeBox.z, 0.5 - ( vWet.y - shadeBox.y ) * shadeBox.z ) ).r;
+          reflectedLight.directDiffuse *= sunlit;
+          reflectedLight.directSpecular *= sunlit;`,
         )
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = mix( ${(0.92 - 0.22 * damp).toFixed(2)}, 0.05, wet );`)
   }

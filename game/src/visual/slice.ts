@@ -10,7 +10,7 @@ import { texture } from '../skins/kit'
 import { options } from '../tier'
 import { loadHuman, type HumanName } from './mh'
 import { chaserOutfit, grandmotherOutfit, human, runnerOutfit, stroll, womanOutfit } from './human'
-import { blobTexture, relight, shadowFilter, stage } from './light'
+import { blobTexture, relight, stage } from './light'
 import { shapeMaterial } from './shape'
 import { sedan, underShadow, van, vanDoor, vanDoorPanel } from './vehicles'
 
@@ -20,8 +20,8 @@ type View = (typeof views)[number]
 /**
  * Look-dev slice (?lookdev, with ?tier=lite|medium|max): one crossing of the current route set built by the
  * game's own scenery, relit, with the new runner, chaser, sedan, van and two crowd people. Nothing here touches
- * the simulation. Tap to change the view, drag sideways to orbit; ?aa=0 and ?shadow=0 switch off multisampling
- * and the shadow map to compare their cost on a phone. With ?debug the tools set `view`, `angle`
+ * the simulation. Tap to change the view, drag sideways to orbit; ?aa=0 switches off multisampling,
+ * ?shadow=map keeps a live shadow map and ?shadow=0 drops all shade, to compare their cost on a phone. With ?debug the tools set `view`, `angle`
  * and `tick` through `window.tagChain` and read draw calls and triangles from `stats`.
  */
 export async function start() {
@@ -64,8 +64,12 @@ export async function start() {
   route.focus(d0)
   city.rebuild(d0)
   const rig = stage(scene, renderer, tier, maps.skyline)
-  if (params.get('shadow') === '0') renderer.shadowMap.enabled = false
   const undo = look ? relight(scene, look) : () => {}
+  // The street's shade is baked once here, before the actors exist; ?shadow=map keeps the live shadow map to
+  // compare, ?shadow=0 shows the street with no shade at all.
+  const live = params.get('shadow') === 'map'
+  if (params.get('shadow') === '0') renderer.shadowMap.enabled = false
+  else if (!live) rig.bake(0, -(d0 + 24), 128)
   if (!photo) document.body.style.setProperty('--sky', '#' + content.themes.get(home.theme).palette.sky.toString(16).padStart(6, '0'))
   // ---- actors.
   const blob = blobTexture()
@@ -214,16 +218,13 @@ export async function start() {
       label.textContent = `look-dev · ${tier} · ${v} · ${(sorted[sorted.length >> 1] ?? 0).toFixed(1)} ms · ${s.calls} calls · ${s.triangles} tris`
     }
   }
-  // ?bench: measure the frame time on this device with the soft and the fast shadow filter and without shadows, at the tier's resolution and
+  // ?bench: measure the frame time on this device with the baked street shade (or the live shadow map under ?shadow=map), at the tier's resolution and
   // at 1x, and show the table. Nothing is sent anywhere.
   const bench = params.has('bench')
     ? {
         plan: [
-          { shadow: 'soft', ratio: opts.pixelRatio },
-          { shadow: 'fast', ratio: opts.pixelRatio },
-          { shadow: 'off', ratio: opts.pixelRatio },
-          { shadow: 'fast', ratio: 1 },
-          { shadow: 'off', ratio: 1 },
+          { ratio: opts.pixelRatio },
+          { ratio: 1 },
         ],
         step: -1,
         count: 0,
@@ -239,12 +240,10 @@ export async function start() {
       if (b.step >= 0) {
         const sorted = Array.from(b.times).sort((x, y) => x - y)
         const c = b.plan[b.step]
-        b.lines.push(`shadow ${c.shadow.padEnd(4)} · ${Math.min(devicePixelRatio, c.ratio).toFixed(2)}x · median ${sorted[120].toFixed(1)} · p95 ${sorted[228].toFixed(1)} · worst ${sorted[239].toFixed(1)} ms`)
+        b.lines.push(`shade ${live ? 'live map' : 'baked'} · ${Math.min(devicePixelRatio, c.ratio).toFixed(2)}x · median ${sorted[120].toFixed(1)} · p95 ${sorted[228].toFixed(1)} · worst ${sorted[239].toFixed(1)} ms`)
       }
       b.count = 0
       const next = b.plan[++b.step] ?? b.plan[0]
-      rig.sun.castShadow = next.shadow !== 'off' && params.get('shadow') !== '0'
-      if (next.shadow !== 'off') shadowFilter(renderer, scene, next.shadow === 'soft')
       renderer.setPixelRatio(Math.min(devicePixelRatio, next.ratio))
       renderer.setSize(innerWidth, innerHeight)
       // A panel in the middle of the screen: the small status line is too easy to miss on a phone.
