@@ -5,6 +5,10 @@
 // With "feel" as the third argument only the route-feel set is captured (phone size, every tier): each place,
 // its transitions, the crossing with cross traffic, the van before and after the doors open (both roles) and
 // the background runners. Files go to <outDir>/<tier>-*.jpg and <outDir>/transitions/.
+// With "look" as the third argument only the look reference set is captured: for each tier, at phone size
+// 390x780 at 2x, the runner, the chaser, a crossing car, the van, the crowd and each of the seven places, from the
+// first scripted chain (fixed seed) with the simulation held at tick 0 and the drawn tick fixed per shot. Files go to
+// <outDir>/<tier>-<name>.jpg. Compare two such directories with tools/compare.mjs.
 // Needs Playwright with Chromium (not a project dependency). Uses the ?debug hooks from src/debug.ts.
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
@@ -17,6 +21,7 @@ const out = resolve(process.argv[2] ?? join(here, '../../docs/v3'))
 const tiers = (process.argv[3] ?? 'lite,medium,max').split(',')
 const feel = process.argv[4] === 'feel'
 const polish = process.argv[4] === 'polish'
+const look = process.argv[4] === 'look'
 const { chromium } = createRequire(import.meta.url)('playwright')
 mkdirSync(out, { recursive: true })
 
@@ -27,7 +32,7 @@ const viewports = [
   { name: 'phone', width: 390, height: 780 },
   { name: 'desktop', width: 1280, height: 720 },
 ]
-mkdirSync(join(out, 'characters'), { recursive: true })
+if (!look) mkdirSync(join(out, 'characters'), { recursive: true })
 for (const tier of polish ? tiers : []) {
   const page = await browser.newPage({ viewport: viewports[0], deviceScaleFactor: 2, locale: 'uk-UA', hasTouch: true, isMobile: true })
   page.on('pageerror', (e) => console.error(e.message))
@@ -64,7 +69,8 @@ for (const tier of polish ? tiers : []) {
   await shot('after-enter')
   await page.close()
 }
-for (const tier of polish ? [] : tiers)
+for (const tier of look ? tiers : []) await lookSet(tier)
+for (const tier of polish || look ? [] : tiers)
   for (const role of ['runner', 'chaser']) {
     if (role === 'chaser' && tier !== 'medium') continue
     if (feel) {
@@ -216,4 +222,72 @@ async function routeFeel(tier, role) {
     await shot(prefix + '-5-posted', { distance: v.z + 4, tick: last.enter + 30 })
   }
   await page.close()
+}
+
+/**
+ * Look reference set for one tier (see the usage line). The run is paused before it starts, so the state is the
+ * seeded initial state and every shot pins distance, drawn tick, orbit angle and pose: same build, same pictures.
+ */
+async function lookSet(tier) {
+  const open = async (role) => {
+    const page = await browser.newPage({ viewport: viewports[0], deviceScaleFactor: 2, locale: 'en-GB' })
+    page.on('pageerror', (e) => console.error(e.message))
+    await page.goto(base + '?tier=' + tier + '&debug')
+    await page.waitForFunction((t) => window.tagChain?.stats.tier === t, tier, { timeout: 60000 })
+    await page.evaluate((role) => {
+      window.tagChain.paused = true
+      document.querySelector('#' + role).click()
+    }, role)
+    await page.waitForSelector('aside')
+    await page.waitForFunction(() => window.tagChain.endurance !== null && window.tagChain.route)
+    // HUD hints fade on the wall clock: stop CSS animations so every capture shows the same HUD.
+    await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' })
+    return page
+  }
+  const shot = async (page, name, options) => {
+    await page.evaluate(async (opts) => {
+      Object.assign(window.tagChain, { angle: 0, tick: 600, pose: null, distance: null }, opts)
+      for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
+    }, options)
+    // Route sheets load the first time a type is drawn: give them time, then draw again.
+    await page.waitForTimeout(400)
+    await page.evaluate(async () => {
+      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
+    })
+    await page.screenshot({ path: join(out, tier + '-' + name + '.jpg'), quality: 80 })
+    console.log(tier + '-' + name)
+  }
+  const runner = await open('runner')
+  const plan = await runner.evaluate(() => {
+    const r = window.tagChain.route
+    const first = {}
+    let van, car, crowd
+    for (let i = 1; i < 400; i++) {
+      r.focus(i * 108)
+      const s = r.at(i)
+      first[s.type.id] ??= i
+      if (!van && s.van) van = { z: s.van.z, open: s.van.open }
+      const c = s.items.find((a) => a.vehicle)
+      if (!car && s.type.id === 'crossing' && c && !s.van) car = { z: c.z, traffic: c.traffic }
+      const people = s.items.filter((a) => a.obstacle.kind === 'pedestrian' || a.obstacle.kind === 'officer')
+      if (!crowd && s.type.id === 'street' && people.length >= 2) crowd = { z: people[0].z }
+    }
+    r.focus(0)
+    return { first, van, car, crowd }
+  })
+  if (Object.keys(plan.first).length !== 7) throw Error('Missing place: ' + Object.keys(plan.first))
+  await shot(runner, 'runner', { distance: 14, pose: 'run', angle: 2.78 })
+  if (plan.car) {
+    const t = plan.car.traffic + 75 + 210 * Math.ceil((40 - plan.car.traffic) / 210)
+    await shot(runner, 'car', { distance: plan.car.z - 14, tick: t - 30 })
+  }
+  if (plan.van) await shot(runner, 'van', { distance: plan.van.z - 10, tick: plan.van.open + 40 })
+  if (plan.crowd) await shot(runner, 'crowd', { distance: plan.crowd.z - 5 })
+  const local = { crossing: 3, underpass: 40, turn: 44, pavement: 20 }
+  for (const name of ['street', 'pavement', 'turn', 'crossing', 'courtyard', 'park', 'underpass'])
+    await shot(runner, 'place-' + name, { distance: plan.first[name] * 108 + (local[name] ?? 26) })
+  await runner.close()
+  const chaser = await open('chaser')
+  await shot(chaser, 'chaser', { distance: 14, pose: 'run', angle: 2.78 })
+  await chaser.close()
 }
