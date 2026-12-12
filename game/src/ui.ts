@@ -35,7 +35,14 @@ function graphicsControl(g: Graphics) {
     return `<option value="${k}"${k === g.setting ? ' selected' : ''}>${text}</option>`
   })
   const note = g.failed ? ` (${s.photoFailed})` : ''
-  return `<label class="gfx">${s.graphics} <select>${choices.join('')}</select>${note}</label><div class="reason">${names[g.tier]}${g.setting === 'auto' || g.reason === 'drops' || g.reason === 'warning' ? ' &middot; ' + s[g.reason] : ''}</div>`
+  // One line under the select, only with what the select does not already say: a tier other than the
+  // chosen one, and why (auto choice, frame drops, warning).
+  const why = [
+    g.setting !== 'auto' && g.setting !== g.tier ? names[g.tier] : '',
+    g.setting === 'auto' || g.reason === 'drops' || g.reason === 'warning' ? s[g.reason] : '',
+  ].filter(Boolean)
+  const reason = why.length ? `<div class="reason">${why.join(' &middot; ')}</div>` : ''
+  return `<label class="gfx">${s.graphics} <select>${choices.join('')}</select>${note}</label>${reason}`
 }
 /** Show download progress (0..1) under the title, or hide it with null. */
 export function progress(fraction: number | null) {
