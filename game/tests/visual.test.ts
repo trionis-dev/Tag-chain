@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 import * as T from 'three'
 import { chaserOutfit, grandmotherOutfit, human, runnerOutfit, womanOutfit } from '../src/visual/human'
 import { Gait, skeleton, styles, traits } from '../src/visual/gait'
-import { decode } from '../src/visual/mh'
+import { CAMO, camoPixels, decode } from '../src/visual/mh'
 import { sedan, van } from '../src/visual/vehicles'
 
 /** Share of the surface area whose normal lies within 2 degrees of a coordinate axis: 1 for a box-built model. */
@@ -147,6 +147,26 @@ it('the two heroes carry a richer max-tier index list over the same vertices, at
     expect(detail.length).toBeGreaterThan(d.index.length)
     expect(detail.length / 3).toBeLessThanOrEqual(30000)
   }
+})
+it('the chaser wears the generated pixel pattern: four tones, sand the most, the same every time, rectangles inside the atlas', () => {
+  const a = camoPixels(),
+    b = camoPixels()
+  expect(a).toEqual(b)
+  const count = new Map<number, number>()
+  for (let y = 0; y < 2 * CAMO; y += 4) for (let x = 0; x < 2 * CAMO; x += 4) count.set(a[(y * 2 * CAMO + x) * 4], (count.get(a[(y * 2 * CAMO + x) * 4]) ?? 0) + 1)
+  const shares = [...count.values()].sort((p, q) => q - p).map((v) => v / (CAMO * CAMO / 4))
+  expect(shares.length).toBe(4)
+  expect(shares[0]).toBeGreaterThan(0.33)
+  expect(shares[0]).toBeLessThan(0.47)
+  const p = loadHuman('mh-chaser').header.pattern!
+  expect(p.length).toBe(2)
+  for (const r of p) {
+    expect(Math.min(...r.slice(0, 4))).toBeGreaterThanOrEqual(0)
+    expect(Math.max(...r.slice(0, 4))).toBeLessThanOrEqual(1)
+    expect(r[4]).toBeGreaterThan(0)
+    expect(r[5]).toBeGreaterThan(0)
+  }
+  expect(loadHuman('mh-runner').header.pattern).toBeUndefined()
 })
 
 /** Skin the vertices of both feet on the CPU through a run cycle and measure them against the road. */
