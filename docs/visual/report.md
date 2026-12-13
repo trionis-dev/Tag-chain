@@ -17,10 +17,22 @@ Run node tools/street-cost.mjs in game with Playwright and cpp. Compare with the
 | Pavement | 5 → 2 | 288 → 79 |
 The old ground programs shared one shader cache key. The new programs separate road, paving and reflection modes.
 ## Checks
-Verification in progress. Initial suite ran into three timing failures under load and one governor assertion. The street now selects a bounded start-up policy separately from the continuous governor.
+[GitHub Actions 752ce72](https://github.com/trionis-dev/Tag-chain/actions/runs/49122903302) · game pass, budget-runtime pass. CI ran npm ci, image and privacy checks, tsc, Vitest 81/81 across 9 files, report check, production build and both budget checks.
+The first local test run had three timeouts under load and a governor conflict. The continuous governor is preserved. Only the street preview opts into the two-window policy.
+All hard limits passed. CI game SwiftShader p95 ms Lite / Medium / Max = 17.4 / 44.5 / 68.4. Medium and Max exceeded the informational 16.7 ms line.
+Package KB Lite / Medium / Max = 162.7 / 2897.2 / 2897.2. Decoded textures KB = 1024 / 114705.3 / 114705.3. The shared 1024² RGBA bake uses 4 MiB separately.
+A synthetic seven-row test verified warmup, counters and reload state. The earlier full browser bench exceeded the 14 min local timeout under concurrent software rendering. End-to-end phone table unverified.
+Only the screenshot capture timeout was extended, after Chromium exceeded 30 seconds. No test timeout or budget changed.
 Added a governor test for locking after 180 eligible frames, including a single early drop. No existing assertions changed.
 Added a wall test for a shaded lower corner, exposed upper storey and opening.
 Added a shader test for water packing, reflection removal and vertex-only actor sampling.
+## Evidence
+Reviewed all 25 [captures](slice/) from node tools/shots.mjs ../docs/visual/slice lite,medium,max lookdev. Desktop emulation at 390 × 780, screen DPR 2.
+| Run view | Calls / cap | Triangles / cap | Highest captured triangles |
+|---|---:|---:|---:|
+| Lite | 21 / 30 | 9503 / 15000 | 9503 |
+| Medium | 23 / 80 | 41057 / 45000 | 41077 |
+| Max | 25 / 150 | 69522 / 150000 | 69542 |
 ## Assumptions and owner gate
 The fixed crossing has straight rows at ±8.5 m. See decision.md for tile streaming options. No streamed bake ships here.
 Phone 60 fps at 1.25×, sustained heat, 1% lows, variance and visual approval are **not verified**. Owner decision after preview and screenshot. No merge.
