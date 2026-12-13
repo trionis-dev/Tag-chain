@@ -1,0 +1,130 @@
+import * as T from 'three'
+
+const white = new T.DataTexture(new Uint8Array([255, 0, 0, 255]), 1, 1)
+white.needsUpdate = true
+/** Single-channel sunlight shared by actors and ground. */
+export const shade = {
+  map: { value: white as T.Texture },
+  box: { value: new T.Vector3() },
+  reset() {
+    this.map.value = white
+  },
+}
+
+/** Write only the direct sunlight fraction into the red receiver target. */
+export function receiver() {
+  const material = new T.ShadowMaterial({ transparent: false, toneMapped: false, side: T.DoubleSide })
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      'gl_FragColor = vec4( color, opacity * ( 1.0 - getShadowMask() ) );',
+      'gl_FragColor = vec4(getShadowMask(),0.,0.,1.);',
+    )
+  }
+  return material
+}
+
+/** Dry aggregate with a single sunlight fetch. Filter out coarse paving grain in close views. */
+export function ground(map: T.Texture, paving: boolean, shaded = true) {
+  const m = new T.MeshBasicMaterial({ map, vertexColors: true, side: T.DoubleSide })
+  m.name = paving ? 'paving' : 'road'
+  m.customProgramCacheKey = () => m.name + shaded
+  m.onBeforeCompile = (s) => {
+    s.uniforms.streetMap = shade.map
+    s.uniforms.streetBox = shade.box
+    s.vertexShader =
+      'varying highp vec2 vStreet; uniform vec3 streetBox;\n' +
+      s.vertexShader.replace(
+        '#include <project_vertex>',
+        `
+    #include <project_vertex>
+    vec2 world=(modelMatrix*vec4(transformed,1.)).xz;
+    vStreet=.5+(world-streetBox.xy)*vec2(1.,-1.)*streetBox.z;`,
+      )
+    s.fragmentShader =
+      'varying highp vec2 vStreet; uniform sampler2D streetMap;\n' +
+      s.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
+    mediump float sun=${shaded ? 'texture2D(streetMap,vStreet).r' : '1.'};
+    ${paving ? 'float streetPaving=max(1.7,log2(max(length(dFdx(vMapUv)),length(dFdy(vMapUv)))*512.));' : ''}
+    diffuseColor*=${paving ? 'textureLod(map,vMapUv,streetPaving)' : 'texture2D(map,vMapUv)'};
+    diffuseColor.rgb*=vec3(.45,.49,.56)+sun*vec3(.34,.25,.15);
+    diffuseColor.rgb+=vec3(.035,.039,.049)+sun*vec3(.105,.078,.05);`,
+      )
+  }
+  return m
+}
+
+/** Project the facing roof line onto the opposite shop fronts at load time. The central crossing is straight. */
+export function facade(g: T.BufferGeometry, map: T.Texture, sun: T.Vector3) {
+  const p = g.getAttribute('position'),
+    n = g.getAttribute('normal'),
+    c = g.getAttribute('color').clone()
+  const roofs = new Map<number, number>()
+  for (let i = 0; i < p.count; i += 4) {
+    if (p.getX(i) !== -8.5 || p.getX(i + 1) !== -8.5) continue
+    const lo = Math.min(p.getZ(i), p.getZ(i + 1)),
+      hi = Math.max(p.getZ(i), p.getZ(i + 1))
+    for (let z = Math.floor(lo); z < hi; z++) roofs.set(z, Math.max(roofs.get(z) ?? 0, p.getY(i + 2)))
+  }
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      z = p.getZ(i)
+    const facing = Math.abs(n.getX(i)) > 0.99 ? -Math.sign(x) * sun.x : Math.abs(n.getZ(i) * sun.z)
+    const t = (-8.5 - x) / sun.x
+    const blocked = x === 8.5 && (roofs.get(Math.floor(z + sun.z * t)) ?? 0) > p.getY(i) + sun.y * t
+    const key = blocked ? 0 : (Math.max(0, facing) * 2.7) / Math.PI
+    c.setXYZ(i, c.getX(i) * (0.34 + key), c.getY(i) * (0.33 + 0.745 * key), c.getZ(i) * (0.33 + 0.456 * key))
+  }
+  g.setAttribute('streetTint', c)
+  const m = new T.MeshBasicMaterial({ map, vertexColors: true, side: T.DoubleSide })
+  // Side streets expose the reverse of a wall through gaps. Keep those faces for the bake only.
+  m.side = T.FrontSide
+  m.shadowSide = T.DoubleSide
+  m.name = 'facade'
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = 'attribute vec3 streetTint;\n' + s.vertexShader.replace('#include <color_vertex>', 'vColor=streetTint;')
+    s.fragmentShader = '#define streetFacade\n' + s.fragmentShader
+  }
+  return m
+}
+
+/** Preserve the material's own shader hooks. Only the direct sun is occluded, never sky fill or emission. */
+export function streetShade(scene: T.Scene) {
+  const seen = new Set<T.Material>()
+  scene.traverse((n) => {
+    if (!(n instanceof T.Mesh)) return
+    if (Array.isArray(n.material)) n.material.forEach(attach)
+    else attach(n.material)
+  })
+  function attach(m: T.Material) {
+    if (!(m instanceof T.MeshStandardMaterial) || seen.has(m)) return
+    seen.add(m)
+    const setup = m.onBeforeCompile.bind(m),
+      key = m.customProgramCacheKey()
+    m.customProgramCacheKey = () => key + '-baked'
+    m.onBeforeCompile = (s, r) => {
+      setup(s, r)
+      s.uniforms.streetShade = shade.map
+      s.uniforms.streetBox = shade.box
+      s.vertexShader =
+        'varying float sunAccess; uniform sampler2D streetShade; uniform vec3 streetBox;\n' +
+        s.vertexShader.replace(
+          '#include <project_vertex>',
+          `
+       #include <project_vertex>
+       vec2 baseXZ=(modelMatrix*vec4(transformed,1.)).xz;
+       sunAccess=texture2D(streetShade,.5+(baseXZ-streetBox.xy)*vec2(1.,-1.)*streetBox.z).r;`,
+        )
+      s.fragmentShader =
+        'varying float sunAccess;\n' +
+        s.fragmentShader.replace(
+          '#include <lights_fragment_begin>',
+          T.ShaderChunk.lights_fragment_begin.replaceAll(
+            'RE_Direct( directLight',
+            'directLight.color *= sunAccess; RE_Direct( directLight',
+          ),
+        )
+    }
+  }
+}

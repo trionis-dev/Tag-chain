@@ -11,8 +11,9 @@ import { options } from '../tier'
 import { gaze, traits } from './gait'
 import { loadHuman, type HumanName } from './mh'
 import { chaserOutfit, grandmotherOutfit, human, runnerOutfit, stroll, womanOutfit } from './human'
-import { blobTexture, relight, stage } from './light'
-import { pacer } from './pace'
+import { blobTexture, relight, stage, streetShade } from './light'
+import { benchAA, streetBench } from './street-bench'
+import { streetPacer } from './pace'
 import { shapeMaterial } from './shape'
 import { footprint, sedan, underShadow, van, vanDoor, vanDoorPanel, vehicleMaterial, type Vehicle } from './vehicles'
 
@@ -23,7 +24,7 @@ type View = (typeof views)[number]
  * Look-dev slice (?lookdev, with ?tier=lite|medium|max): one crossing of the current route set built by the
  * game's own scenery, relit, with the new runner, chaser, sedan, van and two crowd people. Nothing here touches
  * the simulation. Tap to change the view, drag sideways to orbit; ?aa=0 switches off multisampling,
- * ?shadow=map keeps a live shadow map and ?shadow=0 drops all shade, to compare their cost on a phone. With ?debug the tools set `view`, `angle`
+ * ?shadow=0 drops all shade, to compare their cost on a phone. With ?debug the tools set `view`, `angle`
  * and `tick` through `window.tagChain` and read draw calls and triangles from `stats`.
  */
 export async function start() {
@@ -37,14 +38,18 @@ export async function start() {
     const names = ['runner', 'chaser', 'cloth', 'faces', 'cast', 'skyline'] as const
     const [street, ...loaded] = await Promise.all([content.themes.get(home.theme).photo!(), ...names.map((n) => texture(n))])
     look = street
-    await look.extras?.()
     maps = Object.fromEntries(names.map((n, i) => [n, loaded[i]]))
     for (const n of ['runner', 'chaser', 'cloth', 'cast'] as const) maps[n]!.anisotropy = 4
   }
   const opts = options(tier, config.maxPixelRatio)
-  const pace = pacer(Math.min(devicePixelRatio, opts.pixelRatio))
-  // Cost switches for phone tests: ?aa=0 turns multisampling off, ?shadow=0 the shadow map.
-  const renderer = new T.WebGLRenderer({ antialias: photo && params.get('aa') !== '0', alpha: !photo, powerPreference: 'high-performance' })
+  const phone = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0
+  const compare = params.get('dpr') === '1.25' && !params.has('bench')
+  const cap = Math.min(devicePixelRatio, opts.pixelRatio, compare ? 1.25 : phone ? 1.5 : 2)
+  const pace = streetPacer(cap, photo ? 1.25 : 1)
+  const benchMode = params.has('bench')
+  // The context fixes MSAA at creation. Keep smoothing on for silhouettes unless explicitly disabled.
+  const msaa = benchMode ? benchAA(params) : params.get('aa') !== '0'
+  const renderer = new T.WebGLRenderer({ antialias: photo && msaa, alpha: !photo, powerPreference: 'high-performance' })
   const canvas = renderer.domElement
   document.body.prepend(canvas)
   document.body.classList.toggle('photo', photo)
@@ -68,11 +73,7 @@ export async function start() {
   city.rebuild(d0)
   const rig = stage(scene, renderer, tier, maps.skyline)
   const undo = look ? relight(scene, look) : () => {}
-  // The street's shade is baked once here, before the actors exist; ?shadow=map keeps the live shadow map to
-  // compare, ?shadow=0 shows the street with no shade at all.
-  const live = params.get('shadow') === 'map'
-  if (params.get('shadow') === '0') renderer.shadowMap.enabled = false
-  else if (!live) rig.bake(0, -(d0 + 24), 128)
+  if (params.get('shadow') !== '0') rig.bake(0, -(d0 + 24), 128)
   if (!photo) document.body.style.setProperty('--sky', '#' + content.themes.get(home.theme).palette.sky.toString(16).padStart(6, '0'))
   // ---- actors.
   const blob = blobTexture()
@@ -146,8 +147,13 @@ export async function start() {
   const carRadius = car.radius
   place(car.g, 3.4, zc + 1.9, Math.PI / 2)
   place(truck.g, -6.5, zc - 1.9, -Math.PI / 2)
+  if (photo) streetShade(scene)
   // ---- views and input.
   let view: View = (views as readonly string[]).includes(params.get('view') ?? '') ? (params.get('view') as View) : 'run'
+  if (benchMode) {
+    view = 'run'
+    canvas.style.pointerEvents = 'none'
+  }
   let orbit = 0
   // A div, not <small>: the game's stylesheet fades every <small> out, which hid this line and the bench table.
   const label = document.createElement('div')
@@ -175,7 +181,7 @@ export async function start() {
     camera.aspect = innerWidth / innerHeight
     camera.fov = camera.aspect < 0.7 ? 65 : 54
     camera.updateProjectionMatrix()
-    renderer.setPixelRatio(pace.ratio)
+    if (!benchMode) renderer.setPixelRatio(pace.ratio)
     renderer.setSize(innerWidth, innerHeight)
   }
   resize()
@@ -207,15 +213,21 @@ export async function start() {
   const stretch = 23
   const stride = 'stride' in runner ? runner.stride(speed) : 4.7
   let at = d0
-  // On a phone that cannot hold the tier's resolution the picture steps down towards 1x (?auto=0 switches it off).
-  const auto = !params.has('bench') && !params.has('debug') && params.get('auto') !== '0'
+  // Protect the photo-tier silhouettes at 1.25x or higher on capable screens.
+  const auto = !benchMode && !params.has('debug') && params.get('auto') !== '0'
   let last = 0,
     shown = 0,
     began = 0
+  document.addEventListener('visibilitychange', () => {
+    last = 0
+    bench?.restart()
+  })
   function frame(now: number) {
     requestAnimationFrame(frame)
+    if (document.hidden) return
     began ||= now
-    const t = debug.tick !== null ? debug.tick / config.hz : ((now - began) / 1000) * slow
+    if (last && bench) bench.frame(now - last)
+    const t = bench?.time ?? (debug.tick !== null ? debug.tick / config.hz : ((now - began) / 1000) * slow)
     // The step follows the distance covered, so a planted foot stays where it landed.
     const phase = (2 * Math.PI * speed * t) / stride
     at = debug.tick !== null ? d0 : d0 - 14 + ((speed * t) % stretch)
@@ -249,59 +261,16 @@ export async function start() {
     s.textures = renderer.info.memory.textures
     s.tier = tier
     s.section = 'lookdev'
-    if (last && bench) measure(now - last)
     if (last && auto && pace.frame(now - last)) {
       renderer.setPixelRatio(pace.ratio)
-      renderer.setSize(innerWidth, innerHeight)
     }
-    if (last) s.frames.push(now - last)
+    if (!bench && last) s.frames.push(now - last)
     if (s.frames.length > 240) s.frames.shift()
     last = now
     if (!bench && now - shown > 500) {
       shown = now
       const sorted = [...s.frames].sort((a, b) => a - b)
       label.textContent = `${tier} · ${v} · ${pace.ratio.toFixed(2)}x · ${(sorted[sorted.length >> 1] ?? 0).toFixed(1)} ms · ${s.calls} calls · ${s.triangles} tris`
-    }
-  }
-  // ?bench: measure the frame time on this device whole, without vehicles, without people and at 1x, and show the
-  // table (median and how many of 240 frames took over 25 ms). Nothing is sent anywhere.
-  const bench = params.has('bench')
-    ? {
-        plan: [
-          { hide: 'nothing', ratio: opts.pixelRatio },
-          { hide: 'vehicles', ratio: opts.pixelRatio },
-          { hide: 'people', ratio: opts.pixelRatio },
-          { hide: 'nothing', ratio: 1 },
-        ],
-        step: -1,
-        count: 0,
-        times: new Float32Array(240),
-        lines: [`bench · ${tier} · screen ${devicePixelRatio.toFixed(2)}x`],
-      }
-    : undefined
-  function measure(dt: number) {
-    const b = bench!
-    if (b.step >= b.plan.length) return
-    if (b.step >= 0 && b.count >= 40) b.times[b.count - 40] = dt
-    if (b.step < 0 || ++b.count === 40 + b.times.length) {
-      if (b.step >= 0) {
-        const sorted = Array.from(b.times).sort((x, y) => x - y)
-        const c = b.plan[b.step]
-        let slow = 0
-        for (const one of sorted) if (one > 25) slow++
-        b.lines.push(`hide ${c.hide.padEnd(8)} · ${Math.min(devicePixelRatio, c.ratio).toFixed(2)}x · median ${sorted[120].toFixed(1)} ms · slow ${slow}/240`)
-      }
-      b.count = 0
-      const next = b.plan[++b.step] ?? b.plan[0]
-      view = 'run'
-      car.g.visible = truck.g.visible = next.hide !== 'vehicles'
-      runner.root.visible = chaser.root.visible = granny.root.visible = woman.root.visible = next.hide !== 'people'
-      renderer.setPixelRatio(Math.min(devicePixelRatio, next.ratio))
-      renderer.setSize(innerWidth, innerHeight)
-      // A panel in the middle of the screen: the small status line is too easy to miss on a phone.
-      label.style.cssText =
-        'position:fixed;left:8px;right:8px;top:22%;transform:none;z-index:9;margin:0;padding:14px 12px;font:600 13px/1.7 ui-monospace,monospace;white-space:pre-wrap;text-align:left;text-transform:none;color:#fff;background:rgba(0,0,0,.82);border-radius:10px'
-      label.textContent = b.lines.join('\n') + (b.step < b.plan.length ? `\nmeasuring ${b.step + 1} of ${b.plan.length}…` : '\ndone: screenshot this')
     }
   }
   // Compile every shader and upload every texture before the first frame, so nothing hitches when it first shows.
@@ -315,6 +284,7 @@ export async function start() {
       }
   })
   await renderer.compileAsync(scene, camera)
+  const bench = benchMode ? await streetBench(renderer, scene, camera, label, tier, cap) : undefined
   Object.assign(debug.stats, {
     parts: { runner: runner.triangles, chaser: chaser.triangles, grandmother: granny.triangles, woman: woman.triangles, sedan: car.triangles, van: truck.triangles },
   })

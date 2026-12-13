@@ -1,40 +1,37 @@
-# Visual overhaul: step 2, sixth pass (phone-driven: baked shade, governor, heroes, passers-by, vehicles)
-
-**Owner gate: play the preview on a phone.** Preview (manual deploy; the deployed commit is named in the pull request): https://tag-chain-lookdev.vercel.app/?lookdev&tier=medium and `&tier=max`, `&view=crowd`; bench: add `&bench` (about 10 s, prints frame times at two pixel ratios, sends nothing anywhere).
-
-## Owner feedback this pass answers
-- "The run is okay." Skins, fabric, heads, crowd behaviour and vehicles are not; smoothness is bad, sharpness too high. Plan agreed in six passes: 1 smoothness and sharpness (this one), 2 runner skin and head, 3 chaser, 4 crowd, 5 vehicles, 6 street light; then the real game. Tiers: what was Max becomes Medium; Max is for strong phones on a good connection. Clothes stay the stock MakeHuman set; cap, hood, pockets are coded here.
-
-## Limits changed (owner's word; `game/tools/budget.mjs`)
-| Limit | Old | New | Why |
-|---|---|---|---|
-| Medium triangles / calls | 25,000 / 50 | 45,000 / 80 | yesterday's Max is today's Medium |
-| Medium package / decoded textures | 1.5 MB / 128 MB | 3 MB / 192 MB | same |
-| Max triangles / calls | 45,000 / 80 | 150,000 / 150 | Max is for strong phones |
-| Max package / decoded textures | 3 MB / 192 MB | 12 MB / 512 MB | same |
-| Max-tier characters / hero atlas | 1.5 MB / 2048 px | 6 MB / 4096 px | same |
-| Estimated script + GPU memory, Medium / Max | 200 / 256 MB | 256 / 640 MB | derived from the texture limits above, not named by the owner |
-
-Lite and the first frame are unchanged. The scene-wide caps (100,000 triangles, 120 calls) are unchanged and lower than the new Max; they need the owner's word before Max content passes them.
-
-## What changed
-- Medium now shows the MakeHuman characters (`game/src/visual/slice.ts`); Lite keeps the procedural people. Smoothness: shaders and textures are prepared before the first frame (`compileAsync`, `initTexture`); `?bench` mode measures frame time.
-- Sharpness: film grain only on Max and weaker (0.055 to 0.03, off with `&grain=0`); softer contrast curve (0.3 to 0.18) and soft shadow edges (`light.ts`); hair edges blended instead of cut, skin and hair relief 0.7 (`mh.ts`).
-- Fifth pass. The bench table was hidden by a stylesheet fade (fixed, `slice.ts`). A 2019 mid-range phone (Snapdragon 660 class, 4 GB; screen 2.75x, Medium at 1.5x, median frame): soft shadow map 50.0 ms, four-tap filter 33.3 ms, no map 16.7 ms. So the street shade is now drawn once into a ground texture and no shadow map runs per frame (`light.ts`, `rig.bake`); actors keep contact patches only, which the owner accepted. Measured after: 16.7 ms median, 33.4 ms p95 at 1.5x and at 1x. Passers-by on Medium and Max walk with heel strike and planted feet, stand with weight shifts, turn heads to the runner (`gait.ts`, `mh.ts`); grandmother's hair speckles fixed. `game/AGENTS.md` added on the owner's word.
-- Heroes (`tools/make-humans.mjs`, `make-humans-bake.mjs`, `mh.ts`): baked fabric, skin and crease shading; runner has a saturated pink cap, blue hoodie with hood, jeans, white trainers; chaser a field uniform with a pixel pattern (owner's word), generated in code and printed at load, pockets, plain olive strips, the blue-yellow sleeve patch as the only insignia. Hair: plain alpha test, no dither. Vehicles (`vehicles.ts`): arches, wheels that roll with distance, lamps, glass, panel gaps, open van door shows a cargo bay; Medium shader lists marks per triangle; Max adds interior.
-
-## Evidence
-- Vitest 79/79 (8 files); `npx tsc --noEmit` clean; `npm run build` ok; `check:images`, `check:privacy` pass; `npm run check:budget` exit 0 (frame time informational). 5 tests added (walk contact, walk variation, hero Max triangle list, resolution governor, uniform pattern); 1 changed: the uniform-pattern test compares the two generated patterns byte for byte in a loop instead of the matcher (same assertion; the matcher took over 5 s on the CI runner and timed out). `balance.mjs` last run on f5973f8. 25 captures in `docs/visual/slice/` retaken on this tree (`node tools/shots.mjs ../docs/visual/slice lite,medium,max lookdev`).
-
-| Tier (run view; seed 3, first crossing) | Calls (limit) | Triangles (limit) | Frame ms, SwiftShader at 2x, not a phone (median / p95) |
-|---|---|---|---|
-| lite | 21 (30) | 9,503 (15,000) | 16.7 / 16.7 |
-| medium | 23 (80) | 41,370 (45,000) | 116.6 / 116.8 |
-| max | 25 (150) | 70,036 (150,000) | 150.0 / 166.6 |
-
-Medium and Max package 2,914.4 KB (limits 3,072 / 12,288 KB: Medium has 157 KB left); decoded textures 112 MB (192 / 512 MB) plus a 1.4 MB pattern texture built at load that the tool does not count; Max-tier characters 1,795.8 KB of 6,144 KB. Chaser 9,061 / 18,804 triangles (Medium / Max), runner 9,201 / 16,384.
-
-## Not verified, not done
-- Same phone later (frames over 25 ms of 240, van close view): 119 at 1.5x, 16 at 1x. It is pixel-bound, so a governor (`pace.ts`) steps the pixel ratio down by 0.25 to 1x when a 90-frame window has 14 slow frames; it never steps up. Seen on the phone: run, heroes and crowd views settle at 1.00x with 16.7 ms median; car and van close views went from 33 ms at 1.00x to 16.7 ms at 1.25x after the vehicle shader was cut; hair glitter gone. The pixel uniform and new cap are not yet seen on the phone.
-- Max now differs by hero and vehicle detail; passers-by are the same on both. Hero textures pack shading into alpha and assume no premultiplied upload (unverified, Safari especially). Fall and rise lift not captured (unverified).
-- Weak: run view holds only 1.00x on that phone, so distant puddle and shade edges are jagged (next: `prompts/street-pixel-cost.md`); stock shirt collar instead of a stand collar; hood flat; pattern seams where garment pieces meet; van bay flat grey; a shop sign on one facade is mirrored. Walk: grandmother loops every 14 m, hips dip 4 to 8 cm, skirt hem tears, no bag or phone, Lite keeps the old stroll.
+# Street pixel cost · round two · PR #31
+Runner and chaser quality takes priority. No edits to character or vehicle assets, shaders, poses, simulation or recordings in this round.
+## Phone check after this revision is deployed
+[Bench](https://tag-chain-lookdev.vercel.app/?lookdev&tier=medium&view=run&bench) · [Run at 1.25×](https://tag-chain-lookdev.vercel.app/?lookdev&tier=medium&view=run&dpr=1.25&auto=0)
+Deployment is separate. Identify this version by the AA sample count, repeated whole rows and lack of a reflection row. Wait for one reload and the screenshot prompt.
+Repeat on a cool phone with &order=reverse to invert context order. Use &probe for ground filtering, shade and grade isolation. Use &aa=0 on the run link to compare outlines.
+The earlier phone runs reversed the ranking of full vs flat ground (38 vs 173, then 123 vs 10 slow frames out of 240). No reliable performance conclusion from those rows.
+## Measurements and decisions
+A short instrumented browser run saw 13 active programs on whole, 12 on flat road and 13 on flat walls. Old swaps linked new programs and motion depended on elapsed time. The exact phone slowdown cause is unknown.
+The new bench repeats identical animation frames, precompiles swaps and restarts the warmup if program count changes. A shortened browser smoke test completed both contexts, with 26 calls per stage and no new links in the sampled intervals. Its frame times are not performance evidence.
+Each real row warms up for 40 frames and measures 240. C/P is peak calls / cached programs. Drift above 20 slow frames triggers an unstable warning. Low battery is flagged when available.
+Provisional native MSAA protects outlines. The phone must confirm sample count and visual quality. Browser defaults cannot force 2 samples without a separate presentation path. See decision.md.
+Two early windows, then at most one late drop after 30 slow frames in 90. Photo tiers stay at or above 1.25× when the screen allows.
+Sunlight alone uses a 1 MiB R8 bake. Dry ground retains albedo texture and cool shade. Shop walls now face the street and suppress reversed backs. The previous fixed car shot already showed two readable signs.
+## Fragment source proxy · tools/street-cost.mjs · 37f35ec → this revision
+| Material | Reads | Approximate arithmetic |
+|---|---:|---:|
+| Asphalt | 2 → 2 | 74 → 56 |
+| Paving | 2 → 2 | 79 → 61 |
+| Facades | 1 → 1 | 50 → 50 |
+## Verification
+Clean install, type check, Vitest 84/84 with one worker, build and static budget passed. No budget or timeout changed.
+Changed the combined street shader test to check dry sunlight and actor vertex sampling. Retired the water channel assertion.
+Changed the preview governor test to check late windows and the clarity floor. The continuous governor test remains.
+Added the four-orientation wall winding and U direction test.
+Added paired control, reverse order and instability threshold tests.
+Reviewed 25 [captures](slice/) from tools/shots.mjs at 390 × 780, screen DPR 2, seed 3. No visible puddles. Contact patches, haze, uniform and cap remain.
+| Run view | Calls / cap | Triangles / cap | Peak captured | Package KB / cap |
+|---|---:|---:|---:|---:|
+| Lite | 21 / 30 | 9503 / 15000 | 9503 | 162.7 / 1024 |
+| Medium | 23 / 80 | 41370 / 45000 | 41390 | 2914.4 / 3072 |
+| Max | 25 / 150 | 70036 / 150000 | 70056 | 2914.4 / 12288 |
+Prior Max retained growth on 37f35ec was 1193.1 KB locally, 686 KB in CI and 811.1 KB in review against 1024 KB. The first result was not reproduced.
+[CI f797351](https://github.com/trionis-dev/Tag-chain/actions/runs/49153102515) passed both jobs. Growth after GC (runs 5 to 50) was 528.3 / 632.5 / 655.7 KB for Lite / Medium / Max.
+Local npm run budget exited 1. Growth was 647.6 / 1071.9 / 755.3 KB. Medium exceeded 1024 KB by 47.9 KB. The cause is unverified. These runs exercise ordinary gameplay without the look-dev module.
+SwiftShader p95 ms (informational) was 16.9 / 33.3 / 50.7 in CI and 125.6 / 399 / 385.4 locally. Image, privacy and report checks passed.
+Unverified until phone review: sustained 60 fps at 1.25×, heat, edge quality, readability across all angles and final AA choice. No merge.
