@@ -165,7 +165,9 @@ export function render(
    */
   async function bringHeroes() {
     try {
-      const [{ loadHeroes }, { reflections, blobTexture }] = await Promise.all([import('./visual/hero'), import('./visual/light')])
+      const [{ loadHeroes, prefetchHeroes }, { reflections, blobTexture }] = await Promise.all([import('./visual/hero'), import('./visual/light')])
+      // Once per page, whatever happens to this render: the files land early and only once (see mh.ts `source`).
+      prefetchHeroes()
       if (disposed) return
       const env = reflections(renderer),
         blob = blobTexture()
@@ -246,5 +248,27 @@ export function render(
     renderer.forceContextLoss()
     canvas.remove()
   }
-  return { canvas, title, frame, dispose }
+  return handle(canvas, { title, frame, dispose })
+}
+
+type Live = { title(time: number): void; frame: Frame; dispose(): void }
+type Frame = (state: ReturnType<typeof initial>, role: Role, angle: number, dt: number) => void
+
+/**
+ * The handle given to the caller. The result screen keeps the finished run's handle (its retry button closes over
+ * it), so the handle holds the render only until dispose: after that the run's scene, figures and heroes can be
+ * collected instead of staying alive until the next run (a hidden, timing-dependent megabyte).
+ */
+function handle(canvas: HTMLCanvasElement, scene: Live) {
+  let live: Live | null = scene
+  return {
+    canvas,
+    title: (time: number) => live?.title(time),
+    frame: ((state, role, angle, dt) => live?.frame(state, role, angle, dt)) as Frame,
+    dispose() {
+      const s = live
+      live = null
+      s?.dispose()
+    },
+  }
 }

@@ -3,7 +3,7 @@ import type { Model, Pose, Tier } from '../look'
 import type { Actor } from '../simulation'
 import { action } from '../skins/poses'
 import type { Role } from '../types'
-import { loadHuman, type HumanName } from './mh'
+import { loadHuman, source, type HumanName } from './mh'
 
 export { heroesFor } from './tiers'
 /** File of each role's hero. */
@@ -88,6 +88,11 @@ export function heroModel(h: Human, role: Role, blob: T.Texture, env: T.Texture 
 }
 export type Hero = ReturnType<typeof heroModel>
 /** Load both heroes for a tier. */
+/** Start downloading the hero files for this page (kept by mh.ts); later calls reuse the same download. */
+export function prefetchHeroes() {
+  for (const role of ['runner', 'chaser'] as const) source(heroFile[role]).catch(() => {})
+}
+
 export async function loadHeroes(tier: Tier, blob: T.Texture, env: T.Texture | null, speeds: Record<Role, number>) {
   const [runner, chaser] = await Promise.all([loadHuman(heroFile.runner, 4, tier), loadHuman(heroFile.chaser, 4, tier)])
   return { runner: heroModel(runner, 'runner', blob, env, speeds.runner), chaser: heroModel(chaser, 'chaser', blob, env, speeds.chaser) }
