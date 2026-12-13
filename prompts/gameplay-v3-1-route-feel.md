@@ -1,4 +1,4 @@
-# Gameplay v3.1 prompt: routes that feel different, cross traffic, the van ambush (Opus-class model, medium effort)
+# Gameplay v3.1 prompt: routes that feel different, cross traffic, the van ambush
 
 Owner playtest of v3 on a phone: "the transitions to pavements and underpasses are not felt at all; it feels like running along one three-lane track, and cars drive along the zebra crossings. There should also be a van that comes out from round a corner, people running out of it and trying to catch other runners, in pixel clothes, as a counterpart to the grandmothers and women."
 Cause found in code (`game/src/scenery.ts`, `routes.ts`): segment types differ mostly by a surface texture strip and a lane width number; the cross-section, camera, height and surroundings stay the same, and cars are obstacles driving in the runner's lane over a painted zebra. The v3 proof (lane and path continuity at joins) showed there is no seam, not that the types feel different. Fix the feeling, not only the numbers.

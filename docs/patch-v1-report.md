@@ -1,8 +1,8 @@
 # Patch v1 report
 
-Filled in during Phase 1 of `prompts/patch-v1-opus-5.5.md`. Audited commit `76aba25` (main). Phase 1 changed no file under `game/`. Throwaway checks ran in a scratch copy of `game/` outside the repo.
+Filled in during Phase 1 of `prompts/patch-v1.md`. Audited commit `76aba25` (main). Phase 1 changed no file under `game/`. Throwaway checks ran in a scratch copy of `game/` outside the repo.
 
-Phase 2 ran after the owner's "go" (relayed by the orchestrating session, with the decisions listed under Phase 2 results). Its commits are on `claude/audit-v1`, not `patch/v1` as the prompt says: this session may push only to `claude/audit-v1`, so the patch rides in the same draft PR as the audit.
+Phase 2 ran after the owner's "go" (relayed by the orchestrating session, with the decisions listed under Phase 2 results). Its commits are on the audit branch, not `patch/v1` as the prompt says: the session could push only to the audit branch, so the patch rides in the same draft PR as the audit.
 
 ## Run
 
@@ -49,7 +49,7 @@ All commands re-run in this session, Node 22, from `game/`.
 
 | ID | Requirement (source) | Status | Evidence | Severity | Fix size |
 |----|----------------------|--------|----------|----------|----------|
-| F-01 | Camera triggers and 8 s cooldown (prompts/mvp-astra-6.3.md, MVP scope 6) | pass | **Pre-filled evidence corrected:** `tests/game.test.ts` has 12 tests, not 8, and five of them cover `CameraDirector`: `game.test.ts:97-111` (special obstacle event from a real `step`) and `:112-141` (all trigger types, 7.99 s no retrigger, 8.01 s retrigger, eased angle, scale 0.25, reduce on, chaser role). A scratch test also feeds real `step()` events into the director: special cleared, 3 m collision drop and the 2.1 m close-in each trigger it. Browser: orbits observed more than 8 s apart, none with reduce on | — | — |
+| F-01 | Camera triggers and 8 s cooldown (prompts/mvp.md, MVP scope 6) | pass | **Pre-filled evidence corrected:** `tests/game.test.ts` has 12 tests, not 8, and five of them cover `CameraDirector`: `game.test.ts:97-111` (special obstacle event from a real `step`) and `:112-141` (all trigger types, 7.99 s no retrigger, 8.01 s retrigger, eased angle, scale 0.25, reduce on, chaser role). A scratch test also feeds real `step()` events into the director: special cleared, 3 m collision drop and the 2.1 m close-in each trigger it. Browser: orbits observed more than 8 s apart, none with reduce on | — | — |
 | F-02 | No real insignia on characters (docs/concept.md, Characters) | accepted by owner (Phase 2) | `models.ts:98-101` adds a blue (`0x1374ea`) over yellow (`0xffd632`) patch to each chaser sleeve: a Ukrainian flag on a military-style uniform. Visible in the menu screenshot. The white mark on the cap front (`models.ts:58`) is shared with the runner and reads as a logo. Owner decision: remove the patch or keep it on purpose | minor | S |
 | F-03a | README guide: add a cosmetic in 3 steps or fewer, no core file (acceptance) | pass | Followed literally in a scratch copy: new `src/berry.ts`, plus import, register and `defaults.cap = 'berry'` in `content.ts` (the registration file). `tsc`, 12/12 tests and build pass; new recordings carry `cap: 'berry'` and `load()` resolves the tint. Side effect not stated in the guide: changing `defaults` also re-dresses all five scripted recordings | — | — |
 | F-03b | README guide: add a city map theme in 4 steps or fewer, no core file (acceptance) | fail | Followed literally: compiles, tests and build pass, but step 4 edits `config.ts:4` (`authorTheme`) and both tables in `strings.ts:7,36`, which are core files. The title city is a fixed string, not derived from the theme, so it shows the author's city while the street comes from the opponent's city. Following this guide also triggers F-06 | major | M |
