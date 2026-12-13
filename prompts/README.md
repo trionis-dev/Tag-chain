@@ -20,6 +20,7 @@ Some file names carry an old tag after the topic; they are listed here by topic 
 | [street-pixel-cost.md](street-pixel-cost.md) | Make the look-dev street cheap per pixel so Medium holds 1.25x on a weak phone; four street flaws; bake design note | done (PR #31 merged into `visual-overhaul`) |
 | [street-pixel-cost-2.md](street-pixel-cost-2.md) | Round two on PR #31: a phone bench that can be trusted, edges, puddles removed, the last mirrored sign, a late governor step | done (PR #31 merged into `visual-overhaul`; the phone bench stayed unstable on the test phone) |
 | [street-in-game.md](street-in-game.md) | The look-dev street light in the real game on medium and max: sun and shade baked by tiles for straight sections, heroes and crowd in shade | planned (branch `feat/street-in-game`, draft PR into `visual-overhaul`) |
+| [vehicle-skins-image-prompts.md](vehicle-skins-image-prompts.md) | Image generator prompts for 34+ vehicle types: reference, lite, skins, shared detail atlas, max close-ups | planned (owner generates the sheets into `game/assets-src/vehicles/`) |
 
 ## How to choose a task
 
