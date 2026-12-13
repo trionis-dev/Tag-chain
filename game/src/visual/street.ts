@@ -2,7 +2,7 @@ import * as T from 'three'
 
 const white = new T.DataTexture(new Uint8Array([255, 0, 0, 255]), 1, 1)
 white.needsUpdate = true
-/** R is sunlight, G is puddle coverage. Both use the same world projection. */
+/** Single-channel sunlight shared by actors and ground. */
 export const shade = {
   map: { value: white as T.Texture },
   box: { value: new T.Vector3() },
@@ -11,73 +11,45 @@ export const shade = {
   },
 }
 
-/** Encode water once in the existing top-down receiver pass. */
-export function receiver(x: number, z: number, size: number) {
-  const m = new T.ShadowMaterial({ transparent: false, toneMapped: false, side: T.DoubleSide })
-  m.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader
-      .replace(
-        'void main()',
-        `
-    float hashWet(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-    float noiseWet(vec2 p){
-      vec2 i=floor(p),f=fract(p);
-      f=f*f*(3.-2.*f);
-      return mix(mix(hashWet(i),hashWet(i+vec2(1,0)),f.x),mix(hashWet(i+vec2(0,1)),hashWet(i+1.),f.x),f.y);
-    }
-    void main()`,
-      )
-      .replace(
-        'gl_FragColor = vec4( color, opacity * ( 1.0 - getShadowMask() ) );',
-        `
-      vec2 p=vec2(${x.toFixed(5)},${z.toFixed(5)})+(gl_FragCoord.xy/1024.-.5)*vec2(${size.toFixed(1)},-${size.toFixed(1)});
-      float water=smoothstep(.57,.61,.7*noiseWet(p*.33)+.3*noiseWet(p*1.4));
-      gl_FragColor=vec4(getShadowMask(),water,0.,1.);`,
-      )
+/** Write only the direct sunlight fraction into the red receiver target. */
+export function receiver() {
+  const material = new T.ShadowMaterial({ transparent: false, toneMapped: false, side: T.DoubleSide })
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      'gl_FragColor = vec4( color, opacity * ( 1.0 - getShadowMask() ) );',
+      'gl_FragColor = vec4(getShadowMask(),0.,0.,1.);',
+    )
   }
-  return m
+  return material
 }
 
-/** Use the hardware mip chain as a low-pass filter on the coarse paving grain. */
-export function ground(map: T.Texture, paving: boolean) {
+/** Dry aggregate with a single sunlight fetch. Filter out coarse paving grain in close views. */
+export function ground(map: T.Texture, paving: boolean, shaded = true) {
   const m = new T.MeshBasicMaterial({ map, vertexColors: true, side: T.DoubleSide })
   m.name = paving ? 'paving' : 'road'
-  const reflect = { value: true }
-  m.userData.reflect = reflect
-  m.customProgramCacheKey = () => m.name + reflect.value
+  m.customProgramCacheKey = () => m.name + shaded
   m.onBeforeCompile = (s) => {
     s.uniforms.streetMap = shade.map
     s.uniforms.streetBox = shade.box
     s.vertexShader =
-      'varying highp vec3 vWet; uniform vec3 streetBox;\n' +
+      'varying highp vec2 vStreet; uniform vec3 streetBox;\n' +
       s.vertexShader.replace(
         '#include <project_vertex>',
         `
     #include <project_vertex>
     vec2 world=(modelMatrix*vec4(transformed,1.)).xz;
-    vWet=vec3(.5+(world-streetBox.xy)*vec2(1.,-1.)*streetBox.z, normalize(cameraPosition-(modelMatrix*vec4(transformed,1.)).xyz).y);`,
+    vStreet=.5+(world-streetBox.xy)*vec2(1.,-1.)*streetBox.z;`,
       )
     s.fragmentShader =
-      'varying highp vec3 vWet; uniform sampler2D streetMap;\n' +
+      'varying highp vec2 vStreet; uniform sampler2D streetMap;\n' +
       s.fragmentShader.replace(
         '#include <map_fragment>',
         `
-    mediump vec2 mask=texture2D(streetMap,vWet.xy).rg;
-    mediump float water=mask.g*${paving ? '.45' : '1.'};
+    mediump float sun=${shaded ? 'texture2D(streetMap,vStreet).r' : '1.'};
     ${paving ? 'float streetPaving=max(1.7,log2(max(length(dFdx(vMapUv)),length(dFdy(vMapUv)))*512.));' : ''}
     diffuseColor*=${paving ? 'textureLod(map,vMapUv,streetPaving)' : 'texture2D(map,vMapUv)'};
-    diffuseColor.rgb*=mix(${paving ? '.69' : '.55'},.3,water)*(vec3(.68,.74,.85)+mask.r*vec3(.52,.38,.22));
-    diffuseColor.rgb+=vec3(.029,.032,.043)+mask.r*vec3(.099,.072,.043);
-    ${
-      reflect.value
-        ? `
-      mediump float skyY=clamp(vWet.z,0.,1.);
-      mediump vec3 sky=mix(vec3(1.54,1.34,1.22),vec3(.82,.98,1.36),sqrt(skyY));
-      mediump float grazing=1.-skyY;
-      grazing*=grazing;
-      diffuseColor.rgb+=sky*(.014+water*(.063+.4*grazing*grazing))*(.55+.45*mask.r);`
-        : ''
-    }`,
+    diffuseColor.rgb*=vec3(.45,.49,.56)+sun*vec3(.34,.25,.15);
+    diffuseColor.rgb+=vec3(.035,.039,.049)+sun*vec3(.105,.078,.05);`,
       )
   }
   return m
@@ -106,6 +78,9 @@ export function facade(g: T.BufferGeometry, map: T.Texture, sun: T.Vector3) {
   }
   g.setAttribute('streetTint', c)
   const m = new T.MeshBasicMaterial({ map, vertexColors: true, side: T.DoubleSide })
+  // Side streets expose the reverse of a wall through gaps. Keep those faces for the bake only.
+  m.side = T.FrontSide
+  m.shadowSide = T.DoubleSide
   m.name = 'facade'
   m.onBeforeCompile = (s) => {
     s.vertexShader = 'attribute vec3 streetTint;\n' + s.vertexShader.replace('#include <color_vertex>', 'vColor=streetTint;')

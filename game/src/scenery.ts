@@ -5,6 +5,13 @@ import { places, stairs, steps, stepped } from './places'
 import type { Tier, StreetLook } from './look'
 import { Mesher, type UV } from './skins/kit'
 type V = [number, number, number]
+/** Order the lower corners as seen from the street. Increasing U then always points screen-right. */
+export function shopWall(mesh: Mesher, a: V, b: V, height: number, reverse: boolean, uv: UV, tint: number) {
+  const left = reverse ? b : a
+  const right = reverse ? a : b
+  mesh.quad(left, right, [right[0], right[1] + height, right[2]], [left[0], left[1] + height, left[2]], uv, tint)
+}
+
 /** Half-width of the carriageway (street, turn, crossing): parked cars stand between it and the lanes. */
 export const carriageway = 5.6
 /** Pavement: kerb on the left (road side) and the near facades on the right. */
@@ -126,10 +133,11 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
       const u = (j % 24) / 48,
         v = j % 36 === 0 ? 0.125 : 0.5625
       const tint = photo ? 0xffffff : [0xf8c389, 0xa6c8c0, 0xcc9b83][Math.floor(j / 12) % 3]
-      const uv = (r: UV): UV => s > 0 ? [r[2], r[1], r[0], r[3]] : r
-      for (let y = 4; y < h; y += 4) side(wall, x, d, d + span, y, y + 4, tint, uv([u, v + 0.19, u + 0.5, v + 0.34]))
+      for (let y = 4; y < h; y += 4)
+        shopWall(mesh(wall), point(x, y, d), point(x, y, d + span), 4, s > 0, [u, v + 0.19, u + 0.5, v + 0.34], tint)
       const shop = shops && specials.get('shops')
-      side(shop || wall, x, d, d + span, 0, 4, tint, uv(shop && photo ? [0.002, 0.503, 0.248, 0.747] : [u, v, u + 0.5, v + 0.187]))
+      shopWall(mesh(shop || wall), point(x, 0, d), point(x, 0, d + span), 4, s > 0,
+        shop && photo ? [0.002, 0.503, 0.248, 0.747] : [u, v, u + 0.5, v + 0.187], tint)
       if (lite) for (let y = 6; y < h; y += 8) side(paint, x - s * 0.02, d + 2, d + span - 2, y, y + 1.4, 0x496782)
     }
     /** Facades of a side street, perpendicular to the path, from x0 outwards on one side. */
@@ -143,7 +151,8 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
           const h = 12 + ((x | 0) % 3) * 4
           const tint = photo ? 0xffffff : [0xf2b27e, 0x9cc0b8, 0xd8a28a][Math.floor(x / 12) % 3]
           for (let y = 0; y < h; y += 4)
-            mesh(wall).quad(point(s * x, y, d + 2.6 * e), point(s * (x + 12), y, d + 2.6 * e), point(s * (x + 12), y + 4, d + 2.6 * e), point(s * x, y + 4, d + 2.6 * e), [s === e ? 0 : 0.5, 0.5625 + (y ? 0.19 : 0), s === e ? 0.5 : 0, 0.5625 + (y ? 0.34 : 0.187)], tint)
+            shopWall(mesh(wall), point(s * x, y, d + 2.6 * e), point(s * (x + 12), y, d + 2.6 * e), 4, s !== e,
+              [0, 0.5625 + (y ? 0.19 : 0), 0.5, 0.5625 + (y ? 0.34 : 0.187)], tint)
         }
       }
       // Centre line of the side road.

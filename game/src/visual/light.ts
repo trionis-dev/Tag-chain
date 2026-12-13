@@ -149,12 +149,12 @@ export function stage(scene: T.Scene, renderer: T.WebGLRenderer, tier: Tier, sky
       sun.position.copy(sun.target.position).addScaledVector(mood.sun, 130)
       sun.castShadow = true
       renderer.shadowMap.enabled = true
-      const target = new T.WebGLRenderTarget(1024, 1024, { depthBuffer: true })
+      const target = new T.WebGLRenderTarget(1024, 1024, { depthBuffer: true, format: T.RedFormat })
       const top = new T.OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, 9.2, 10.6)
       top.position.set(x, 10, z)
       top.up.set(0, 0, -1)
       top.lookAt(x, 0, z)
-      const only = receiver(x, z, size)
+      const only = receiver()
       const before = {
         fog: scene.fog,
         background: scene.background,
@@ -191,7 +191,7 @@ export function stage(scene: T.Scene, renderer: T.WebGLRenderer, tier: Tier, sky
   }
 }
 /**
- * Swap the unlit v3 street materials for lit ones so the street takes the sun, the shadow map and the wet
+ * Swap the unlit v3 street materials for lit ones so the street takes the sun, the shadow map and the dry
  * look: asphalt and paving share a bake, facade vertices carry their own light. Photo tiers only.
  */
 export function relight(scene: T.Scene, look: StreetLook) {

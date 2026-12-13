@@ -17,7 +17,7 @@ try {
       source = p.shaderSource
     window.fragments = []
     p.shaderSource = function (shader, s) {
-      if (s.includes('gl_FragColor') && /vWet|SHADER_TYPE MeshLambertMaterial|streetFacade/.test(s)) window.fragments.push(s)
+      if (s.includes('gl_FragColor') && /vStreet|vWet|SHADER_TYPE MeshLambertMaterial|streetFacade/.test(s)) window.fragments.push(s)
       source.call(this, shader, s)
     }
   })
@@ -28,7 +28,7 @@ try {
       input: shader.replace(/^\s*#(?:version|extension|line).*$/gm, ''),
     }).toString()
 
-    if (!src.includes('vWet') && !src.includes('streetFacade') && !/texture\w*\s*\(\s*map\s*,/.test(src)) continue
+    if (!/vWet|vStreet/.test(src) && !src.includes('streetFacade') && !/texture\w*\s*\(\s*map\s*,/.test(src)) continue
     const functions = new Map()
     for (const hit of src.matchAll(/\b(\w+)\s*\([^;{}]*?\)\s*\{/g)) {
       const name = hit[1]
@@ -59,7 +59,7 @@ try {
       }
     }
     visit('main')
-    console.log(src.includes('vWet') ? (src.includes('streetPaving') ? 'paving' : 'ground') : 'facade', { reads, math })
+    console.log(/vWet|vStreet/.test(src) ? (src.includes('streetPaving') ? 'paving' : 'ground') : 'facade', { reads, math })
   }
 } finally {
   await browser.close()

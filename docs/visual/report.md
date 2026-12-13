@@ -1,40 +1,34 @@
-# Street pixel cost · crossing · seed 3
-Integrated visual-overhaul 7a37170 into PR #31. The latest pixel uniform, pink cap, hair and vehicle shader are included unchanged. The street proxy baseline is c63178c.
-After deployment open https://tag-chain-lookdev.vercel.app/?lookdev&tier=medium&view=run&bench and wait through one automatic reload for the final table.
-The preview address is for the existing manual deployment. This branch is not deployed there.
-Each row discards 40 frames, then reports median ms and frames over 25 ms out of 240. +/− indicates actual MSAA. The first five rows target 1.25×. The last two compare resolution without MSAA.
-## Changes
-One static pass packs sunlight and water. Asphalt and paving use sky colour at the reflected elevation, without fine normal highlights. Puddles have softer edges.
-The sun crosses the street more diagonally. Actor vertices sample shade. Wall vertices use the opposite roof line. Sky follows opaque draws. Contact patches and haze remain.
-Corrected sign UVs on both street axes. Filtered visible source grain on the pavement using existing mip levels.
-Medium defaults to no MSAA. At 1.5× single-sample, coverage storage is about 36% of 1.25× with 4 samples. This estimate needs the phone comparison. Max retains MSAA.
-## Source proxy
-Run node tools/street-cost.mjs in game with Playwright and cpp. Compare with the same tool on c63178c. It preprocesses captured fragment source and expands calls from main, counting vector expressions once, both branches and loop bodies once. Counts are approximate and exclude vertex work.
-| Material | Reads before → after | Arithmetic before → after |
+# Street pixel cost · round two · PR #31
+Runner and chaser quality takes priority. No edits to character or vehicle assets, shaders, poses, simulation or recordings in this round.
+## Phone check after this revision is deployed
+[Bench](https://tag-chain-lookdev.vercel.app/?lookdev&tier=medium&view=run&bench) · [Run at 1.25×](https://tag-chain-lookdev.vercel.app/?lookdev&tier=medium&view=run&dpr=1.25&auto=0)
+Deployment is separate. Identify this version by the AA sample count, repeated whole rows and lack of a reflection row. Wait for one reload and the screenshot prompt.
+Repeat on a cool phone with &order=reverse to invert context order. Use &probe for ground filtering, shade and grade isolation. Use &aa=0 on the run link to compare outlines.
+The earlier phone runs reversed the ranking of full vs flat ground (38 vs 173, then 123 vs 10 slow frames out of 240). No reliable performance conclusion from those rows.
+## Measurements and decisions
+A short instrumented browser run saw 13 active programs on whole, 12 on flat road and 13 on flat walls. Old swaps linked new programs and motion depended on elapsed time. The exact phone slowdown cause is unknown.
+The new bench repeats identical animation frames, precompiles swaps and restarts the warmup if program count changes. A shortened browser smoke test completed both contexts, with 26 calls per stage and no new links in the sampled intervals. Its frame times are not performance evidence.
+Each real row warms up for 40 frames and measures 240. C/P is peak calls / cached programs. Drift above 20 slow frames triggers an unstable warning. Low battery is flagged when available.
+Provisional native MSAA protects outlines. The phone must confirm sample count and visual quality. Browser defaults cannot force 2 samples without a separate presentation path. See decision.md.
+Two early windows, then at most one late drop after 30 slow frames in 90. Photo tiers stay at or above 1.25× when the screen allows.
+Sunlight alone uses a 1 MiB R8 bake. Dry ground retains albedo texture and cool shade. Shop walls now face the street and suppress reversed backs. The previous fixed car shot already showed two readable signs.
+## Fragment source proxy · tools/street-cost.mjs · 37f35ec → this revision
+| Material | Reads | Approximate arithmetic |
 |---|---:|---:|
-| Asphalt | 5 → 2 | 288 → 74 |
-| Facades | 1 → 1 | 69 → 50 |
-| Pavement | 5 → 2 | 288 → 79 |
-The old ground programs shared one shader cache key. The new programs separate road, paving and reflection modes.
-## Checks
-**Blocked on Max retained memory.** After GC from run 5 to 50, Lite / Medium / Max grew by 607.2 / 681.2 / 1193.1 KB against 1024 KB. Regular gameplay, no look-dev, cause unverified. Local SwiftShader p95 was 601.6 / 622.6 / 852.9 ms (informational).
-Clean install, type check and production build passed. Vitest 82/82 across nine files with one worker. Five tests timed out on the parallel run. The same 5 s limit applied to both runs.
-Static budgets passed. Package KB Lite / Medium / Max = 162.7 / 2914.4 / 2914.4. Decoded textures KB = 1024 / 114705.3 / 114705.3. Allow another 4 MiB for the bake and about 1.4 MiB for the generated uniform pattern.
-The continuous governor remains available. Only the street preview locks after 180 eligible frames.
-The upstream phone baseline was 1.00× in the run view. [Earlier artwork and phone results](https://github.com/trionis-dev/Tag-chain/blob/7a37170/docs/visual/report.md) refer to the unoptimized street.
-A synthetic seven-row test verified warmup, counters and reload state. The earlier full browser bench exceeded the 14 min local timeout under concurrent software rendering. End-to-end phone table unverified.
-Only the screenshot capture timeout was extended, after Chromium exceeded 30 seconds. No test timeout or budget changed.
-Added a governor test for locking after 180 eligible frames, including a single early drop. No existing assertions changed.
-Added a wall test for a shaded lower corner, exposed upper storey and opening.
-Added a shader test for water packing, reflection removal and vertex-only actor sampling.
-## Evidence
-The capture tool uses a 390 × 780 viewport at screen DPR 2, seed 3. Medium has the updated uniform and cap, cheaper vehicle shading, readable shop sign, lit puddles and cool building shade.
-Reviewed all 25 [captures](slice/) generated by node tools/shots.mjs ../docs/visual/slice lite,medium,max lookdev.
-| Run view | Calls / cap | Triangles / cap | Highest captured triangles |
-|---|---:|---:|---:|
-| Lite | 21 / 30 | 9503 / 15000 | 9503 |
-| Medium | 23 / 80 | 41370 / 45000 | 41390 |
-| Max | 25 / 150 | 70036 / 150000 | 70056 |
-## Assumptions and owner gate
-The fixed crossing has straight rows at ±8.5 m. See decision.md for tile streaming options. No streamed bake ships here.
-Phone 60 fps at 1.25×, sustained heat, 1% lows, variance and visual approval are **not verified**. Owner decision after preview and screenshot. No merge.
+| Asphalt | 2 → 2 | 74 → 56 |
+| Paving | 2 → 2 | 79 → 61 |
+| Facades | 1 → 1 | 50 → 50 |
+## Verification
+Clean install, type check, Vitest 84/84 with one worker, build and static budget passed. No budget or timeout changed.
+Changed the combined street shader test to check dry sunlight and actor vertex sampling. Retired the water channel assertion.
+Changed the preview governor test to check late windows and the clarity floor. The continuous governor test remains.
+Added the four-orientation wall winding and U direction test.
+Added paired control, reverse order and instability threshold tests.
+Reviewed 25 [captures](slice/) from tools/shots.mjs at 390 × 780, screen DPR 2, seed 3. No visible puddles. Contact patches, haze, uniform and cap remain.
+| Run view | Calls / cap | Triangles / cap | Peak captured | Package KB / cap |
+|---|---:|---:|---:|---:|
+| Lite | 21 / 30 | 9503 / 15000 | 9503 | 162.7 / 1024 |
+| Medium | 23 / 80 | 41370 / 45000 | 41390 | 2914.4 / 3072 |
+| Max | 25 / 150 | 70036 / 150000 | 70056 | 2914.4 / 12288 |
+Prior Max retained growth on 37f35ec was 1193.1 KB locally, 686 KB in CI and 811.1 KB in review against 1024 KB. The first result was not reproduced.
+Unverified until phone review: sustained 60 fps at 1.25×, heat, edge quality, readability across all angles and final AA choice. No merge.

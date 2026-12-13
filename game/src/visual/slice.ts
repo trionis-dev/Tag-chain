@@ -12,7 +12,7 @@ import { gaze, traits } from './gait'
 import { loadHuman, type HumanName } from './mh'
 import { chaserOutfit, grandmotherOutfit, human, runnerOutfit, stroll, womanOutfit } from './human'
 import { blobTexture, relight, stage, streetShade } from './light'
-import { streetBench } from './street-bench'
+import { benchAA, streetBench } from './street-bench'
 import { streetPacer } from './pace'
 import { shapeMaterial } from './shape'
 import { footprint, sedan, underShadow, van, vanDoor, vanDoorPanel, vehicleMaterial, type Vehicle } from './vehicles'
@@ -42,13 +42,13 @@ export async function start() {
     for (const n of ['runner', 'chaser', 'cloth', 'cast'] as const) maps[n]!.anisotropy = 4
   }
   const opts = options(tier, config.maxPixelRatio)
-  const cap = Math.min(devicePixelRatio, opts.pixelRatio, matchMedia('(pointer: coarse)').matches ? 1.5 : 2)
-  const pace = streetPacer(cap)
+  const phone = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0
+  const compare = params.get('dpr') === '1.25' && !params.has('bench')
+  const cap = Math.min(devicePixelRatio, opts.pixelRatio, compare ? 1.25 : phone ? 1.5 : 2)
+  const pace = streetPacer(cap, photo ? 1.25 : 1)
   const benchMode = params.has('bench')
-  const msaa = benchMode
-    ? !location.hash.startsWith('#street-bench-1=')
-    : params.get('aa') === '1' || (tier === 'max' && params.get('aa') !== '0')
-  // A context reload is required to switch MSAA. The first bench pass always requests it.
+  // The context fixes MSAA at creation. Keep smoothing on for silhouettes unless explicitly disabled.
+  const msaa = benchMode ? benchAA(params) : params.get('aa') !== '0'
   const renderer = new T.WebGLRenderer({ antialias: photo && msaa, alpha: !photo, powerPreference: 'high-performance' })
   const canvas = renderer.domElement
   document.body.prepend(canvas)
@@ -213,17 +213,21 @@ export async function start() {
   const stretch = 23
   const stride = 'stride' in runner ? runner.stride(speed) : 4.7
   let at = d0
-  // On a phone that cannot hold the tier's resolution the picture steps down towards 1x (?auto=0 switches it off).
+  // Protect the photo-tier silhouettes at 1.25x or higher on capable screens.
   const auto = !benchMode && !params.has('debug') && params.get('auto') !== '0'
   let last = 0,
     shown = 0,
     began = 0
-  document.addEventListener('visibilitychange', () => { last = 0 })
+  document.addEventListener('visibilitychange', () => {
+    last = 0
+    bench?.restart()
+  })
   function frame(now: number) {
     requestAnimationFrame(frame)
     if (document.hidden) return
     began ||= now
-    const t = debug.tick !== null ? debug.tick / config.hz : ((now - began) / 1000) * slow
+    if (last && bench) bench.frame(now - last)
+    const t = bench?.time ?? (debug.tick !== null ? debug.tick / config.hz : ((now - began) / 1000) * slow)
     // The step follows the distance covered, so a planted foot stays where it landed.
     const phase = (2 * Math.PI * speed * t) / stride
     at = debug.tick !== null ? d0 : d0 - 14 + ((speed * t) % stretch)
@@ -257,11 +261,10 @@ export async function start() {
     s.textures = renderer.info.memory.textures
     s.tier = tier
     s.section = 'lookdev'
-    if (last && bench) bench(now - last)
     if (last && auto && pace.frame(now - last)) {
       renderer.setPixelRatio(pace.ratio)
     }
-    if (last) s.frames.push(now - last)
+    if (!bench && last) s.frames.push(now - last)
     if (s.frames.length > 240) s.frames.shift()
     last = now
     if (!bench && now - shown > 500) {
@@ -270,7 +273,6 @@ export async function start() {
       label.textContent = `${tier} · ${v} · ${pace.ratio.toFixed(2)}x · ${(sorted[sorted.length >> 1] ?? 0).toFixed(1)} ms · ${s.calls} calls · ${s.triangles} tris`
     }
   }
-  const bench = benchMode ? streetBench(renderer, scene, label, tier, cap) : undefined
   // Compile every shader and upload every texture before the first frame, so nothing hitches when it first shows.
   aim(0)
   scene.traverse((n) => {
@@ -282,6 +284,7 @@ export async function start() {
       }
   })
   await renderer.compileAsync(scene, camera)
+  const bench = benchMode ? await streetBench(renderer, scene, camera, label, tier, cap) : undefined
   Object.assign(debug.stats, {
     parts: { runner: runner.triangles, chaser: chaser.triangles, grandmother: granny.triangles, woman: woman.triangles, sedan: car.triangles, van: truck.triangles },
   })

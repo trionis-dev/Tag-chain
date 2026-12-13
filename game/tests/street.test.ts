@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest'
 import * as T from 'three'
 import { facade, ground, receiver } from '../src/visual/street'
+import { Mesher } from '../src/skins/kit'
+import { shopWall } from '../src/scenery'
+import { benchAA, benchRows, drift } from '../src/visual/street-bench'
 import { mood, streetShade } from '../src/visual/light'
 
 it('projects only the opposite roof onto the low storey and leaves openings lit', () => {
@@ -28,16 +31,16 @@ it('projects only the opposite roof onto the low storey and leaves openings lit'
   expect(geometry.getAttribute('color').getX(4)).toBe(1)
 })
 
-it('packs water into the bake, keeps the road cheap, and samples actor shade only in the vertex stage', () => {
+it('bakes only sunlight and samples actor shade only in the vertex stage', () => {
   function compile(m: T.Material, lib: keyof typeof T.ShaderLib) {
     const shader = { ...T.ShaderLib[lib], uniforms: {} } as Parameters<T.Material['onBeforeCompile']>[0]
     m.onBeforeCompile(shader, {} as T.WebGLRenderer)
     return shader
   }
-  expect(compile(receiver(0, 0, 128), 'shadow').fragmentShader).toContain('getShadowMask(),water')
+  expect(compile(receiver(), 'shadow').fragmentShader).toContain('vec4(getShadowMask(),0.,0.,1.)')
   const road = ground(new T.Texture(), false)
   expect(compile(road, 'basic').fragmentShader).not.toContain('noiseWet')
-  road.userData.reflect.value = false
+  expect(compile(road, 'basic').fragmentShader).toContain('texture2D(streetMap,vStreet).r')
   expect(compile(road, 'basic').fragmentShader).not.toContain('skyY')
   const scene = new T.Scene(),
     actor = new T.MeshStandardMaterial()
@@ -47,4 +50,35 @@ it('packs water into the bake, keeps the road cheap, and samples actor shade onl
   expect(lit.vertexShader).toContain('texture2D(streetShade')
   expect(lit.fragmentShader).not.toContain('texture2D(streetShade')
   expect(lit.fragmentShader).toContain('directLight.color *= sunAccess')
+})
+
+it('orients all four shop fronts toward the viewer with U increasing to their right', () => {
+  for (const s of [-1, 1]) {
+    for (const e of [-1, 0, 1]) {
+      const m = new Mesher()
+      if (!e) shopWall(m, [s * 8, 0, 0], [s * 8, 0, -12], 4, s > 0, [0, 0, 0.5, 1], 0xffffff)
+      else shopWall(m, [s * 8, 0, -e * 6], [s * 20, 0, -e * 6], 4, s !== e, [0, 0, 0.5, 1], 0xffffff)
+      const g = m.build(),
+        p = g.getAttribute('position'),
+        uv = g.getAttribute('uv')
+      const facing = new T.Vector3(!e ? -s : 0, 0, e)
+      const right = new T.Vector3(0, 1, 0).cross(facing)
+      expect(new T.Vector3().fromBufferAttribute(g.getAttribute('normal'), 0).dot(facing)).toBe(1)
+      const along = new T.Vector3().fromBufferAttribute(p, 1).sub(new T.Vector3().fromBufferAttribute(p, 0))
+      expect(along.dot(right) * (uv.getX(1) - uv.getX(0))).toBeGreaterThan(0)
+    }
+  }
+})
+
+it('brackets each context with identical controls and flags drift over twenty frames', () => {
+  for (const probe of [true, false]) {
+    const rows = benchRows(probe, false, true)
+    expect(rows[0]).toBe('whole')
+    expect(rows.at(-1)).toBe('whole')
+    expect(benchRows(probe, true, false).filter((x) => x !== 'high DPR')).toEqual(rows.reverse())
+  }
+  expect(benchAA(new URLSearchParams('order=reverse'))).toBe(false)
+  expect(benchAA(new URLSearchParams('order=reverse&street-bench-2=2'))).toBe(true)
+  expect(drift(20, 40)).toBe(false)
+  expect(drift(41, 20)).toBe(true)
 })
