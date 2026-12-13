@@ -227,7 +227,7 @@ function coverage(m: T.MeshStandardMaterial) {
  */
 const downloads = new Map<HumanName, Promise<[ArrayBuffer, HTMLImageElement, HTMLImageElement]>>()
 
-function source(name: HumanName) {
+export function source(name: HumanName) {
   let f = downloads.get(name)
   if (!f) {
     const loader = new T.ImageLoader()
