@@ -12,6 +12,7 @@ import { gaze, traits } from './gait'
 import { loadHuman, type HumanName } from './mh'
 import { chaserOutfit, grandmotherOutfit, human, runnerOutfit, stroll, womanOutfit } from './human'
 import { blobTexture, relight, stage } from './light'
+import { pacer } from './pace'
 import { shapeMaterial } from './shape'
 import { footprint, sedan, underShadow, van, vanDoor, vanDoorPanel, vehicleMaterial, type Vehicle } from './vehicles'
 
@@ -41,6 +42,7 @@ export async function start() {
     for (const n of ['runner', 'chaser', 'cloth', 'cast'] as const) maps[n]!.anisotropy = 4
   }
   const opts = options(tier, config.maxPixelRatio)
+  const pace = pacer(Math.min(devicePixelRatio, opts.pixelRatio))
   // Cost switches for phone tests: ?aa=0 turns multisampling off, ?shadow=0 the shadow map.
   const renderer = new T.WebGLRenderer({ antialias: photo && params.get('aa') !== '0', alpha: !photo, powerPreference: 'high-performance' })
   const canvas = renderer.domElement
@@ -178,7 +180,7 @@ export async function start() {
     camera.aspect = innerWidth / innerHeight
     camera.fov = camera.aspect < 0.7 ? 65 : 54
     camera.updateProjectionMatrix()
-    renderer.setPixelRatio(Math.min(devicePixelRatio, opts.pixelRatio))
+    renderer.setPixelRatio(pace.ratio)
     renderer.setSize(innerWidth, innerHeight)
   }
   resize()
@@ -210,6 +212,8 @@ export async function start() {
   const stretch = 23
   const stride = 'stride' in runner ? runner.stride(speed) : 4.7
   let at = d0
+  // On a phone that cannot hold the tier's resolution the picture steps down towards 1x (?auto=0 switches it off).
+  const auto = !params.has('bench') && !params.has('debug') && params.get('auto') !== '0'
   let last = 0,
     shown = 0,
     began = 0
@@ -251,13 +255,17 @@ export async function start() {
     s.tier = tier
     s.section = 'lookdev'
     if (last && bench) measure(now - last)
+    if (last && auto && pace.frame(now - last)) {
+      renderer.setPixelRatio(pace.ratio)
+      renderer.setSize(innerWidth, innerHeight)
+    }
     if (last) s.frames.push(now - last)
     if (s.frames.length > 240) s.frames.shift()
     last = now
     if (!bench && now - shown > 500) {
       shown = now
       const sorted = [...s.frames].sort((a, b) => a - b)
-      label.textContent = `look-dev · ${tier} · ${v} · ${(sorted[sorted.length >> 1] ?? 0).toFixed(1)} ms · ${s.calls} calls · ${s.triangles} tris`
+      label.textContent = `look-dev · ${tier} · ${v} · ${pace.ratio.toFixed(2)}x · ${(sorted[sorted.length >> 1] ?? 0).toFixed(1)} ms · ${s.calls} calls · ${s.triangles} tris`
     }
   }
   // ?bench: measure the frame time on this device whole, without vehicles, without people and at 1x, and show the
@@ -290,6 +298,7 @@ export async function start() {
       }
       b.count = 0
       const next = b.plan[++b.step] ?? b.plan[0]
+      view = 'run'
       car.g.visible = truck.g.visible = next.hide !== 'vehicles'
       runner.root.visible = chaser.root.visible = granny.root.visible = woman.root.visible = next.hide !== 'people'
       renderer.setPixelRatio(Math.min(devicePixelRatio, next.ratio))

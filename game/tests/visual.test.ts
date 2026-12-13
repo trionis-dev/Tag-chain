@@ -368,3 +368,31 @@ it('the walk pose is a pure function of phase, speed and seed, and two seeds wal
   expect(t3).toEqual(traits(3))
   expect(t3).not.toEqual(t4)
 })
+
+// ---- resolution governor.
+it('the resolution governor steps down on slow frames, never below 1x, never back up, and ignores stalls', async () => {
+  const { pacer } = await import('../src/visual/pace')
+  const p = pacer(1.5)
+  const feed = (ms: number, n: number) => {
+    let changed = 0
+    for (let i = 0; i < n; i++) changed = p.frame(ms) || changed
+    return changed
+  }
+  expect(feed(16.7, 900)).toBe(0)
+  expect(p.ratio).toBe(1.5)
+  // One long stall is not a reason to lower the picture.
+  expect(feed(900, 1)).toBe(0)
+  // Half of the frames slow: one step a window.
+  for (let i = 0; i < 45; i++) feed(33.4, 1), feed(16.7, 1)
+  expect(p.ratio).toBe(1.25)
+  feed(33.4, 90)
+  expect(p.ratio).toBe(1)
+  feed(33.4, 900)
+  expect(p.ratio).toBe(1)
+  feed(16.7, 9000)
+  expect(p.ratio).toBe(1)
+  // A screen below 1x keeps its own ratio.
+  const low = pacer(0.75)
+  for (let i = 0; i < 900; i++) low.frame(40)
+  expect(low.ratio).toBe(0.75)
+})
