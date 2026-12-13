@@ -18,7 +18,7 @@ Some file names carry an old tag after the topic; they are listed here by topic 
 | [cinematic-heroes.md](cinematic-heroes.md) | Film-quality runner and chaser as a new "Cinematic" tier | planned (waits for the phone test, see [roadmap](../docs/roadmap.md)) |
 | [visual-overhaul.md](visual-overhaul.md) | Replace boxes with a console-quality look: decision, look-dev slice with owner gate, heroes, traffic, crowd, street light, tiers | in progress (decision and look-dev slice in [docs/visual](../docs/visual/); stopped at the owner gate) |
 | [street-pixel-cost.md](street-pixel-cost.md) | Make the look-dev street cheap per pixel so Medium holds 1.25x on a weak phone; four street flaws; bake design note | in review (draft PR #31 into `visual-overhaul`) |
-| [street-pixel-cost-2.md](street-pixel-cost-2.md) | Round two on PR #31: a phone bench that can be trusted, edges, puddles as water, the last mirrored sign, a late governor step | planned (same branch and PR) |
+| [street-pixel-cost-2.md](street-pixel-cost-2.md) | Round two on PR #31: a phone bench that can be trusted, edges, puddles removed, the last mirrored sign, a late governor step | planned (same branch and PR) |
 
 ## How to choose a task
 
