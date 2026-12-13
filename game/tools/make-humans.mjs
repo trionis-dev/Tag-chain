@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 import { MeshoptSimplifier } from 'meshoptimizer'
-import { cap, density, laid, merge, pool, raster, shaders, vertexNormals, vertexOcclusion } from './make-humans-bake.mjs'
+import { cap, density, hairPass, laid, merge, pool, raster, shaders, vertexNormals, vertexOcclusion } from './make-humans-bake.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const src = process.env.MH_SRC
@@ -504,13 +504,16 @@ async function build(spec) {
       fill = { r: Math.round(st.channels[0].mean), g: Math.round(st.channels[1].mean), b: Math.round(st.channels[2].mean), alpha: 1 }
     }
     await place(img, colour, fill)
-    if (q.normal) {
+    // Hair, brows and lashes draw without a normal map: their rectangles stay flat (and cheap).
+    if (q.normal && !q.alpha) {
       const n = await crop(q.normal)
       await place(sharp(q.normal).extract(n.region).removeAlpha(), normal, { r: 128, g: 128, b: 255, alpha: 1 })
     }
   }
   const sheet = (bg, list) => sharp({ create: { width: A, height: A, channels: 4, background: bg } }).composite(list)
-  await sharp(await sheet({ r: 128, g: 128, b: 128, alpha: 0 }, colour).png().toBuffer())
+  const flat = await sheet({ r: 128, g: 128, b: 128, alpha: 0 }, colour).raw().toBuffer()
+  for (const piece of pieces) if (piece.q.slot === 'hair') hairPass(flat, A, piece.rect)
+  await sharp(flat, { raw: { width: A, height: A, channels: 4 } })
     .webp({ quality: spec.quality ?? 80, alphaQuality: 90, effort: 6 })
     .toFile(join(out, spec.name + '.webp'))
   const N = spec.normalAtlas ?? A
@@ -629,6 +632,19 @@ async function bakeBuild(spec, parts, pivot) {
     }
   }
   vertexNormals(parts)
+  if (spec.hairShell) {
+    // Only the hair shell: the loose cards around it stood off the head as flat slabs at the temples.
+    const hair = byName('hair')
+    const isl = islands(hair)
+    const count = new Map()
+    for (const r of isl) count.set(r, (count.get(r) ?? 0) + 1)
+    const big = [...count].sort((x, y) => y[1] - x[1])[0][0]
+    const keep = []
+    for (let t = 0; t < isl.length; t++) if (isl[t] === big) keep.push(hair.idx[3 * t], hair.idx[3 * t + 1], hair.idx[3 * t + 2])
+    console.log(`  hair shell: ${isl.length} -> ${keep.length / 3} triangles`)
+    hair.idx = keep
+    hair.tmat = Array(keep.length / 3).fill('hair')
+  }
   // ---- generated details.
   const cloth = byName('clothes')
   if (spec.cap) {
@@ -1043,6 +1059,10 @@ async function bakeBuild(spec, parts, pivot) {
         normal[o4 + 3] = Math.round(Math.min(1, Math.max(0, rough[k])) * 255)
       }
   }
+  for (const piece of pieces) if (piece.q.slot === 'hair') hairPass(colour, A, piece.rect)
+  // Hair, brows and lashes draw without a normal map: their rectangles stay flat (and cheap).
+  for (const { q, rect } of pieces)
+    if (q.alpha) for (let y = rect[1]; y < rect[1] + rect[3]; y++) for (let x = rect[0]; x < rect[0] + rect[2]; x++) normal.set([128, 128, 255, 160], (y * A + x) * 4)
   await sharp(colour, { raw: { width: A, height: A, channels: 4 } })
     .webp({ quality: spec.quality ?? 80, alphaQuality: 50, effort: 6, smartSubsample: true })
     .toFile(join(out, spec.name + '.webp'))
@@ -1215,6 +1235,7 @@ const specs = [
     colour: [40, 45, 54],
     stubble: 0.7,
     hairTint: [30, 28, 28],
+    hairShell: true,
     pockets: true,
     patch: true,
     tris: { head: 2400, body: 650, clothes: 3300, shoes: 750, hair: 1050, gen0: 220, patch: 2 },
