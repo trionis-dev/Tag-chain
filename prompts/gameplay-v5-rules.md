@@ -59,6 +59,24 @@ DESIGN (decided; record deviations under "assumptions")
    drops below about 60 seconds, tune only the new grandmother frequency (not speeds, not old sets) and say what you
    chose. Do not invent other rule changes; list ideas under "owner decisions".
 
+OWNER ADDITIONS (binding, same branch; each covered by a test)
+7. Autopilot runner makes mistakes. A recorded runner that continues on autopilot collides with at least 30% of
+   the blocking rows it meets (officers and vehicles), so the player chaser can win or catch up and take a bribe.
+   Decided per row with the seeded sampler (deterministic, replayable), target about 35% so the realised share stays
+   at or above 30% over a long run; tested over many seeds. The autopilot chaser needs no forced mistakes.
+8. Chaser end screen. If the player is the chaser, has taken at least one bribe in this run, and the run ends with
+   the runner getting away, the chaser does not see a loss: a congratulation on a successful run and the sum taken
+   (both tables; Ukrainian plain casual tone, e.g. "Вдалий забіг! Зароблено $N").
+9. 30 minute caption for the runner: Ukrainian exactly "Вітаю, нарешті відірвався"; English "Congrats, you finally
+   shook them off". (Replaces the wording in item 5.)
+10. Orbiting camera only for the runner. The orbit (`camera.ts` / `CameraDirector`) happens only when the player is
+   the runner; as the chaser it never orbits. Report what triggers it today.
+11. Cash is for the runner only. The chaser never picks up bundles; his only income is the bribe, after which the
+   chase goes on. Verify the simulation adds to the wallet only for the runner, and on the chaser's screen a bundle
+   is not shown as collected by the chaser (no pickup effect, no wallet change, HUD shows only bribes taken).
+Confirmed by the owner: vehicles hit both roles; officers hit only the runner; the bribe rule stays.
+Not in this task: more car types, new route content.
+
 STEPS
 1. Read, confirm the facts, write the plan at the top of docs/v5/report.md. (20 min)
 2. Rules 5 in the simulation and route generation, the autopilot, the end-of-run change in `play()` and `playback`.

@@ -6,9 +6,12 @@ export class CameraDirector {
   private elapsed: number = c.duration
   private cooldown = 0
   private completed = false
-  /** A terminal event finishes an active turn or starts a final turn even inside cooldown. */
+  /**
+   * A terminal event finishes an active turn or starts a final turn even inside cooldown. Triggers: the player's
+   * own near miss, a helper stopping an officer, a bribe and the end of the run. Only the runner's camera orbits.
+   */
   constructor(bus: Bus, role: Role, reduced: boolean) {
-    if (reduced) return
+    if (reduced || role !== 'runner') return
     const trigger = (final = false) => {
       if (this.active || (!final && this.cooldown > 0)) return
       this.elapsed = 0

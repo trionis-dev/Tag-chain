@@ -324,8 +324,8 @@ it('determinism over 500 seeds: vans, officers and traffic come from the seed an
     expect(sample(seed, 9, 7)).toBe(sample(seed, 9, 7))
   }
 })
-it('city-4 is the current set and is frozen: its stored fixture pair, which meets two vans, replays to the recorded state', () => {
-  expect(current).toBe('city-4')
+it('city-4 is frozen: its stored fixture pair, which meets two vans, replays to the recorded state', () => {
+  expect(current).not.toBe('city-4')
   expect(sets.get('city-4').rules).toBe(4)
   const [r, c] = [validate(city4.runner), validate(city4.chaser)]
   expect(r.setId).toBe('city-4')

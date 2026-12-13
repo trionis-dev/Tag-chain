@@ -67,7 +67,9 @@ it('v2 fixture stays on the straight course, a recorded catch ends a v3 match', 
   expect(playback(validate(JSON.parse(JSON.stringify(r))), validate(JSON.parse(JSON.stringify(c))))).toEqual(old)
   const a = create('runner'),
     b = create('chaser')
-  Object.assign(a, { durationTicks: 93, result: 'chaser' })
+  // Up to rules 4 (city-4) a recorded catch ends the match; rules 5 (city-5) is tested in rules5.test.ts.
+  Object.assign(a, { durationTicks: 93, result: 'chaser', setId: 'city-4' })
+  b.setId = 'city-4'
   expect(playback(a, b)).toMatchObject({ tick: 93, result: 'chaser' })
   expect(scriptedRecordings().every((s) => s.durationTicks > 2400 && s.setId === current)).toBe(true)
 })

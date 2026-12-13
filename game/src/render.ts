@@ -7,6 +7,7 @@ import { scenery } from './scenery'
 import { ceilingAt, ground, placeAt } from './places'
 import { config } from './config'
 import { options } from './tier'
+import { lookBack } from './skins/poses'
 import { debug } from './debug'
 import type { Design, Model, Street, Tier } from './look'
 import type { Looks } from './photo'
@@ -75,7 +76,8 @@ export function render(
   }
   resize()
   window.addEventListener('resize', resize)
-  let last = 0
+  let last = 0,
+    after = 0
   function draw() {
     renderer.render(scene, camera)
     if (!debug.on) return
@@ -113,6 +115,7 @@ export function render(
     route.focus(z)
     city.rebuild(z)
     const path = pathFrame(route, z)
+    after = state.result ? after + dt : 0
     const lane = (r: Role) =>
       (state[r].lane - Math.sign(state[r].lean) * Math.max(0, (Math.abs(state[r].lean) - 7) / 9)) * width(route, z)
     for (const r of ['runner', 'chaser'] as const) {
@@ -122,7 +125,8 @@ export function render(
       model.update(a, state.tick * 0.23, 1, state.result)
       const p = path(lane(r), d)
       model.root.position.set(p.x, ground(route, d), p.z)
-      model.root.rotation.y = p.yaw
+      // The runner who got away stops and turns round to look back at the chaser.
+      model.root.rotation.y = p.yaw + (r === 'runner' && state.result === 'runner' ? Math.PI * lookBack(after) : 0)
       model.root.visible = r === role || (Math.abs(d - z) < 55 && (angle !== 0 || d > z - 0.25 || a.lane !== player.lane))
       if (debug.pose) model.animate(debug.pose, 1.22, debug.pose === 'rise' ? 0.5 : 0.84)
     }
@@ -139,7 +143,8 @@ export function render(
     const height = Math.min(ground(route, z) + place.eye - 1.18 * arc * (place.eye / 3.05), ceilingAt(route, back) - 0.25)
     camera.position.set(eye.x, height, eye.z)
     camera.lookAt(aim.x, ground(route, ahead) + 1.03, aim.z)
-    cast(z, player.lastZ, state.tick, eye)
+    // Bundles are the runner's: they leave the street when the runner passes them, never at the chaser.
+    cast(z, state.runner.lastZ, state.tick, eye)
     debug.stats.section = route.typeAt(Math.floor(z / length)).id
     built.update(z, player.next, state.tick / config.hz, camera)
     draw()

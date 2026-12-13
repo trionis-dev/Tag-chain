@@ -145,3 +145,8 @@ export function action(
   if (a.lean) return { pose: 'lean', t: a.lean / 16 }
   return { pose: 'run', t: 0 }
 }
+/** Turn of the runner who got away (rules 5, at the 30 minute cap): 0 to 1 over half a second, smoothed. */
+export function lookBack(seconds: number) {
+  const t = Math.max(0, Math.min(1, seconds / 0.5))
+  return t * t * (3 - 2 * t)
+}

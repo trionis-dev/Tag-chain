@@ -1,4 +1,4 @@
-import { strings, type Lang } from './strings'
+import { strings, outcome, funds as money, type Lang } from './strings'
 import { content, home } from './content'
 import { config as c } from './config'
 import type { Bus, Role } from './types'
@@ -103,7 +103,8 @@ export function hud(bus: Bus, role: Role) {
   // Red screen edge: flashes on a hit and, for the runner, grows as the unseen chaser closes in.
   const edge = main.querySelector<HTMLElement>('#edge')!
   let until = 0,
-    tick = 0
+    tick = 0,
+    taken = 0
   function notify(message: string) {
     note.textContent = message
     until = tick + 90
@@ -121,22 +122,15 @@ export function hud(bus: Bus, role: Role) {
     edge.classList.toggle('hit', e.hit)
     const near = role === 'runner' ? Math.max(0, Math.min(1, (c.lead * 0.8 - e.gap) / (c.lead * 0.6))) : 0
     edge.style.opacity = e.hit ? '' : (near * 0.85).toFixed(2)
-    funds.textContent =
-      s.wallet +
-      ' ' +
-      s.currency +
-      e.wallet +
-      s.sep +
-      s.price +
-      ' ' +
-      s.currency +
-      e.price +
-      (role === 'chaser' ? s.sep + s.taken + ' ' + s.currency + e.taken : '')
+    taken = e.taken
+    funds.textContent = money(lang, role, e)
     meter.value = 1 - Math.min(1, e.gap / (c.lead * 1.5))
     gap.textContent = e.gap.toFixed(1) + s.m
   })
-  bus.on('runEnded', () => {
+  bus.on('runEnded', (winner) => {
     main.querySelector('small')!.textContent = s.saving
+    // Only the 30 minute cap gives the runner the win: say so while he stops and looks back.
+    if (winner === 'runner') note.textContent = outcome(lang, role, winner, taken).line
   })
 }
 /** End screen after saving. `still` is the last frame of the run (image URL), shown behind the result. */
@@ -150,11 +144,13 @@ export function result(
   retry: () => void,
   back: () => void,
   still = '',
+  taken = 0,
 ) {
   const s = strings[lang]
+  const end = outcome(lang, role, winner, taken)
   main.innerHTML = `<article><strong>${s.chain} ${depth}</strong>
-    <h2>${role === winner ? s.win : s.loss}</h2><p>${winner === 'runner' ? s.escaped : s.tagged}</p>
-    <b class="metres">${Math.floor(metres)} ${s.m}</b><p>${s.wallet} ${s.currency}${wallet}</p>
+    <h2>${end.title}</h2><p>${end.line}</p>
+    <b class="metres">${Math.floor(metres)} ${s.m}</b><p>${role === 'runner' ? `${s.wallet} ${s.currency}${wallet}` : `${s.taken} ${s.currency}${taken}`}</p>
     <div class="buttons"><button id="retry">${s.retry}</button>
     <button id="back">${s.menu}</button></div><p>${saved ? s.saved : s.error}</p></article>`
   const article = main.querySelector('article')!

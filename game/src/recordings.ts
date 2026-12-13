@@ -1,10 +1,10 @@
 import { Route, sets, current } from './routes'
 import { encode, unpack } from './wire'
 import { courseRevision, pose } from './world'
-import { steer } from './bot'
+import { steer, autopilot } from './bot'
 import { config as c, capTicks } from './config'
 import { content, defaults, home } from './content'
-import { advance, actor, course } from './simulation'
+import { advance, actor, course, type initial } from './simulation'
 import type { Action, Role, RunRecording, Slot } from './types'
 /** Add a version branch converting older fields before returning the current shape. */
 export function migrate(recording: RunRecording): RunRecording {
@@ -82,6 +82,15 @@ export function reader(recording: RunRecording) {
     while (recording.inputs[index]?.[0] === tick) actions.push(recording.inputs[index++][1])
     return actions
   }
+}
+/**
+ * Rules 5 inputs of a recorded actor in a new run: its recorded inputs, then the autopilot from the tick its
+ * recording ended. Call once per tick, in order.
+ */
+export function opponent(recording: RunRecording, route: Route) {
+  const read = reader(recording)
+  return (state: ReturnType<typeof initial>) =>
+    state.tick < recording.durationTicks ? read(state.tick) : autopilot(state, recording.role, route)
 }
 function scripted(role: Role, seed: number, legacy = false) {
   const r = create(role, undefined, seed)
