@@ -264,7 +264,7 @@ const c0 = (head) => {
 }
 export function cap(head, hair, headBone, bones) {
   const hc = c0(head)
-  const pts = [...head.p, ...hair.p.filter((_, i) => i % 3 === 0).map((p) => madd(hc, sub(p, hc), 0.93))]
+  const pts = [...head.p, ...hair.p.filter((_, i) => i % 3 === 0).map((p) => madd(hc, sub(p, hc), 0.86))]
   let nose = head.p[0]
   for (const p of head.p) if (p[2] < nose[2]) nose = p
   let topY = -Infinity
@@ -357,18 +357,18 @@ export function cap(head, hair, headBone, bones) {
   // Brim: from the front rim forwards, curved down at the sides; top and underside 2.5 mm apart, closed edge.
   const NB = 16,
     NR = 4,
-    span = 1.25
+    span = 1.05
   const brim = { top: [], under: [] }
   for (let a = 0; a <= NB; a++) {
     const phi = -span + (a / NB) * 2 * span
     const th = rimTheta(phi)
     const base = madd(c, dirOf(phi, th), radius(phi, th) + 0.005)
     const out = [Math.sin(phi), 0, -Math.cos(phi)]
-    const L = 0.072 * Math.pow(Math.cos((phi / span) * (Math.PI / 2)), 0.55) + 0.004
+    const L = 0.08 * Math.pow(Math.cos((phi / span) * (Math.PI / 2)), 0.55) + 0.004
     for (let r = 0; r <= NR; r++) {
       const f = r / NR
       const q = madd(base, out, L * f)
-      q[1] -= 0.006 * f + 0.02 * f * f * Math.abs(Math.sin(phi)) + 0.006 * f * f
+      q[1] -= 0.006 * f + 0.01 * f * f * Math.abs(Math.sin(phi)) + 0.004 * f * f
       const up = [0, 1, 0]
       brim.top.push(put(madd(q, up, 0.0012), up, (a / NB) * 0.48, 0.34 * f, [phi, f, L]))
       brim.under.push(put(madd(q, up, -0.0012), [0, -1, 0], 0.5 + (a / NB) * 0.48, 0.34 * f, [phi, f, L]))
@@ -400,7 +400,19 @@ export function cap(head, hair, headBone, bones) {
     const thr = rims[Math.round((ph / (2 * Math.PI)) * NPHI) % NPHI]
     return th < thr - 0.03
   }
-  return { part: { name: 'cap', slot: 'cap', p, n, w: ws, uv, loc, idx, tmat, generated: true }, inside, top: topY }
+  /** Hair under the crown and just below its rim pressed down to the support surface, so none pokes through. */
+  const flatten = (q) => {
+    const v = sub(q, c)
+    const l = len(v)
+    const th = Math.acos(clamp(v[1] / (l || 1), -1, 1))
+    const phi = Math.atan2(v[0], -v[2])
+    const ph = phi < 0 ? phi + 2 * Math.PI : phi
+    const thr = rims[Math.round((ph / (2 * Math.PI)) * NPHI) % NPHI]
+    if (th > thr + 0.15) return q
+    const r = radius(ph, th) + 0.001 + 0.03 * clamp((th - thr) / 0.15, 0, 1)
+    return l > r ? madd(c, v, r / l) : q
+  }
+  return { part: { name: 'cap', slot: 'cap', p, n, w: ws, uv, loc, idx, tmat, generated: true }, inside, flatten, top: topY }
 }
 
 // ---- rasteriser: which triangle covers each texel of a piece, with barycentrics; gutters dilated.
@@ -641,35 +653,60 @@ export const shaders = {
     col = scale(col, 1 + 0.12 * o.knee(c) - 0.12 * o.cuff(c))
     return { col, rough: 0.86 - 0.05 * o.knee(c), h, cavity: 0.6 }
   },
-  /** Uniform: dense dark cloth, an invented tonal pattern of small offset blocks, ripstop grid, tonal stitching. */
+  /**
+   * Uniform. With `o.field` it is the field uniform: the baked texel is only shading around grey 128 (folds, seams,
+   * stitching, wear, placket, cuff tabs) and the pixel pattern is printed over it at load (mh.ts); the ripstop grid
+   * is in the normal map. Without, a dark cloth with an invented low-contrast broken twill.
+   */
   uniform(c, o) {
     const base = o.colour
     let k = 1 + clamp((c.lumLow - 1) * 0.55, -0.3, 0.2)
-    // Invented pattern: a broken twill of short diagonal dashes that change direction every 1.4 cm, in two close
-    // tones, plus a slow tonal drift. Low contrast: it reads as a dense weave, not as camouflage.
     const p = c.pos
     const bx = Math.floor(c.mx / 0.014),
       by = Math.floor(c.my / 0.014)
     const dirn = (bx + by) % 2 ? 1 : -1
     const dash = Math.sin(((c.mx + dirn * c.my) / 0.0035) * Math.PI)
-    k *= 1 + 0.045 * (dash > 0.55 ? 1 : 0) - 0.02 * hash(bx, by, 5)
-    k *= 1 + 0.07 * fbm(p, 10, 3)
+    if (!o.field) k *= 1 + 0.045 * (dash > 0.55 ? 1 : 0) - 0.02 * hash(bx, by, 5)
+    k *= 1 + (o.field ? 0.05 : 0.07) * fbm(p, 10, 3)
     const g = 0.0055
     const gx = Math.abs((((c.mx / g) % 1) + 1) % 1 - 0.5),
       gy = Math.abs((((c.my / g) % 1) + 1) % 1 - 0.5)
     const grid = gx > 0.44 || gy > 0.44 ? 1 : 0
-    let col = scale(base, k * (1 - 0.05 * grid + 0.03 * grain(c.x, c.y, 2)))
-    let h = 0.0001 * grid + 0.00006 * dash
+    let col = scale(base, k * (o.field ? 1 : 1 - 0.05 * grid + 0.03 * grain(c.x, c.y, 2)))
+    // Field uniform: the ripstop grid is in the printed pattern (a normal-map grid this fine shimmers).
+    let h = o.field ? 0 : 0.0001 * grid + 0.00006 * dash
+    const bright = o.field ? 1.14 : 1.35
     if (c.dm < 0.012) {
       col = scale(col, 0.88 + 0.12 * smooth(0, 0.005, c.dm))
       h += 0.00045 * smooth(0.012, 0.0, c.dm)
-      if (stitch(c.dm, alongOf(c), 0.004, 0.0006, 0.003) || stitch(c.dm, alongOf(c), 0.008, 0.0006, 0.003)) ((col = scale(col, 1.35)), (h += 0.0001))
+      if (stitch(c.dm, alongOf(c), 0.004, 0.0006, 0.003) || stitch(c.dm, alongOf(c), 0.008, 0.0006, 0.003)) ((col = scale(col, bright)), (h += 0.0001))
     }
     // Wear: knees and elbows a little lighter, cuffs and hems darker.
     col = scale(col, 1 + 0.1 * o.knee(c) + 0.08 * o.elbow(c) - 0.1 * o.cuff(c))
+    if (o.field) {
+      const f = o.field(c)
+      // Covered placket: the overlapping edge casts a thin shadow, one row of stitching beside it.
+      if (f.placket < 0.004) ((col = scale(col, 0.72 + 0.28 * smooth(0, 0.004, f.placket))), (h += 0.0006 * smooth(0.004, 0, f.placket)))
+      else if (Math.abs(f.placket - 0.009) < 0.0005 && alongOf(c) % 0.004 < 0.0028) col = scale(col, bright)
+      // Cuff tab: a raised strip with stitched edges and a shadow under its end.
+      if (f.tab > 0) {
+        col = scale(col, f.tabEdge < 0.0015 ? 0.78 : f.tabEdge < 0.0035 ? 1.08 : 1.02)
+        h += 0.0007
+      }
+    }
     // Belt: the dark strip of the stock trousers becomes a webbing belt.
     if (o.belt(c)) ((col = scale([38, 40, 42], 1 + 0.08 * Math.sin((c.my / 0.0015) * Math.PI))), (h += 0.0003))
-    return { col, rough: 0.78 + 0.05 * grid, h, cavity: 0.6 }
+    return { col, rough: 0.8 + 0.04 * grid, h, cavity: 0.6 }
+  },
+  /** Hook-and-loop rectangle: plain olive, a fuzzy pile, a stitched border. No text, no marks. */
+  loop(c) {
+    const [s, t] = c.loc
+    const W = [c.loc[3], c.loc[4]]
+    const d = Math.min(s, W[0] - s, t, W[1] - t)
+    let col = scale([92, 98, 64], 1 + 0.06 * grain(c.x, c.y, 3) + 0.04 * fbm(c.pos, 200, 2))
+    if (d < 0.0025) col = scale(col, 0.82)
+    else if (Math.abs(d - 0.0035) < 0.0005) col = scale(col, 1.18)
+    return { col, rough: 0.95, h: 0.0002 * grain(c.x, c.y, 5) + (d < 0.0025 ? 0.0003 : 0), cavity: 0.5 }
   },
   /** Trainers: white upper without the stock stripes, off-white midsole, grey rubber outsole, grey sock. */
   trainer(c, o) {
@@ -750,7 +787,7 @@ export const shaders = {
     const [s, t] = c.loc
     const W = [c.loc[3], c.loc[4]]
     const d = Math.min(s, W[0] - s, t, W[1] - t)
-    const out = shaders.uniform({ ...c, dm: 1, lumLow: 1 }, { ...o, belt: () => false })
+    const out = shaders.uniform({ ...c, dm: 1, lumLow: 1 }, { ...o, belt: () => false, field: o.field && (() => ({ placket: 1, tab: 0 })) })
     let col = out.col
     let h = out.h
     if (d < 0.003) ((col = scale(col, 0.82)), (h += 0.0003))
@@ -774,9 +811,20 @@ export const shaders = {
   'flap-edge'(c, o) {
     return { col: scale(o.colour, 0.75), rough: 0.8, h: 0, cavity: 0.3 }
   },
+  /** The olive rectangle of the left sleeve with the blue-yellow patch (5.4 x 3.6 cm) sewn on its middle. */
+  badge(c, o) {
+    const [s, t] = c.loc
+    const W = [c.loc[3], c.loc[4]]
+    const u = (s - W[0] / 2) / 0.054 + 0.5,
+      v = (t - W[1] / 2) / 0.036 + 0.5
+    if (u < 0 || u > 1 || v < 0 || v > 1) return shaders.loop(c, o)
+    const out = shaders.patch({ ...c, loc: [u, v, 0, 1, 1] })
+    return { ...out, h: out.h + 0.0005 }
+  },
   /** The only insignia: blue over yellow, a merrowed edge, embroidery texture. */
   patch(c) {
-    const [s, t] = c.loc
+    const s = c.loc[0] / (c.loc[3] || 1),
+      t = c.loc[1] / (c.loc[4] || 1)
     const d = Math.min(s, 1 - s, t, 1 - t)
     const thread = Math.sin(((s + t * 0.3) / 0.02) * Math.PI)
     let col = t < 0.5 ? [31, 95, 191] : [242, 200, 30]

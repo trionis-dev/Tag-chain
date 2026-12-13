@@ -632,6 +632,19 @@ async function bakeBuild(spec, parts, pivot) {
     }
   }
   vertexNormals(parts)
+  if (spec.shoe === 'boot') {
+    // Boot shafts inside the trouser legs poked through the light pattern cloth as dark blots: keep the boot below
+    // the trouser hem only (plus a little overlap).
+    const cl = byName('clothes'),
+      sh = byName('shoes')
+    let hemY = Infinity
+    cl.idx.forEach((v, k) => cl.tmat[Math.floor(k / 3)] === spec.bottom && (hemY = Math.min(hemY, cl.p[v][1])))
+    const keep = []
+    for (let t = 0; t < sh.idx.length; t += 3) if (Math.min(...[0, 1, 2].map((j) => sh.p[sh.idx[t + j]][1])) < hemY + 0.02) keep.push(sh.idx[t], sh.idx[t + 1], sh.idx[t + 2])
+    console.log(`  boot shafts: ${sh.idx.length / 3} -> ${keep.length / 3} triangles (trouser hem at ${hemY.toFixed(3)} m)`)
+    sh.idx = keep
+    sh.tmat = Array(keep.length / 3).fill(spec.shoe)
+  }
   if (spec.hairShell) {
     // Only the hair shell: the loose cards around it stood off the head as flat slabs at the temples.
     const hair = byName('hair')
@@ -654,6 +667,7 @@ async function bakeBuild(spec, parts, pivot) {
     for (let t = 0; t < hair.idx.length; t += 3) if (![0, 1, 2].every((j) => k.inside(hair.p[hair.idx[t + j]]))) keep.push(t)
     hair.idx = keep.flatMap((t) => [hair.idx[t], hair.idx[t + 1], hair.idx[t + 2]])
     hair.tmat = keep.map(() => 'hair')
+    hair.p = hair.p.map(k.flatten)
     k.part.slot = 'gen0'
     parts.push(k.part)
   }
@@ -683,19 +697,19 @@ async function bakeBuild(spec, parts, pivot) {
     parts.push(merge('hood', 'gen1', [g]))
   }
   if (spec.pockets) {
-    const list = []
+    // Pockets and flaps in the pattern cloth; for the field uniform also sleeve pockets, plain olive hook-and-loop
+    // rectangles above the chest pockets and on the sleeves, and the sleeve patch on the left one.
+    const items = []
+    const loops = []
     const chest = pool([cloth], ['chest', 'torso'].map(bone))
-    const uvOf = (k, flap) => (flap ? [k * 0.25 + 0.01, 0.72, k * 0.25 + 0.24, 1] : [k * 0.25 + 0.01, 0, k * 0.25 + 0.24, 0.68])
-    for (const [k, side] of [
-      [0, -1],
-      [1, 1],
-    ]) {
+    for (const side of [-1, 1]) {
       const x0 = side * 0.088,
         y0 = pivot.arm0[1] - 0.085,
         W = 0.11,
         H = 0.13
-      list.push(laid(chest, { at: (s, t) => [x0 + (s - 0.5) * W, y0 - t * H, 0], dir: [0, 0, 1], lift: (s, t) => 0.0025 + 0.003 * Math.sin(Math.PI * s) * Math.sin(Math.PI * t), ns: 5, nt: 6, uv: uvOf(k), size: [W, H], mat: 'pocket' }))
-      list.push(laid(chest, { at: (s, t) => [x0 + (s - 0.5) * (W + 0.01), y0 + 0.008 - t * 0.048, 0], dir: [0, 0, 1], lift: (s, t) => 0.0048 + 0.004 * t + 0.0015 * Math.sin(Math.PI * s), ns: 5, nt: 2, uv: uvOf(k, true), size: [W + 0.01, 0.048], mat: 'flap' }))
+      items.push({ size: [W, H], make: (uv) => laid(chest, { at: (s, t) => [x0 + (s - 0.5) * W, y0 - t * H, 0], dir: [0, 0, 1], lift: (s, t) => 0.0025 + 0.003 * Math.sin(Math.PI * s) * Math.sin(Math.PI * t), ns: 5, nt: 6, uv, size: [W, H], mat: 'pocket' }) })
+      items.push({ size: [W + 0.01, 0.048], make: (uv) => laid(chest, { at: (s, t) => [x0 + (s - 0.5) * (W + 0.01), y0 + 0.008 - t * 0.048, 0], dir: [0, 0, 1], lift: (s, t) => 0.0048 + 0.004 * t + 0.0015 * Math.sin(Math.PI * s), ns: 5, nt: 2, uv, size: [W + 0.01, 0.048], mat: 'flap' }) })
+      if (spec.field) loops.push({ size: [0.1, 0.028], make: (uv) => laid(chest, { at: (s, t) => [x0 + (s - 0.5) * 0.1, y0 + 0.058 - t * 0.028, 0], dir: [0, 0, 1], lift: () => 0.0032, ns: 3, nt: 1, uv, size: [0.1, 0.028], mat: 'loop' }) })
     }
     for (const i of [0, 1]) {
       const T = pivot['thigh' + i],
@@ -707,12 +721,56 @@ async function bakeBuild(spec, parts, pivot) {
         W = 0.15,
         H = 0.19
       const at = (w, y0, h) => (s, t) => [T[0], y0 - t * h, zc + (s - 0.5) * w * -sign]
-      list.push(laid(leg, { at: at(W, yc + 0.07, H), dir: [-sign, 0, 0], lift: (s, t) => 0.003 + 0.005 * Math.sin(Math.PI * s) * Math.sin(Math.PI * t), ns: 6, nt: 7, uv: uvOf(2 + i), size: [W, H], mat: 'pocket' }))
-      list.push(laid(leg, { at: at(W + 0.012, yc + 0.08, 0.055), dir: [-sign, 0, 0], lift: (s, t) => 0.0055 + 0.005 * t + 0.002 * Math.sin(Math.PI * s), ns: 6, nt: 2, uv: uvOf(2 + i, true), size: [W + 0.012, 0.055], mat: 'flap' }))
+      items.push({ size: [W, H], make: (uv) => laid(leg, { at: at(W, yc + 0.07, H), dir: [-sign, 0, 0], lift: (s, t) => 0.003 + 0.005 * Math.sin(Math.PI * s) * Math.sin(Math.PI * t), ns: 6, nt: 7, uv, size: [W, H], mat: 'pocket' }) })
+      items.push({ size: [W + 0.012, 0.055], make: (uv) => laid(leg, { at: at(W + 0.012, yc + 0.08, 0.055), dir: [-sign, 0, 0], lift: (s, t) => 0.0055 + 0.005 * t + 0.002 * Math.sin(Math.PI * s), ns: 6, nt: 2, uv, size: [W + 0.012, 0.055], mat: 'flap' }) })
     }
-    parts.push(merge('pockets', 'gen0', list))
+    if (spec.field)
+      for (const i of [0, 1]) {
+        const S = pivot['arm' + i],
+          E = pivot['fore' + i]
+        const sign = S[0] < 0 ? -1 : 1
+        const arm = pool([cloth], ['arm' + i].map(bone))
+        const zc = S[2] + (E[2] - S[2]) * 0.3
+        const y0 = S[1] - 0.06
+        const at = (w, top, h) => (s, t) => [S[0], top - t * h, zc + (s - 0.5) * w * -sign]
+        items.push({ size: [0.09, 0.13], make: (uv) => laid(arm, { at: at(0.09, y0, 0.13), dir: [-sign, 0, 0], lift: (s, t) => 0.0025 + 0.003 * Math.sin(Math.PI * s) * Math.sin(Math.PI * t), ns: 4, nt: 5, uv, size: [0.09, 0.13], mat: 'pocket' }) })
+        // The only insignia, the small blue-yellow patch, is sewn onto the olive rectangle of the left sleeve.
+        const mat = i === 0 && spec.patch ? 'badge' : 'loop'
+        loops.push({ size: [0.078, 0.06], make: (uv) => laid(arm, { at: at(0.078, y0 - 0.012, 0.06), dir: [-sign, 0, 0], lift: () => 0.0058, ns: 6, nt: 4, uv, size: [0.078, 0.06], mat }) })
+      }
+    /** Shelf-pack rectangles (metres) into the unit square at one common scale, so texel density is uniform. */
+    const pack = (list) => {
+      const order = [...list].sort((a, b) => b.size[1] - a.size[1])
+      const gap = 0.02
+      const fit = (k, commit) => {
+        let x = gap,
+          y = gap,
+          row = 0
+        for (const it of order) {
+          const w = it.size[0] * k,
+            h = it.size[1] * k
+          if (x + w + gap > 1) ((x = gap), (y += row + gap), (row = 0))
+          if (x + w + gap > 1 || y + h + gap > 1) return false
+          if (commit) it.uv = [x, 1 - y - h, x + w, 1 - y]
+          x += w + gap
+          row = Math.max(row, h)
+        }
+        return true
+      }
+      let lo = 0.1,
+        hi = 20
+      for (let i = 0; i < 30; i++) {
+        const mid = (lo + hi) / 2
+        if (fit(mid, false)) lo = mid
+        else hi = mid
+      }
+      fit(lo, true)
+      return list.map((it) => it.make(it.uv))
+    }
+    parts.push(merge('pockets', 'gen0', pack(items)))
+    if (loops.length) parts.push(merge('loops', 'gen1', pack(loops)))
   }
-  if (spec.patch) {
+  if (spec.patch && !spec.field) {
     // The only insignia: a small blue-yellow patch just above the cloth of the upper arm on side 0.
     const S = pivot.arm0,
       E = pivot.fore0
@@ -743,7 +801,7 @@ async function bakeBuild(spec, parts, pivot) {
       ],
       n: Array(4).fill([-1, 0, 0]),
       uv,
-      loc: uv.map(([u, v]) => [u, 1 - v, 0]),
+      loc: uv.map(([u, v]) => [u, 1 - v, 0, 1, 1]),
       w: [w, w, w, w],
       idx: [0, 1, 2, 0, 2, 3],
       tmat: ['patch', 'patch'],
@@ -857,7 +915,26 @@ async function bakeBuild(spec, parts, pivot) {
     elbow: (c) => Math.max(near(c.pos, P.fore0, 0.06), near(c.pos, P.fore1, 0.06)),
     cuff: (c) => Math.max(near(c.pos, P.hand0, 0.07), near(c.pos, P.hand1, 0.07), sm(0.14, 0.05, c.pos[1])),
     knee: (c) => Math.max(near(c.pos, add(P.shin0, [0, 0, -0.05]), 0.07), near(c.pos, add(P.shin1, [0, 0, -0.05]), 0.07)) * (c.nrm[2] < 0 ? 1 : 0.3),
-    belt: (c) => c.lum < 0.55 && Math.abs(c.pos[1] - (bottomTop - 0.022)) < 0.022,
+    belt: spec.field ? () => false : (c) => c.lum < 0.55 && Math.abs(c.pos[1] - (bottomTop - 0.022)) < 0.022,
+    field: spec.field
+      ? (c) => {
+          const [x, y, z] = c.pos
+          const f = { placket: 1, tab: 0, tabEdge: 1 }
+          // Covered placket on the front of the jacket, its edge 1.8 cm right of the centre line.
+          if (c.nrm[2] < -0.2 && y > topHemY && y < neckY && c.tmat === spec.top) f.placket = Math.abs(x - 0.018)
+          // Cuff tabs on the outer side of each sleeve end, 2 cm wide, from the cuff 6 cm up.
+          for (const H of [P.hand0, P.hand1]) {
+            const side = H[0] < 0 ? -1 : 1
+            const up = y - H[1],
+              across = Math.abs(z - H[2])
+            if ((x - H[0]) * side > -0.005 && up > 0.0 && up < 0.06 && across < 0.011) {
+              f.tab = 1
+              f.tabEdge = Math.min(0.011 - across, 0.06 - up)
+            }
+          }
+          return f
+        }
+      : null,
     toe: (c) => Math.min(1, Math.max(0, ((c.pos[0] < 0 ? P.foot0 : P.foot1)[2] - c.pos[2]) / 0.2)),
     sockY: P.foot0[1] + 0.035,
     hairShade: spec.hairShade,
@@ -916,6 +993,7 @@ async function bakeBuild(spec, parts, pivot) {
     const { data, info } = await img.ensureAlpha().raw().toBuffer({ resolveWithObject: true })
     return { data, w: info.width, h: info.height }
   }
+  const pat = {}
   for (const piece of pieces) {
     const { q, rect } = piece
     const [sx, sy, sw, sh] = rect
@@ -964,6 +1042,11 @@ async function bakeBuild(spec, parts, pivot) {
       m[1]++
       mean.set(id, m)
     }
+    if (spec.pattern?.includes(q.slot)) {
+      // Pattern scale of this rectangle: metres per texel along each atlas axis, weighted by covered texels.
+      const acc = (pat[q.slot] ??= { x: 0, y: 0, n: 0, rect })
+      for (const [id, [n0, n1]] of mean) ((acc.x += mpt.get(id)[0] * n1), (acc.y += mpt.get(id)[1] * n1), (acc.n += n1))
+    }
     const avgMpt = [...mpt.values()].reduce((s, m) => s + (m[0] + m[1]) / 2, 0) / Math.max(1, mpt.size)
     let low = lum
     if (src) {
@@ -1011,6 +1094,7 @@ async function bakeBuild(spec, parts, pivot) {
           lumLow: low[k] / mm,
         }
         const mat = q.tmat[tid]
+        ctx.tmat = mat
         const res = (shaders[mat] ?? shaders[mat.replace(/-edge$/, '')])(ctx, mat === 'skin' && q.slot === 'head' ? o : { ...o, face: null })
         let ao = ctx.ao
         if (srcAO) ao *= 0.45 + 0.55 * Math.max(0.35, srcAO.data[k * 4] / 255)
@@ -1051,6 +1135,8 @@ async function bakeBuild(spec, parts, pivot) {
           hy = (H[Math.min(sh - 1, y + 1) * sw + x] - H[Math.max(0, y - 1) * sw + x]) / (2 * my0)
         let n = [0, 0, 1]
         if (srcN) n = [srcN.data[k * 4] / 127.5 - 1, srcN.data[k * 4 + 1] / 127.5 - 1, Math.max(0.2, srcN.data[k * 4 + 2] / 127.5 - 1)]
+        // Field uniform: the stock twill of the normal map turned into diagonal hatching over the printed pattern.
+        if (srcN && spec.field && q.slot === 'clothes') n = [n[0] * 0.35, n[1] * 0.35, n[2]]
         const v = [n[0] / n[2] - hx, n[1] / n[2] + hy, 1]
         const l = Math.hypot(...v)
         normal[o4] = Math.round((v[0] / l) * 127.5 + 127.5)
@@ -1072,6 +1158,15 @@ async function bakeBuild(spec, parts, pivot) {
     .webp({ quality: spec.normalQuality ?? 78, alphaQuality: 50, effort: 6, smartSubsample: true })
     .toFile(join(out, spec.name + '_n.webp'))
 
+  // Pixel pattern printed at load (mh.ts): per rectangle [u0, v0, u1, v1, sx, sy], uv times (sx, sy) in tiles of
+  // CAMO pixels of 4.5 mm.
+  const pattern = (spec.pattern ?? []).map((slot) => {
+    const { x, y, n, rect } = pat[slot]
+    const [rx, ry, rw, rh] = rect
+    const tile = 256 * 0.0045
+    return [rx / A, 1 - (ry + rh) / A, (rx + rw) / A, 1 - ry / A, ((A * x) / n) / tile, ((A * y) / n) / tile].map((v) => +v.toFixed(5))
+  })
+  if (pattern.length) console.log('  pattern', JSON.stringify(pattern))
   // ---- levels of detail: max from the full meshes, medium from max, both indexing the same vertices.
   for (const q of parts) {
     const pos = new Float32Array(q.p.flat())
@@ -1131,7 +1226,7 @@ async function bakeBuild(spec, parts, pivot) {
   })
   const height = Math.max(...pos.map((p) => p[1]))
   const json = Buffer.from(
-    JSON.stringify({ vertices: V, indices: lists.med.length, opaque: opaque.med, min, size, bones, height: +height.toFixed(3), detail: { indices: lists.max.length, opaque: opaque.max } }),
+    JSON.stringify({ vertices: V, indices: lists.med.length, opaque: opaque.med, min, size, bones, height: +height.toFixed(3), detail: { indices: lists.max.length, opaque: opaque.max }, ...(spec.pattern ? { pattern } : {}) }),
   )
   const pad = (b) => Buffer.concat([Buffer.from(b.buffer, b.byteOffset, b.byteLength), Buffer.alloc((4 - (b.byteLength % 4)) % 4)])
   const headBuf = Buffer.alloc(8)
@@ -1210,7 +1305,7 @@ const specs = [
     shoe: 'trainer',
     front: 'hoodie',
     colour: [46, 92, 168],
-    capColour: [228, 112, 152],
+    capColour: [234, 56, 138],
     hairTint: [64, 46, 34],
     cap: true,
     hood: true,
@@ -1221,7 +1316,8 @@ const specs = [
     name: 'mh-chaser',
     targets: male('young'),
     skin: 'middleage_caucasian_male/middleage_lightskinned_male_diffuse.png',
-    // Shirt and trousers baked into a dark uniform of an invented pattern; pockets and the sleeve patch built here.
+    // Shirt and trousers baked into a field uniform: shading only, the invented pixel pattern is printed at load.
+    // Pockets, hook-and-loop rectangles and the sleeve patch are built here.
     clothes: ['male_casualsuit01', 'shoes03'],
     hair: 'short04',
     brows: 'eyebrow010',
@@ -1232,14 +1328,16 @@ const specs = [
     top: 'uniform',
     bottom: 'uniform',
     shoe: 'boot',
-    colour: [40, 45, 54],
+    colour: [128, 128, 128],
+    field: true,
+    pattern: ['clothes', 'gen0'],
     stubble: 0.7,
     hairTint: [30, 28, 28],
     hairShell: true,
     pockets: true,
     patch: true,
-    tris: { head: 2400, body: 650, clothes: 3300, shoes: 750, hair: 1050, gen0: 220, patch: 2 },
-    max: { head: 5200, body: 2000, clothes: 7500, shoes: 1800, hair: 1050, gen0: 900, patch: 2 },
+    tris: { head: 2400, body: 650, clothes: 3300, shoes: 750, hair: 1050, gen0: 300, gen1: 120 },
+    max: { head: 5200, body: 2000, clothes: 7500, shoes: 1800, hair: 1050, gen0: 1100, gen1: 260 },
   },
   {
     name: 'mh-grandmother',
