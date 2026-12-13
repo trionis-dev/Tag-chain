@@ -12,6 +12,7 @@ import type { Design, Model, Street, Tier } from './look'
 import type { Looks } from './photo'
 import type { initial, Item } from './simulation'
 import type { Role } from './types'
+import { heroesFor } from './visual/tiers'
 /**
  * A single scene owner for the title screen or a run. The lite tier, or a theme without a photo look,
  * draws the original flat street and characters; medium and max draw the downloaded photo looks.
@@ -48,6 +49,13 @@ export function render(
     return look ? look.build(scene, designs[role], tier) : character(scene, designs[role])
   }
   const models = { runner: model('runner'), chaser: model('chaser') }
+  // Medium and max: the MakeHuman runner and chaser replace the photo figures once loaded (see `heroes` below).
+  let disposed = false
+  const heroes: { light(k: number): void; dispose(): void }[] = []
+  const retired: T.Texture[] = []
+  const heroParts: { dispose(): void }[] = []
+  debug.stats.heroes = false
+  if (heroesFor(tier, !!photo)) void bringHeroes()
   const cast = crowd(scene, route, !!photo, photo?.cash, photo?.cast, photo?.faces, tier)
   // Base light and fog of the tier; each frame scales them by the blended place (tunnel dark, park bright).
   const lights: [T.Light, number][] = []
@@ -59,6 +67,7 @@ export function render(
   function atmosphere(z: number) {
     const place = placeAt(route, z)
     for (const [light, base] of lights) light.intensity = base * place.light
+    for (let i = 0; i < heroes.length; i++) heroes[i].light(place.light)
     if (fog && scene.fog instanceof T.Fog) {
       scene.fog.near = fog.near * place.fog[0]
       scene.fog.far = fog.far * place.fog[1]
@@ -144,7 +153,81 @@ export function render(
     built.update(z, player.next, state.tick / config.hz, camera)
     draw()
   }
+  /**
+   * Load the heroes in the background (code and files are fetched only on these tiers), add them hidden from the
+   * camera (layer 1), upload their textures and compile their shaders, then swap them in for the photo figures
+   * between two frames. Their only extra light is a reflection map of their own; the street is not changed.
+   */
+  async function bringHeroes() {
+    try {
+      const [{ loadHeroes }, { reflections, blobTexture }] = await Promise.all([import('./visual/hero'), import('./visual/light')])
+      if (disposed) return
+      const env = reflections(renderer),
+        blob = blobTexture()
+      heroParts.push(env, blob)
+      const pair = await loadHeroes(tier, blob, env.texture, config.speed)
+      if (disposed) return void (pair.runner.dispose(), pair.chaser.dispose())
+      heroParts.push(pair.runner, pair.chaser)
+      for (const role of ['runner', 'chaser'] as const) {
+        const hero = pair[role]
+        hero.root.traverse((n) => n.layers.set(1))
+        scene.add(hero.root)
+        for (const m of hero.materials)
+          for (const t of [(m as T.MeshStandardMaterial).map, (m as T.MeshStandardMaterial).normalMap, ...((m.userData.textures as T.Texture[] | undefined) ?? [])]) if (t) renderer.initTexture(t)
+      }
+      // Like compileAsync, but only for the heroes and it stops waiting once this render is gone (compileAsync would
+      // keep polling materials that dispose() already released).
+      const pending = new Set<T.Material>()
+      for (const role of ['runner', 'chaser'] as const) for (const m of renderer.compile(pair[role].root, camera, scene)) pending.add(m)
+      await new Promise<void>((done) => {
+        const check = () => {
+          if (disposed) return done()
+          for (const m of pending) {
+            const program = (renderer.properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram as { isReady(): boolean } | undefined
+            if (!program || program.isReady()) pending.delete(m)
+          }
+          if (pending.size) setTimeout(check, 10)
+          else done()
+        }
+        check()
+      })
+      if (disposed) return
+      for (const role of ['runner', 'chaser'] as const) {
+        const old = models[role]
+        old.root.removeFromParent()
+        release(old.root, retired)
+        pair[role].root.traverse((n) => n.layers.set(0))
+        models[role] = pair[role]
+        heroes.push(pair[role])
+      }
+      debug.stats.heroes = true
+    } catch (error) {
+      console.warn('Heroes unavailable, keeping the photo figures', error)
+    }
+  }
+  /**
+   * Free the GPU side of everything under a node, maps included. Shared maps (the photo figures' contact shadow) are
+   * kept by their modules and upload again when next drawn; a map left undisposed keeps this renderer alive, so the
+   * maps of the figures the heroes replaced are released once more when this render goes.
+   */
+  function release(root: T.Object3D, maps?: T.Texture[]) {
+    const resources = new Set<T.BufferGeometry | T.Material>()
+    root.traverse((node) => {
+      if (node instanceof T.InstancedMesh || node instanceof T.BatchedMesh) node.dispose()
+      if (node instanceof T.Mesh) {
+        resources.add(node.geometry)
+        for (const m of Array.isArray(node.material) ? node.material : [node.material]) {
+          m.map?.dispose()
+          if (m.map) maps?.push(m.map)
+          resources.add(m)
+        }
+      }
+    })
+    resources.forEach((r) => r.dispose())
+  }
   function dispose() {
+    disposed = true
+    heroParts.forEach((p) => p.dispose())
     window.removeEventListener('resize', resize)
     city.dispose()
     built.dispose()
@@ -152,18 +235,8 @@ export function render(
     looks.chaser?.dispose()
     photo?.normal?.dispose()
     photo?.tiles?.dispose()
-    const resources = new Set<T.BufferGeometry | T.Material>()
-    scene.traverse((node) => {
-      if (node instanceof T.InstancedMesh || node instanceof T.BatchedMesh) node.dispose()
-      if (node instanceof T.Mesh) {
-        resources.add(node.geometry)
-        for (const m of Array.isArray(node.material) ? node.material : [node.material]) {
-          m.map?.dispose()
-          resources.add(m)
-        }
-      }
-    })
-    resources.forEach((r) => r.dispose())
+    release(scene)
+    retired.forEach((map) => map.dispose())
     renderer.dispose()
     renderer.forceContextLoss()
     canvas.remove()

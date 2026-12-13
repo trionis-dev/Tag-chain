@@ -29,6 +29,8 @@ export const debug = {
     textures: 0,
     frames: [] as number[],
     tier: 'lite' as string,
+    /** True once the MakeHuman runner and chaser replaced the photo figures (medium and max). */
+    heroes: false,
   },
 }
 if (debug.on) Object.assign(globalThis, { tagChain: debug })

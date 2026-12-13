@@ -81,6 +81,14 @@ export function blobTexture() {
   return new T.CanvasTexture(c)
 }
 /**
+ * Reflections and ambient of the new look: a paler sky than the one on screen, so shade stays neutral instead of
+ * blue, with the low sun in it. The slice puts it on the whole scene; the game gives it to the heroes only.
+ */
+export function reflections(renderer: T.WebGLRenderer) {
+  const pale = (y: number) => sky(y).lerp(new T.Color(1.2, 1.2, 1.22), 0.55)
+  return environment(renderer, pale, mood.sun.clone().multiplyScalar(12))
+}
+/**
  * Light rig of the new look. Photo tiers: tone-mapped output with the grade, a low sun whose street shade is
  * baked once into a ground texture (no shadow map per frame), sky and ground fill, a small prefiltered sky
  * for reflections, depth haze and the sky paintings. Lite: the flat lights and fog of today.
@@ -110,9 +118,7 @@ export function stage(scene: T.Scene, renderer: T.WebGLRenderer, tier: Tier, sky
     sun.shadow.bias = -0.0006
     sun.shadow.normalBias = 0.05
     scene.add(new T.HemisphereLight(mood.skyFill, mood.groundFill, 1.35))
-    // Reflections and ambient use a paler sky than the one on screen, so shade stays neutral instead of blue.
-    const pale = (y: number) => sky(y).lerp(new T.Color(1.2, 1.2, 1.22), 0.55)
-    env = environment(renderer, pale, mood.sun.clone().multiplyScalar(12))
+    env = reflections(renderer)
     scene.environment = env.texture
     scene.fog = new T.FogExp2(mood.haze, 0.011)
     const dome = skyDome(sky)

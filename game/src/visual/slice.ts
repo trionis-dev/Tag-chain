@@ -9,6 +9,7 @@ import { crossRoads, scenery } from '../scenery'
 import { texture } from '../skins/kit'
 import { options } from '../tier'
 import { gaze, traits } from './gait'
+import { contactPatch } from './hero'
 import { loadHuman, type HumanName } from './mh'
 import { chaserOutfit, grandmotherOutfit, human, runnerOutfit, stroll, womanOutfit } from './human'
 import { blobTexture, relight, stage, streetShade } from './light'
@@ -77,12 +78,7 @@ export async function start() {
   if (!photo) document.body.style.setProperty('--sky', '#' + content.themes.get(home.theme).palette.sky.toString(16).padStart(6, '0'))
   // ---- actors.
   const blob = blobTexture()
-  const contact = (size: number, opacity: number) => {
-    const m = new T.Mesh(new T.PlaneGeometry(size, size).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false, color: 0x06080d, opacity }))
-    m.position.y = 0.014
-    m.renderOrder = 1
-    return m
-  }
+  const contact = (size: number, opacity: number) => contactPatch(blob, size, opacity)
   const place = (node: T.Object3D, x: number, d: number, yaw = 0) => {
     node.position.set(x, 0, -d)
     node.rotation.y = yaw

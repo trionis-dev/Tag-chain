@@ -72,6 +72,8 @@ function surface(m: T.MeshStandardMaterial, baked: boolean, occlusion: boolean, 
   if (!baked) return m
   m.roughness = 1
   const print = pattern && pattern.length === 2 ? camo() : null
+  // Textures only the shader patch reads, listed so a loader can upload them before the first frame.
+  if (print) m.userData.textures = [print]
   m.onBeforeCompile = (s) => {
     if (print) {
       const [a, b] = pattern!
@@ -219,9 +221,28 @@ function coverage(m: T.MeshStandardMaterial) {
   return m
 }
 
+/**
+ * Downloaded and decoded files per figure, kept for the page's life: a new run builds its figure from them instead of
+ * fetching and decoding the files again, so the swap is quick and runs do not pile up loads. Only read, never changed.
+ */
+const downloads = new Map<HumanName, Promise<[ArrayBuffer, HTMLImageElement, HTMLImageElement]>>()
+
+function source(name: HumanName) {
+  let f = downloads.get(name)
+  if (!f) {
+    const loader = new T.ImageLoader()
+    f = Promise.all([fetch(url(name + '.bin')).then((r) => r.arrayBuffer()), loader.loadAsync(url(name + '.webp')), loader.loadAsync(url(name + '_n.webp'))])
+    f.catch(() => downloads.delete(name))
+    downloads.set(name, f)
+  }
+  return f
+}
+
 export async function loadHuman(name: HumanName, anisotropy = 4, tier: Tier = 'medium') {
-  const loader = new T.TextureLoader()
-  const [buffer, map, normalMap] = await Promise.all([fetch(url(name + '.bin')).then((r) => r.arrayBuffer()), loader.loadAsync(url(name + '.webp')), loader.loadAsync(url(name + '_n.webp'))])
+  const [buffer, colour, normals] = await source(name)
+  const map = new T.Texture(colour),
+    normalMap = new T.Texture(normals)
+  map.needsUpdate = normalMap.needsUpdate = true
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = anisotropy
   const d = decode(buffer)
