@@ -28,4 +28,3 @@ Before this step (same tool, same machine, base aea978d): medium p95 25.5 ms, ma
 - The turn's side street exists only for a van; plain turns have no side street.
 ## Owner decisions
 - Merge and release of city-4 (it becomes the set of all new runs and chains).
-- The committed prompt file `prompts/gameplay-v3-1-route-feel.md` names a model class in its title; left unedited as instructed.

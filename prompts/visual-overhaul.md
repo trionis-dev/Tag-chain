@@ -1,4 +1,4 @@
-# Visual overhaul: from boxes to a console-quality look (strongest available model, medium effort)
+# Visual overhaul: from boxes to a console-quality look
 
 Run from the latest `main` (the v3.1 checkpoint: places, cross traffic, van ambush, polish, zebra fix). It replaces the box-built people, cars and vans and lifts the whole picture. It contains and extends `prompts/cinematic-heroes.md` (heroes only); if you run this one, do not run that one separately.
 

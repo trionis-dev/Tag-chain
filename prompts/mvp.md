@@ -1,8 +1,8 @@
-# MVP prompt (Astra 6.3)
+# MVP prompt
 
-Paste everything inside the block below into the model. Save the returned files under `game/`.
+Give everything inside the block below to the executor. Save the returned files under `game/`.
 
-Prompting notes (from OpenAI's Astra 6.3 guidance as reported by Sulat): state the outcome, constraints and acceptance checks, name the reader, and let the model decide the implementation. Remove broad style rules before adding new ones. Change one thing at a time and compare on the same task at your production reasoning effort.
+Prompting notes: state the outcome, constraints and acceptance checks, name the reader, and let the model decide the implementation. Remove broad style rules before adding new ones. Change one thing at a time and compare on the same task at your production reasoning effort.
 
 ```
 Build a playable MVP of "Tag Chain" (Ukrainian: "Доганялки / У квача"), a browser endless runner. The reader is a developer who will run the project, read the code, and later add features without touching core files.
