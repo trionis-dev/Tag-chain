@@ -15,6 +15,10 @@ export class Registry<T extends { id: string }> {
     if (!def) throw Error(id)
     return def
   }
+  /** Definitions in registration order. */
+  all() {
+    return [...this.entries.values()]
+  }
 }
 /** An omitted tint keeps the role's colours. */
 export interface Cosmetic {
@@ -50,4 +54,13 @@ export interface Character {
   pixel: boolean
   /** Optional photo look, downloaded only on the medium and high tiers. */
   photo?: () => Promise<CharacterLook>
+}
+/** Where a piece of music plays: during a run, on the title menu, on the result screen. */
+export type MusicUse = 'chase' | 'menu' | 'result'
+/** Background music: a Standard MIDI File played by the built-in synth (src/audio). Listed in game/ASSETS.md. */
+export interface Piece {
+  id: string
+  uses: MusicUse[]
+  /** URL of the .mid file; fetched only when the piece is first cued after a tap. */
+  file: string
 }

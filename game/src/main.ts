@@ -15,6 +15,7 @@ import { Quality, throughput, readSetting, writeSetting, type Setting } from './
 import { debug } from './debug'
 import type { Tier } from './look'
 import * as ui from './ui'
+import { cue } from './audio/control'
 
 const store: RecordingStore = new LocalRecordingStore(localStorage)
 let busy = false
@@ -101,6 +102,7 @@ function title() {
   }
   loop(performance.now())
   onTitle = true
+  cue('menu')
   closeMenu = () => {
     onTitle = false
     cancelAnimationFrame(id)
@@ -158,6 +160,7 @@ function play(recording: RunRecording, opponent: RunRecording, view: ReturnType<
   const rate = throughput(),
     activeTier = tier()
   const { role } = recording
+  cue('chase')
   view.canvas.addEventListener('webglcontextlost', pressure, { once: true })
   const bus = new Bus()
   const director = new CameraDirector(bus, role, ui.reduceMotion())
@@ -241,6 +244,7 @@ function play(recording: RunRecording, opponent: RunRecording, view: ReturnType<
         still = view.canvas.toDataURL('image/webp', 0.8)
       } catch {}
       debug.endurance = null
+      cue('result')
       view.canvas.removeEventListener('webglcontextlost', pressure)
       view.dispose()
       const a = state[role]

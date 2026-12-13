@@ -86,3 +86,19 @@ Built by `tools/make-humans.mjs` from MakeHuman data; sources, identifiers and t
 | mh-woman.bin / .webp / _n.webp | 7,431 triangles / 1024² / 1024² | 153,848 / 64,478 / 10,316 | young female body; `female_casualsuit01` (shirt repainted plain, the printed logo removed), `shoes06` (repainted plain), hair `ponytail01`, skin `young_caucasian_female` |
 
 Changes made by the tool: meshes simplified to the triangle counts above; arms turned down into the rest pose of `src/skins/poses.ts`; textures cropped to the used parts, packed into one atlas per character and painted over outside the used triangles (the source sheets carry a small project mark in unused corners; it is not in the atlases). No real brand, emblem or likeness: the only insignia is the blue-yellow sleeve patch on the chaser.
+
+## Music (`src/audio/music/`)
+
+Standard MIDI Files played by the built-in Web Audio synth (`src/audio/synth.ts`: oscillator and noise voices, no sample banks), so no recorded audio is shipped. Each file is registered in `src/content.ts` (`content.music`) with its uses (`chase`, `menu`, `result`) and is fetched only after the first tap, when its screen first asks for it.
+
+| File | Bytes | Uses | Source and licence |
+|---|---:|---|---|
+| `chase.mid` | 801 | chase | Project-made placeholder: four bars at 150 bpm in A minor (bass, lead, drums), written as data in `tools/make-music.mjs`. Same licence as this repository (original work) |
+| `calm.mid` | 442 | menu, result | Project-made placeholder: four bars at 84 bpm in A minor (pad, harp arpeggio, bass), written as data in `tools/make-music.mjs`. Same licence as this repository (original work) |
+
+### Needed: replace with licensed pieces
+
+1. A chase piece (driving, 130 to 170 bpm) to replace `chase.mid`.
+2. A calm piece for the menu and result screens to replace `calm.mid`.
+
+To add a piece: put the `.mid` (format 0 or 1; CC0 or another licence the owner accepted) in `src/audio/music/`, register it in `src/content.ts` with an id, its uses and `new URL('./audio/music/<name>.mid', import.meta.url).href`, add a row here with its source URL, author and licence, then run `npm test`, `npm run build` and `npm run budget`. Several pieces for one use take turns. A piece loops at its end of track, so it should end on a bar line.

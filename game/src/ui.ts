@@ -5,6 +5,7 @@ import type { Bus, Role } from './types'
 import type { Tier } from './look'
 import { current, length, type Route } from './routes'
 import type { Setting, Quality } from './tier'
+import { musicOn, setMusic } from './audio/control'
 const main = document.querySelector('main')!
 let lang: Lang = navigator.language.startsWith('uk') ? 'uk' : 'en'
 let reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -72,6 +73,7 @@ export function menu(start: (role: Role) => void, error = false, graphics?: Grap
     <button id="chaser">${s.chaser}</button></div>
     <p>${help()}</p><label><input type="checkbox" ${reduced ? 'checked' : ''}>${s.reduce}</label>
     <div id="motion" ${reduced ? '' : 'hidden'}>${s.notice}</div>
+    <label><input type="checkbox" id="music" ${musicOn() ? 'checked' : ''}>${s.music}</label>
     ${graphics ? graphicsControl(graphics) : ''}<p class="ver">v3.1 &middot; ${current}</p></footer>`
   button('#lang', () => {
     lang = lang === 'uk' ? 'en' : 'uk'
@@ -83,6 +85,7 @@ export function menu(start: (role: Role) => void, error = false, graphics?: Grap
     reduced = (e.target as HTMLInputElement).checked
     main.querySelector<HTMLElement>('#motion')!.hidden = !reduced
   }
+  main.querySelector<HTMLInputElement>('#music')!.onchange = (e) => setMusic((e.target as HTMLInputElement).checked)
   for (const role of ['runner', 'chaser'] as const) button('#' + role, () => start(role))
 }
 /** Display counters without replacing the canvas or intercepting swipes. */
