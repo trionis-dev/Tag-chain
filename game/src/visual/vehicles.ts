@@ -150,18 +150,25 @@ function vanDoorLite(photo: boolean) {
  * vehicle material), 2 the max body (finer hull, deep wheels, recessed lamps, interior behind see-through glass).
  */
 export function sedan(photo: boolean, color: number, detail = 1): Vehicle {
-  return detail ? sedanPhoto(color, detail) : (sedanLite(photo, color, detail) as Vehicle)
+  return detail ? listMarks(sedanPhoto(color, detail)) : (sedanLite(photo, color, detail) as Vehicle)
 }
 /**
  * Unmarked panel van, 5.2 m long and 2 m wide, front towards -z. The sliding door is on the +x side; it is a
  * separate shape so it can slide (see `vanDoor`). No markings, no plate text.
  */
 export function van(photo: boolean, detail = 1): Vehicle {
-  return detail ? vanPhoto(detail) : (vanLite(photo, detail) as Vehicle)
+  return detail ? listMarks(vanPhoto(detail)) : (vanLite(photo, detail) as Vehicle)
 }
 /** The van's sliding door panel with its window, in the van's frame. */
 export function vanDoorPanel(photo: boolean) {
-  return photo ? vanDoorPhoto() : vanDoorLite(photo)
+  return photo ? withMarks(vanDoorPhoto(), vanLook()) : vanDoorLite(photo)
+}
+function listMarks(v: Vehicle) {
+  if (v.look) {
+    withMarks(v, v.look)
+    if (v.glass) withMarks(v.glass, v.look)
+  }
+  return v
 }
 /** Soft dark patch under a vehicle (contact shadow that needs no shadow map). */
 export function underShadow(map: T.Texture, length: number, width: number) {
@@ -199,6 +206,8 @@ interface Mark {
 export interface Look {
   marks: Mark[]
   wheel: { z: [number, number]; y: number; arch: number; x: number; half: number }
+  /** Painted body below this height is drawn as dark trim by the material, cut on an exact level line. */
+  sill?: number
 }
 /** Vehicle body; on max it carries a second layer drawn see-through (windows and lamp lenses). */
 export type Vehicle = Shape & { glass?: Shape; look?: Look }
@@ -254,14 +263,17 @@ function hull(s: Shape, st: Key[], prof: Prof, crown: number, smooth: number, pa
   }
   s.grid([cap(rings[0], -0.012), ...rings, cap(rings[rings.length - 1], 0.012)], { wrap: true, paint })
 }
-/** Inner wall of a wheel arch: closes the view under the body behind the wheel. */
-function archWall(s: Shape, x: number, wz: number, wy: number, arch: number, k: number) {
+/**
+ * Inner wall of a wheel arch: closes the view under the body behind the wheel. It stops at the body's bottom
+ * (`floor`), so its ends do not hang below the sills as dark fins in front of and behind the tyre.
+ */
+function archWall(s: Shape, x: number, wz: number, wy: number, arch: number, k: number, floor: number) {
   wy -= 0.05
   const top = Array.from({ length: k + 1 }, (_, j): V3 => {
     const a = (Math.PI * j) / k
     return [x, wy + Math.sin(a) * arch, wz - Math.cos(a) * arch]
   })
-  s.grid([top, top.map(([px, , pz]): V3 => [px, wy - 0.12, pz])], { toward: [Math.sign(x), 0, 0], paint: () => ({ color: 0x0a0b0d, rough: 1, part: P.liner }) })
+  s.grid([top, top.map(([px, py, pz]): V3 => [px, Math.min(py, Math.max(wy - 0.12, floor)), pz])], { toward: [Math.sign(x), 0, 0], paint: () => ({ color: 0x0a0b0d, rough: 1, part: P.liner }) })
 }
 /**
  * Wheel on the x axis at (x, r, z): tyre with tread and sidewall, a dished rim. The material draws the spokes,
@@ -426,7 +438,7 @@ function sedanPhoto(color: number, detail: number): Vehicle {
   for (const x of [-1, 1])
     for (const z of wz) {
       wheelPhoto(s, x * look.wheel.x, z, wy, look.wheel.half * 2, n, 0xb4b8be, detail)
-      archWall(s, x * 0.64, z, wy, arch, max ? 10 : 4)
+      archWall(s, x * 0.64, z, wy, arch, max ? 10 : 4, 0.2)
     }
   for (const x of [-0.52, 0.52]) {
     lampPhoto(s, glass, x, 0.6, -2.185, -1, 0.21, 0.062, { color: 0xfff0d2, rough: 0.15, metal: 0.6, glow: 2.4 }, max ? 16 : 8)
@@ -459,15 +471,16 @@ const vanLook = (): Look => {
   const d = vanDoor
   return {
     wheel: { z: [-1.78, 1.72], y: 0.37, arch: 0.49, x: 0.875, half: 0.12 },
+    sill: 0.5,
     marks: [
       // Cab doors, sliding door (right flank), rear doors, bonnet and bumper gaps.
       line('side', -1.31, 0.45, -1.31, 2.0),
       line('side', -0.56, 0.45, -0.56, 2.0),
       line('side', -1.31, 0.45, -0.56, 0.45, 0.55),
-      line('right', d.z0, 0.52, d.z0, 1.98),
-      line('right', d.z1, 0.52, d.z1, 1.98),
-      line('right', d.z0, 1.98, d.z1, 1.98),
-      line('right', d.z0, 0.52, d.z1, 0.52),
+      line('right', d.z0, 0.46, d.z0, 2.06),
+      line('right', d.z1, 0.46, d.z1, 2.06),
+      line('right', d.z0, 2.05, d.z1, 2.05),
+      line('right', d.z0, 0.46, d.z1, 0.46),
       line('left', -0.5, 0.52, -0.5, 1.98, 0.45),
       line('left', 0.82, 0.52, 0.82, 1.98, 0.45),
       line('rear', 0.0, 0.62, 0.0, 2.04, 0.8, 0.006),
@@ -503,7 +516,7 @@ function vanPhoto(detail: number): Vehicle {
   const trim: Surf = { color: 0x1a1b1e, rough: 0.8, part: P.trim }
   const inside: Surf = { color: 0x1f2023, rough: 0.95, part: P.inside }
   const { z: wz, y: wy, arch } = look.wheel
-  const keys: Key[] = [
+  const shell: Key[] = [
     [-2.58, 0.78, 0.46, 1.0],
     [-2.47, 0.95, 0.36, 1.1],
     [-2.0, 1.0, 0.34, 1.22],
@@ -512,6 +525,10 @@ function vanPhoto(detail: number): Vehicle {
     [2.3, 1.0, 0.34, 2.18],
     [2.56, 0.97, 0.38, 2.12],
   ]
+  // Stations just inside the sliding door's edges, so the door opening can be cut out of the right flank; the
+  // closed door overlaps the cut by 4 cm, so no jamb shows past its edges.
+  const dk = [interp(shell, vanDoor.z0 + 0.04), interp(shell, vanDoor.z1 - 0.04)]
+  const keys = [...shell, ...dk].sort((a, b) => a[0] - b[0])
   const prof: Prof = [
     [0.5, 0, 0, 't'],
     [1, 0.07, 0.03, 't'],
@@ -521,8 +538,10 @@ function vanPhoto(detail: number): Vehicle {
     [1, 0.08, 0, 'b'],
   ]
   const samples = max ? [-1.012, -0.988, -0.9, -0.72, -0.45, -0.15, 0.15, 0.45, 0.72, 0.9, 0.988, 1.012] : [-1.012, -0.988, -0.7, 0, 0.7, 0.988, 1.012]
+  const opening = (c: V3, nrm: V3) => c[0] > 0.5 && nrm[0] > 0.5 && c[2] > dk[0][0] && c[2] < dk[1][0] && c[1] > 0.44 && c[1] < 1.95
   hull(s, stations(keys, wz, wy, arch, samples), prof, 0.045, max ? 1 : 0, (c, nrm) => {
-    const f: Surf = nrm[1] < -0.5 ? { color: 0x0b0c0e, rough: 1, part: P.liner } : c[1] < 0.58 ? trim : c[1] > 1.0 ? cab : paint
+    if (opening(c, nrm)) return null
+    const f: Surf = nrm[1] < -0.5 ? { color: 0x0b0c0e, rough: 1, part: P.liner } : c[1] > 1.0 ? cab : paint
     if (!glass) return f
     return f !== cab || !(nearGlass(look, c, nrm, 0.25) && c[2] < -0.4) ? f : null
   })
@@ -534,7 +553,7 @@ function vanPhoto(detail: number): Vehicle {
   for (const x of [-1, 1])
     for (const z of wz) {
       wheelPhoto(s, x * look.wheel.x, z, wy, look.wheel.half * 2, n, 0x6a6e74, detail)
-      archWall(s, x * 0.72, z, wy, arch, max ? 10 : 4)
+      archWall(s, x * 0.72, z, wy, arch, max ? 10 : 4, 0.34)
     }
   for (const x of [-0.72, 0.72]) {
     lampPhoto(s, glass, x, 0.98, -2.55, -1, 0.17, 0.08, { color: 0xfff0d2, rough: 0.15, metal: 0.6, glow: 2.4 }, max ? 16 : 8)
@@ -545,8 +564,25 @@ function vanPhoto(detail: number): Vehicle {
     box(s, 0.12, 0.035, 0.05, x * 1.06, 1.5, -1.4, trim)
     if (max) box(s, 0.008, 0.24, 0.14, x * 1.14, 1.58, -1.335, { color: 0x30363d, rough: 0.05, metal: 1 }, -0.15 * x)
   }
-  // Door opening: a dark interior panel just outside the body side, under the sliding door.
-  s.grid(panel(1.004, vanDoor.z0, vanDoor.z1, 0.52, 1.98, 2), { toward: [1, 0, 0], paint: () => ({ color: 0x1b1c1f, rough: 1, part: P.inside }) })
+  // Door opening: the right flank is cut between the door stations (the closed door covers the hole); behind it
+  // the cargo bay: floor, roof, far wall and the two jambs, lit like the outside so it reads as an open door.
+  {
+    // Flank rows of the hull profile at the opening: x and y of the top, middle and bottom flank points.
+    const edge = (k: Key): V3[] => [
+      [k[1] - 0.06, k[3] - 0.09, k[0]],
+      [k[1], k[2] + (k[3] - k[2]) * 0.42, k[0]],
+      [k[1] - 0.035, k[2] + 0.1, k[0]],
+    ]
+    const [a, b] = dk.map(edge)
+    const far = -0.9
+    const wall: Surf = { color: 0x4b4e52, rough: 0.85, part: P.inside }
+    const bay = (rows: V3[][], toward: V3, f: Surf) => s.grid(rows, { toward, paint: () => f })
+    bay([a, a.map(([, y, z]): V3 => [far, y, z])], [0, 0, 1], wall)
+    bay([b, b.map(([, y, z]): V3 => [far, y, z])], [0, 0, -1], wall)
+    bay([[a[0], b[0]], [[far, a[0][1], a[0][2]], [far, b[0][1], b[0][2]]]], [0, -1, 0], { ...wall, color: 0x5a5d62 })
+    bay([[a[2], b[2]], [[far, a[2][1], a[2][2]], [far, b[2][1], b[2][2]]]], [0, 1, 0], { color: 0x2b2c2f, rough: 0.7, metal: 0.3, part: P.inside })
+    bay([[[far, a[0][1], a[0][2]], [far, b[0][1], b[0][2]]], [[far, a[2][1], a[2][2]], [far, b[2][1], b[2][2]]]], [1, 0, 0], { ...wall, color: 0x36383c })
+  }
   if (max) {
     // Cab interior behind the windows: floor, bulkhead, dashboard, seats, steering wheel, headliner.
     box(s, 1.8, 0.04, 0.9, 0, 0.62, -1.05, inside)
@@ -567,7 +603,7 @@ function vanDoorPhoto() {
   const d = vanDoor
   const rows = Array.from({ length: 5 }, (_, i) =>
     Array.from({ length: 4 }, (_, j): V3 => {
-      const y = 0.5 + (1.5 * i) / 4,
+      const y = 0.44 + (1.64 * i) / 4,
         z = d.z0 + ((d.z1 - d.z0) * j) / 3
       return [1.03 + 0.012 * Math.sin((Math.PI * i) / 4) - 0.045 * (i / 4) ** 3, y, z]
     }),
@@ -577,40 +613,84 @@ function vanDoorPhoto() {
 }
 
 const MARKS = 28
-const planes: Plane[] = ['side', 'right', 'left', 'top', 'front', 'rear']
-const kinds: Mark['kind'][] = ['line', 'fill', 'glass', 'plate']
-const glsl = /* glsl */ `
-#define VM_N ${MARKS}
-uniform vec4 vmA[VM_N];
-uniform vec4 vmB[VM_N];
-uniform vec4 vmC[VM_N];
-uniform vec4 vmWheel;
-uniform vec2 vmTrack;
-varying vec4 vSurf;
-varying vec3 vObjP;
-varying vec3 vObjN;
-varying vec2 vLoc;
-varying float vPart;
-float vgPaint = 0.0, vgGlass = 0.0, vgAO = 1.0, vgGlow = 1.0, vgRough = -1.0, vgMetal = -1.0, vgK = 0.5;
-vec3 vgTint = vec3( 0.0 );
+/** Marks one triangle can list for the material (8, packed two per float of the `marks` attribute). */
+const PER_TRI = 8
+/**
+ * Make `build` add a `marks` attribute: for each triangle, the marks of `look` that can touch it (right part,
+ * facing the mark's plane, bounding boxes overlapping), so the fragment shader loops over a few marks instead
+ * of all of them. Marks are numbered from 1 and packed as a + 32 b; 0 ends the list.
+ */
+function withMarks<S extends Shape>(s: S, look: Look): S {
+  const build = s.build.bind(s)
+  s.build = () => {
+    const g = build()
+    const pos = g.getAttribute('position'),
+      nor = g.getAttribute('normal'),
+      cell = g.getAttribute('cell')
+    const out = new Float32Array(pos.count * 4)
+    const list = look.marks.slice(0, MARKS).map((m) => {
+      const pl = planes.indexOf(m.plane)
+      const pad = (m.w ?? 0.02) + 0.05
+      let u0 = Infinity,
+        u1 = -Infinity,
+        v0 = Infinity,
+        v1 = -Infinity
+      for (let i = 0; i + 1 < m.pts.length; i += 2) {
+        u0 = Math.min(u0, m.pts[i])
+        u1 = Math.max(u1, m.pts[i])
+        v0 = Math.min(v0, m.pts[i + 1])
+        v1 = Math.max(v1, m.pts[i + 1])
+      }
+      return { pl, u0: u0 - pad, u1: u1 + pad, v0: v0 - pad, v1: v1 + pad }
+    })
+    let most = 0
+    for (let t = 0; t < pos.count; t += 3) {
+      const part = Math.round(cell.getX(t))
+      if (part > 1 && part !== P.cabin) continue
+      const ids: number[] = []
+      for (let k = 0; k < list.length; k++) {
+        const { pl, u0, u1, v0, v1 } = list[k]
+        let facing = false,
+          a0 = Infinity,
+          a1 = -Infinity,
+          b0 = Infinity,
+          b1 = -Infinity
+        for (let j = t; j < t + 3; j++) {
+          const x = pos.getX(j),
+            y = pos.getY(j),
+            z = pos.getZ(j)
+          const nx = nor.getX(j),
+            ny = nor.getY(j),
+            nz = nor.getZ(j)
+          if (pl <= 2) facing ||= Math.abs(nx) > 0.15 && (pl === 0 || (pl === 1 ? x > -0.01 : x < 0.01))
+          else if (pl === 3) facing ||= ny > 0.15
+          else if (pl === 4) facing ||= nz < -0.15
+          else facing ||= nz > 0.15
+          const u = pl <= 2 ? z : Math.abs(x),
+            v = pl <= 2 || pl >= 4 ? y : z
+          a0 = Math.min(a0, u)
+          a1 = Math.max(a1, u)
+          b0 = Math.min(b0, v)
+          b1 = Math.max(b1, v)
+        }
+        // |x| over a triangle that crosses x = 0 reaches 0.
+        if (pl >= 3 && Math.min(pos.getX(t), pos.getX(t + 1), pos.getX(t + 2)) < 0 && Math.max(pos.getX(t), pos.getX(t + 1), pos.getX(t + 2)) > 0) a0 = 0
+        if (facing && a0 <= u1 && a1 >= u0 && b0 <= v1 && b1 >= v0) ids.push(k + 1)
+      }
+      // Most marks any triangle lists (7 on the slice vehicles); past PER_TRI the rest would be dropped.
+      most = Math.max(most, ids.length)
+      for (let j = t; j < t + 3; j++)
+        for (let q = 0; q < PER_TRI / 2; q++) out[j * 4 + q] = (ids[q * 2] ?? 0) + 32 * (ids[q * 2 + 1] ?? 0)
+    }
+    g.setAttribute('marks', new T.BufferAttribute(out, 4))
+    g.userData.marksPerTriangle = most
+    return g
+  }
+  return s
+}
+/** Street reflection helpers, shared by the vertex stage (medium) and the fragment stage (max). */
+const sky = /* glsl */ `
 float vmHash( float n ) { return fract( sin( n * 91.345 ) * 47453.5453 ); }
-float vmHash2( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
-float vmNoise( vec2 p ) {
-  vec2 i = floor( p ), f = fract( p );
-  f = f * f * ( 3.0 - 2.0 * f );
-  return mix( mix( vmHash2( i ), vmHash2( i + vec2( 1.0, 0.0 ) ), f.x ), mix( vmHash2( i + vec2( 0.0, 1.0 ) ), vmHash2( i + vec2( 1.0, 1.0 ) ), f.x ), f.y );
-}
-float vmSeg( vec2 p, vec2 a, vec2 b ) {
-  vec2 pa = p - a, ba = b - a;
-  return length( pa - ba * clamp( dot( pa, ba ) / dot( ba, ba ), 0.0, 1.0 ) );
-}
-float vmEdge( vec2 p, vec2 a, vec2 b ) { vec2 e = normalize( b - a ); return dot( p - a, vec2( e.y, -e.x ) ); }
-// Signed distance to a convex quad (counter-clockwise), corners rounded by r.
-float vmPoly( vec2 p, vec4 a, vec4 b, float r ) {
-  float e0 = vmEdge( p, a.xy, a.zw ), e1 = vmEdge( p, a.zw, b.xy ), e2 = vmEdge( p, b.xy, b.zw ), e3 = vmEdge( p, b.zw, a.xy );
-  float m = max( max( e0, e1 ), max( e2, e3 ) );
-  return m + r * log( exp( ( e0 - m ) / r ) + exp( ( e1 - m ) / r ) + exp( ( e2 - m ) / r ) + exp( ( e3 - m ) / r ) );
-}
 // Street reflected in paint and glass: warm horizon, blue zenith, a jagged band of buildings, dark ground.
 float vmOpen( vec3 r ) {
   float az = atan( r.z, r.x ) * 6.0, a0 = floor( az );
@@ -623,6 +703,47 @@ vec3 vmSky( vec3 r ) {
   return mix( vec3( 0.12, 0.115, 0.11 ), mix( town, sky, vmOpen( r ) ), smoothstep( -0.2, 0.02, r.y ) );
 }
 `
+const planes: Plane[] = ['side', 'right', 'left', 'top', 'front', 'rear']
+const kinds: Mark['kind'][] = ['line', 'fill', 'glass', 'plate']
+const glsl = /* glsl */ `
+#define VM_N ${MARKS}
+uniform vec4 vmA[VM_N];
+uniform vec4 vmB[VM_N];
+uniform vec4 vmC[VM_N];
+uniform vec4 vmWheel;
+uniform vec3 vmTrack;
+varying vec4 vSurf;
+varying vec3 vObjP;
+varying vec3 vObjN;
+varying vec2 vLoc;
+varying float vPart;
+varying vec4 vMarks;
+#ifdef VM_CHEAP
+varying vec4 vSky;
+#endif
+float vgPaint = 0.0, vgGlass = 0.0, vgAO = 1.0, vgGlow = 1.0, vgRough = -1.0, vgMetal = -1.0, vgK = 0.5;
+vec3 vgTint = vec3( 0.0 );
+` +
+  sky +
+  /* glsl */ `
+float vmHash2( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
+float vmNoise( vec2 p ) {
+  vec2 i = floor( p ), f = fract( p );
+  f = f * f * ( 3.0 - 2.0 * f );
+  return mix( mix( vmHash2( i ), vmHash2( i + vec2( 1.0, 0.0 ) ), f.x ), mix( vmHash2( i + vec2( 0.0, 1.0 ) ), vmHash2( i + vec2( 1.0, 1.0 ) ), f.x ), f.y );
+}
+float vmSeg( vec2 p, vec2 a, vec2 b ) {
+  vec2 pa = p - a, ba = b - a;
+  return length( pa - ba * clamp( dot( pa, ba ) / dot( ba, ba ), 0.0, 1.0 ) );
+}
+float vmEdge( vec2 p, vec2 a, vec2 b ) { vec2 e = normalize( b - a ); return dot( p - a, vec2( e.y, -e.x ) ); }
+// Signed distance to a convex quad (counter-clockwise), corners rounded by r: the rounded-box formula over the
+// two pairs of opposite edges (no exp or log).
+float vmPoly( vec2 p, vec4 a, vec4 b, float r ) {
+  vec2 e = vec2( max( vmEdge( p, a.zw, b.xy ), vmEdge( p, b.zw, a.xy ) ), max( vmEdge( p, a.xy, a.zw ), vmEdge( p, b.xy, b.zw ) ) ) + r;
+  return length( max( e, 0.0 ) ) + min( max( e.x, e.y ), 0.0 ) - r;
+}
+`
 const shade = /* glsl */ `
 {
   float part = floor( vPart + 0.5 );
@@ -633,9 +754,22 @@ const shade = /* glsl */ `
   vgPaint = part == 1.0 || part == 8.0 ? 1.0 : 0.0;
   vgGlass = part == 2.0 ? 1.0 : 0.0;
   float plate = 0.0, seal = 0.0;
-  for ( int i = 0; i < VM_N; i++ ) {
+  // Only the marks listed for this triangle (up to 8, packed two per float as a + 32 b, numbered from 1);
+  // screen derivatives are taken once, outside any branch.
+  vec3 fwP = fwidth( vObjP );
+  vec2 fwL = fwidth( vLoc );
+  vec4 ids = floor( vMarks + 0.5 );
+  // Lower body trim below the sill line (van): a level cut instead of whole hull quads.
+  float low = ( part == 1.0 ? 1.0 : 0.0 ) * ( 1.0 - smoothstep( vmTrack.z - fwP.y, vmTrack.z + fwP.y, vObjP.y ) );
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.0103, 0.0109, 0.0123 ), low );
+  vgPaint *= 1.0 - low;
+  if ( low > 0.5 ) { vgRough = 0.8; vgMetal = 0.0; }
+  for ( int k = 0; k < 8; k++ ) {
+    float pk = k < 2 ? ids.x : k < 4 ? ids.y : k < 6 ? ids.z : ids.w;
+    float id = k == 0 || k == 2 || k == 4 || k == 6 ? mod( pk, 32.0 ) : floor( pk / 32.0 );
+    if ( id < 0.5 ) break;
+    int i = int( id + 0.5 ) - 1;
     vec4 c = vmC[ i ];
-    if ( c.y < -0.5 ) break;
     int pl = int( c.x + 0.5 );
     vec2 p = vec2( abs( vObjP.x ), pl == 3 ? vObjP.z : vObjP.y );
     float on;
@@ -646,13 +780,14 @@ const shade = /* glsl */ `
     else if ( pl == 4 ) on = step( vObjN.z, -0.3 );
     else on = step( 0.3, vObjN.z );
     on *= bodyish;
+    float fw = max( pl <= 2 ? max( fwP.z, fwP.y ) : pl == 3 ? max( fwP.x, fwP.z ) : max( fwP.x, fwP.y ), 1e-4 );
     int kind = int( c.y + 0.5 );
     if ( kind == 0 ) {
-      float d = vmSeg( p, vmA[ i ].xy, vmA[ i ].zw ), fw = max( fwidth( d ), 1e-4 );
+      float d = vmSeg( p, vmA[ i ].xy, vmA[ i ].zw );
       float a = ( 1.0 - smoothstep( c.z - fw, c.z + fw, d ) ) * min( 1.0, 2.0 * c.z / fw ) * on;
       diffuseColor.rgb *= 1.0 - a * c.w;
     } else {
-      float d = vmPoly( p, vmA[ i ], vmB[ i ], max( c.z, 0.004 ) ), fw = max( fwidth( d ), 1e-4 );
+      float d = vmPoly( p, vmA[ i ], vmB[ i ], max( c.z, 0.004 ) );
       float a = ( 1.0 - smoothstep( -fw, fw, d ) ) * on;
       if ( kind == 1 ) {
         diffuseColor.rgb *= mix( 1.0, c.w, a );
@@ -673,7 +808,7 @@ const shade = /* glsl */ `
   // Wheel arches: inside the arch circle the flank shows the dark liner; ambient occlusion around it and low down.
   vec2 zy = vObjP.zy;
   float dw = min( length( zy - vec2( vmWheel.x, vmWheel.z - 0.05 ) ), length( zy - vec2( vmWheel.y, vmWheel.z - 0.05 ) ) );
-  float fa = max( fwidth( dw ), 1e-4 );
+  float fa = max( max( fwP.z, fwP.y ), 1e-4 );
   float flank = step( 0.3, an.x ) * step( vmTrack.x - vmTrack.y - 0.03, abs( vObjP.x ) ) * bodyish;
   float outer = step( vmTrack.x - vmTrack.y - 0.03, abs( vObjP.x ) ) * bodyish;
   float inArch = outer * ( 1.0 - smoothstep( vmWheel.w - fa, vmWheel.w + fa, dw ) ) * ( 1.0 - vgGlass );
@@ -682,7 +817,11 @@ const shade = /* glsl */ `
   vgAO = mix( 0.4, 1.0, smoothstep( 0.04, 0.62, vObjP.y ) );
   vgAO *= mix( 1.0, mix( 0.45, 1.0, smoothstep( vmWheel.w, vmWheel.w + 0.18, dw ) ), flank );
   // Road dirt on the sills and lower doors.
-  float nz = vmNoise( vObjP.zy * vec2( 7.0, 22.0 ) + vObjP.x );
+  #ifdef VM_CHEAP
+    float nz = 0.5;
+  #else
+    float nz = vmNoise( vObjP.zy * vec2( 7.0, 22.0 ) + vObjP.x );
+  #endif
   float dirt = ( 1.0 - smoothstep( 0.18, 0.62, vObjP.y + 0.1 * ( nz - 0.5 ) ) ) * bodyish * ( 1.0 - plate ) * ( 1.0 - vgGlass );
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.13, 0.11, 0.09 ), dirt * ( 0.25 + 0.3 * nz ) );
   vgPaint *= 1.0 - 0.7 * dirt;
@@ -705,7 +844,7 @@ const shade = /* glsl */ `
     float rr = length( q ), ang = atan( q.y, q.x );
     vec3 metal = diffuseColor.rgb;
     float sp = cos( 5.0 * ang + 0.3 );
-    float fs = max( fwidth( sp ), 1e-3 );
+    float fs = max( 5.0 * ( fwL.x + fwL.y ) / max( rr, 0.05 ), 1e-3 );
     float spoke = smoothstep( -fs, fs, sp - mix( 0.25, 0.62, smoothstep( 0.2, 0.55, rr ) ) );
     float lip = smoothstep( 0.57, 0.6, rr );
     float face = max( max( spoke, lip ), 1.0 - smoothstep( 0.17, 0.19, rr ) );
@@ -755,6 +894,8 @@ export function vehicleMaterial(look: Look, tier: Tier, glass = false) {
   const m = tier === 'max' ? new T.MeshPhysicalMaterial({ ...base, clearcoat: 0.8, clearcoatRoughness: 0.05 }) : new T.MeshStandardMaterial(base)
   const own = m as T.Material & { defines?: Record<string, string> }
   if (glass) own.defines = { ...own.defines, VM_GLASS: '' }
+  // Medium: street reflections per vertex and no per-pixel noise (max keeps them per pixel).
+  if (tier !== 'max') own.defines = { ...own.defines, VM_CHEAP: '' }
   const A: T.Vector4[] = [],
     B: T.Vector4[] = [],
     C: T.Vector4[] = []
@@ -784,13 +925,23 @@ export function vehicleMaterial(look: Look, tier: Tier, glass = false) {
       vmB: { value: B },
       vmC: { value: C },
       vmWheel: { value: new T.Vector4(w.z[0], w.z[1], w.y, w.arch) },
-      vmTrack: { value: new T.Vector2(w.x, w.half) },
+      vmTrack: { value: new T.Vector3(w.x, w.half, look.sill ?? -1) },
     })
     shader.uniforms.vmSpin = spin
     // Tyre and rim vertices (parts 3 and 4) turn about their axle: the x axis through the nearer wheel centre.
     shader.vertexShader =
-      'attribute vec4 surf;\nattribute vec4 cell;\nuniform vec4 vmWheel;\nuniform float vmSpin;\nvarying vec4 vSurf;\nvarying vec3 vObjP;\nvarying vec3 vObjN;\nvarying vec2 vLoc;\nvarying float vPart;\n' +
+      'attribute vec4 surf;\nattribute vec4 cell;\nattribute vec4 marks;\nuniform vec4 vmWheel;\nuniform float vmSpin;\nvarying vec4 vSurf;\nvarying vec3 vObjP;\nvarying vec3 vObjN;\nvarying vec2 vLoc;\nvarying float vPart;\nvarying vec4 vMarks;\n#ifdef VM_CHEAP\nvarying vec4 vSky;\n#endif\n' +
+      sky +
       shader.vertexShader
+        .replace(
+          '#include <project_vertex>',
+          `#include <project_vertex>
+          vMarks = marks;
+          #ifdef VM_CHEAP
+            vec3 vmR = inverseTransformDirection( reflect( normalize( mvPosition.xyz ), normalize( transformedNormal ) ), viewMatrix );
+            vSky = vec4( vmSky( vmR ), vmOpen( vmR ) );
+          #endif`,
+        )
         .replace(
           '#include <beginnormal_vertex>',
           `#include <beginnormal_vertex>
@@ -816,8 +967,12 @@ export function vehicleMaterial(look: Look, tier: Tier, glass = false) {
         '#include <aomap_fragment>',
         `#include <aomap_fragment>
         {
-          vec3 rw = inverseTransformDirection( reflect( -normalize( vViewPosition ), normal ), viewMatrix );
-          float street = mix( 1.0, vgAO, 0.8 ) * mix( 1.0, 0.3 + 0.7 * vmOpen( rw ), 0.85 * vgPaint );
+          #ifdef VM_CHEAP
+            float open = vSky.w;
+          #else
+            float open = vmOpen( inverseTransformDirection( reflect( -normalize( vViewPosition ), normal ), viewMatrix ) );
+          #endif
+          float street = mix( 1.0, vgAO, 0.8 ) * mix( 1.0, 0.3 + 0.7 * open, 0.85 * vgPaint );
           reflectedLight.indirectSpecular *= street;
           #ifdef USE_CLEARCOAT
             clearcoatSpecularIndirect *= street;
@@ -828,9 +983,12 @@ export function vehicleMaterial(look: Look, tier: Tier, glass = false) {
         '#include <opaque_fragment>',
         `{
           vec3 v = normalize( vViewPosition );
-          vec3 rw = inverseTransformDirection( reflect( -v, normal ), viewMatrix );
           float fr = 0.1 + 0.9 * pow( 1.0 - saturate( dot( normal, v ) ), 2.2 );
-          vec3 refl = vmSky( rw );
+          #ifdef VM_CHEAP
+            vec3 refl = vSky.rgb * 0.7;
+          #else
+            vec3 refl = vmSky( inverseTransformDirection( reflect( -v, normal ), viewMatrix ) );
+          #endif
           bool lens = floor( vPart + 0.5 ) == 2.0;
           vec3 tint = lens ? vgTint * 0.35 : vec3( 0.012, 0.014, 0.017 );
           #ifdef VM_GLASS
@@ -847,7 +1005,7 @@ export function vehicleMaterial(look: Look, tier: Tier, glass = false) {
         #include <opaque_fragment>`,
       )
   }
-  m.customProgramCacheKey = () => 'vehicle' + (glass ? '-glass' : '')
+  m.customProgramCacheKey = () => 'vehicle' + (glass ? '-glass' : '') + (tier === 'max' ? '' : '-cheap')
   return m
 }
 /** Soft footprint of a vehicle for its contact shadow: body outline, darker under the sills and each tyre. */
