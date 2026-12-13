@@ -15,6 +15,7 @@ import { chaserOutfit, grandmotherOutfit, human, runnerOutfit, stroll, womanOutf
 import { blobTexture, relight, stage, streetShade } from './light'
 import { benchAA, streetBench } from './street-bench'
 import { streetPacer } from './pace'
+import { addLoad, loadParam, loadSlots, planLoad, ratioParam, slowFrames } from './load'
 import { shapeMaterial } from './shape'
 import { footprint, sedan, underShadow, van, vanDoor, vanDoorPanel, vehicleMaterial, type Vehicle } from './vehicles'
 
@@ -47,6 +48,9 @@ export async function start() {
   const compare = params.get('dpr') === '1.25' && !params.has('bench')
   const cap = Math.min(devicePixelRatio, opts.pixelRatio, compare ? 1.25 : phone ? 1.5 : 2)
   const pace = streetPacer(cap, photo ? 1.25 : 1)
+  // Triangle load ladder (?load=<triangles>, optional ?ratio=<n> to pin the pixel ratio): see load.ts.
+  const load = loadParam(params)
+  const pinned = ratioParam(params, devicePixelRatio)
   const benchMode = params.has('bench')
   // The context fixes MSAA at creation. Keep smoothing on for silhouettes unless explicitly disabled.
   const msaa = benchMode ? benchAA(params) : params.get('aa') !== '0'
@@ -122,14 +126,16 @@ export async function start() {
     const look = photo ? shape.look : undefined
     const mat = look ? vehicleMaterial(look, tier) : paint
     const mesh = new T.Mesh(shape.build(), mat)
+    let glass: T.Mesh | undefined
     mesh.castShadow = mesh.receiveShadow = photo
     g.add(mesh, underShadow(look ? footprint(look, len, wid, bodyLen, bodyWid) : blob, len, wid))
     if (look && shape.glass) {
       const see = new T.Mesh(shape.glass.build(), vehicleMaterial(look, tier, true))
       see.castShadow = see.receiveShadow = true
       g.add(see)
+      glass = see
     }
-    return { g, mat, radius: look?.wheel.y ?? 1, triangles: shape.triangles + (shape.glass?.triangles ?? 0) }
+    return { g, mat, mesh, see: glass, radius: look?.wheel.y ?? 1, triangles: shape.triangles + (shape.glass?.triangles ?? 0) }
   }
   const vd = tier === 'max' ? 2 : detail
   const car = vehicle(sedan(photo, 0x8f1d22, vd), 5.3, 2.5, 4.4, 1.78)
@@ -177,7 +183,7 @@ export async function start() {
     camera.aspect = innerWidth / innerHeight
     camera.fov = camera.aspect < 0.7 ? 65 : 54
     camera.updateProjectionMatrix()
-    if (!benchMode) renderer.setPixelRatio(pace.ratio)
+    if (!benchMode) renderer.setPixelRatio(pinned ?? pace.ratio)
     renderer.setSize(innerWidth, innerHeight)
   }
   resize()
@@ -210,7 +216,7 @@ export async function start() {
   const stride = 'stride' in runner ? runner.stride(speed) : 4.7
   let at = d0
   // Protect the photo-tier silhouettes at 1.25x or higher on capable screens.
-  const auto = !benchMode && !params.has('debug') && params.get('auto') !== '0'
+  const auto = !benchMode && !params.has('debug') && params.get('auto') !== '0' && pinned === undefined
   let last = 0,
     shown = 0,
     began = 0
@@ -261,13 +267,33 @@ export async function start() {
       renderer.setPixelRatio(pace.ratio)
     }
     if (!bench && last) s.frames.push(now - last)
+    if (slowCount && last) slowCount.frame(now - last)
     if (s.frames.length > 240) s.frames.shift()
     last = now
     if (!bench && now - shown > 500) {
       shown = now
       const sorted = [...s.frames].sort((a, b) => a - b)
-      label.textContent = `${tier} · ${v} · ${pace.ratio.toFixed(2)}x · ${(sorted[sorted.length >> 1] ?? 0).toFixed(1)} ms · ${s.calls} calls · ${s.triangles} tris`
+      const ratio = (pinned ?? pace.ratio).toFixed(2)
+      label.textContent = `${tier} · ${v} · ${ratio}x · ${(sorted[sorted.length >> 1] ?? 0).toFixed(1)} ms · ${s.calls} calls · ${s.triangles} tris`
+      if (ladder && slowCount)
+        ladder.textContent = `load ${load} · ${tier} · ${s.triangles} tris · ${s.calls} calls\n${ratio}x${pinned ? ' pinned' : ''} · ${(sorted[sorted.length >> 1] ?? 0).toFixed(1)} ms · slow>20ms ${slowCount.count}/300`
     }
+  }
+  // Load ladder: measure the slice's own frame, then add vehicles up to the requested triangles (before prewarm).
+  let ladder: HTMLDivElement | undefined
+  let slowCount: ReturnType<typeof slowFrames> | undefined
+  if (load !== undefined) {
+    aim(0)
+    renderer.render(scene, camera)
+    const base = renderer.info.render.triangles
+    const slots = loadSlots(d0, zc)
+    const plan = planLoad(load, base, car.triangles, truck.triangles, slots.length)
+    addLoad(scene, plan, slots, { meshes: car.see ? [car.mesh, car.see] : [car.mesh], triangles: car.triangles }, { meshes: truck.see ? [truck.mesh, truck.see] : [truck.mesh], triangles: truck.triangles })
+    Object.assign(debug.stats, { load: { requested: load, base, ...plan } })
+    slowCount = slowFrames(300, 20)
+    ladder = document.createElement('div')
+    ladder.style.cssText = label.style.cssText + ';bottom:calc(max(14px,env(safe-area-inset-bottom)) + 28px);white-space:pre;text-align:center;font-size:11px;opacity:.9'
+    document.body.append(ladder)
   }
   // Compile every shader and upload every texture before the first frame, so nothing hitches when it first shows.
   aim(0)

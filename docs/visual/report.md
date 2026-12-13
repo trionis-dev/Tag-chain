@@ -19,7 +19,7 @@ Sunlight alone uses a 1 MiB R8 bake. Dry ground retains albedo texture and cool 
 | Paving | 2 → 2 | 79 → 61 |
 | Facades | 1 → 1 | 50 → 50 |
 ## Verification
-Clean install, type check, Vitest 86/86, build and budgets passed on the merged tree with the heroes in the game. No budget or timeout changed.
+Clean install, type check, Vitest 91/91, build and budgets passed on the merged tree with the heroes in the game. No budget or timeout changed.
 Heroes in the real game (medium, max): `src/visual/hero.ts`, `tests/hero.test.ts` (2 tests added, none changed). Retained growth after warmup 719.6 / 942.7 / 980.2 KB of 1024 (Lite / Medium / Max, SwiftShader): close to the limit. Phone check of the game itself is not done.
 Changed the combined street shader test to check dry sunlight and actor vertex sampling. Retired the water channel assertion.
 Changed the preview governor test to check late windows and the clarity floor. The continuous governor test remains.

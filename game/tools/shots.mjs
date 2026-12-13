@@ -8,6 +8,7 @@
 // With "lookdev" as the third argument it captures the look-dev slice of the visual overhaul (?lookdev, phone size,
 // every tier): the run camera, its orbit and a close view of each subject; files <outDir>/<tier>-slice-*.jpg, and
 // the draw calls and triangles of each capture are printed.
+// With "load" as the third argument it captures the triangle load ladder (?lookdev&load=, see the block below).
 // Needs Playwright with Chromium (not a project dependency). Uses the ?debug hooks from src/debug.ts.
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
@@ -79,6 +80,35 @@ if (lookdev) {
     console.log(tier, 'SwiftShader at 2x, not a phone: frame ms', JSON.stringify(ms))
     await page.close()
   }
+  await browser.close()
+  await server.close()
+  process.exit(0)
+}
+if (process.argv[4] === 'load') {
+  // Triangle load ladder of the look-dev slice: run view per tier and load (fifth argument, default 45000,150000);
+  // files <outDir>/<tier>-load-<n>.jpg; prints the plan, calls, triangles and SwiftShader frame ms (not a phone).
+  for (const tier of tiers)
+    for (const load of (process.argv[5] ?? '45000,150000').split(',')) {
+      const page = await browser.newPage({ viewport: viewports[0], deviceScaleFactor: 2, locale: 'en-GB' })
+      page.on('pageerror', (e) => console.error(e.message))
+      await page.goto(base + '?lookdev&view=run&tier=' + tier + '&load=' + load + '&debug')
+      await page.waitForFunction((t) => window.tagChain?.stats.section === 'lookdev' && window.tagChain.stats.tier === t, tier, { timeout: 90000 })
+      const stats = await page.evaluate(async () => {
+        Object.assign(window.tagChain, { view: 'run', angle: 0, tick: 0 })
+        const f = window.tagChain.stats.frames
+        for (let i = 0; i < 10; i++) await new Promise(requestAnimationFrame)
+        f.length = 0
+        for (let i = 0; i < 60; i++) await new Promise(requestAnimationFrame)
+        await new Promise((r) => setTimeout(r, 600))
+        await new Promise(requestAnimationFrame)
+        const s = f.slice().sort((a, b) => a - b)
+        const { calls, triangles, load } = window.tagChain.stats
+        return { calls, triangles, load, median: s[s.length >> 1], p95: s[Math.floor(s.length * 0.95)] }
+      })
+      await page.screenshot({ path: join(out, tier + '-load-' + load + '.jpg'), quality: 82, timeout: 180000 })
+      console.log(tier, 'load', load, JSON.stringify(stats), '(frame ms: SwiftShader at 2x, not a phone)')
+      await page.close()
+    }
   await browser.close()
   await server.close()
   process.exit(0)
