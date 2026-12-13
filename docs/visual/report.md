@@ -17,6 +17,7 @@ Run node tools/street-cost.mjs in game with Playwright and cpp. Compare with the
 | Pavement | 5 → 2 | 288 → 79 |
 The old ground programs shared one shader cache key. The new programs separate road, paving and reflection modes.
 ## Checks
+**Blocked on Max retained memory.** After GC from run 5 to 50, Lite / Medium / Max grew by 607.2 / 681.2 / 1193.1 KB against 1024 KB. Regular gameplay, no look-dev, cause unverified. Local SwiftShader p95 was 601.6 / 622.6 / 852.9 ms (informational).
 Clean install, type check and production build passed. Vitest 82/82 across nine files with one worker. Five tests timed out on the parallel run. The same 5 s limit applied to both runs.
 Static budgets passed. Package KB Lite / Medium / Max = 162.7 / 2914.4 / 2914.4. Decoded textures KB = 1024 / 114705.3 / 114705.3. Allow another 4 MiB for the bake and about 1.4 MiB for the generated uniform pattern.
 The continuous governor remains available. Only the street preview locks after 180 eligible frames.
