@@ -57,7 +57,7 @@ verification_commands:
 ### Forbidden Actions (Automatic `REJECT` + `REVERT`)
 - `MUST NOT` modify `game/src/simulation.ts` (fixed `60 Hz` deterministic simulation; zero `Date.now`; zero `Math.random`; recordings store inputs only). Visuals read simulation output state only.
 - `MUST NOT` weaken or edit budgets, `game/tools/budget.mjs` thresholds, test assertions, `package.json` scripts, or recording schemas. The only exception is a limit changed on the owner's explicit word, with one report line (old value, new value, why), as root `AGENTS.md` section 4 requires.
-- `MUST NOT` include owner personal data, AI model identifiers, real brand names, logos, police emblems, or banknote designs in code, comments, commits, PRs, or docs. Only the small blue-yellow sleeve patch on `chaser` is permitted.
+- `MUST NOT` include owner personal data, model identifiers, real brand names, logos, police emblems, or banknote designs in code, comments, commits, PRs, or docs. Only the small blue-yellow sleeve patch on `chaser` is permitted.
 - `MUST` use canonical terminology only: `recording`, `opponent`, `runner`, `chaser`, `chain`, `cash`, `bundle`, `bribe`, `wallet`. `MUST NOT` use `"ghost"` or `"coin"`.
 - `MUST NOT` ship raw sources from `game/assets-src/`. Shipped assets `MUST` be converted to `WebP`/`AVIF` and registered in `game/ASSETS.md`.
 - `MUST` work on a dedicated branch (`feat|fix|chore/tNN-slug`) and open a **Draft PR**. The existing `visual-overhaul` branch keeps its name. `MUST NOT` merge without explicit `"go"` from the owner.

@@ -1,6 +1,6 @@
-# Skin upgrade prompt: photographic look, tiny payload (Opus 5.5, medium effort)
+# Skin upgrade prompt: photographic look, tiny payload
 
-Run after the v1 patch (`prompts/patch-v1-opus-5.5.md`) is merged. Branch from `main`.
+Run after the v1 patch (`prompts/patch-v1.md`) is merged. Branch from `main`.
 
 Scope note: "photorealistic" and "super light" pull in opposite directions. This prompt targets a **photographic look** (real textures, believable light, colour grade) on **low-poly geometry**, not film-grade geometry. The current flat-colour look is kept as the "lite" tier, so slow devices lose nothing.
 

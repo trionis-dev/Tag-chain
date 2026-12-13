@@ -7,10 +7,8 @@
     "^git@github\\.com$",
     "@example\\.(com|org|net)$"
   ],
-  "allowedEmailSha256": ["e8bcc9a17cd5ae033ef97e8e24b2e374b412990ffeb3e910c28760fd8ea34513"],
-  "legacyModelPathSha256": [
-    "f6f245e290777a3d36132ca0b7f0b0598fbebb4c67770d633fadb5fdc3e80913",
-    "505ffc706c98f582a113180902f18deaf2d281ffe4b0508907d5febf0886fe03",
-    "611bf1b2c67bc2d46a1d93077f1b10b14a0607557978a020682bb323fd5b58ea"
-  ]
+  "allowedEmailSha256": [
+    "e8bcc9a17cd5ae033ef97e8e24b2e374b412990ffeb3e910c28760fd8ea34513"
+  ],
+  "legacyModelPathSha256": []
 }

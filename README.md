@@ -13,8 +13,8 @@ Every finished run is saved and becomes the opponent of a later run, forming a *
 |------|---------|
 | `docs/concept.md` | Game rules, terminology, roadmap |
 | `docs/acceptance.md` | Delivery checklist the MVP must pass |
-| `prompts/mvp-astra-6.3.md` | The prompt used to generate the MVP |
-| `prompts/patch-v1-opus-5.5.md` | Audit-then-patch prompt for the first version |
+| `prompts/mvp.md` | The prompt used to generate the MVP |
+| `prompts/patch-v1.md` | Audit-then-patch prompt for the first version |
 | `docs/patch-v1-report.md` | Audit report template filled in before patching |
 | `game/` | The gameplay v2 project: TypeScript, Vite, three.js |
 | [Gameplay v2](docs/v2/report.md) | Balance, tests, budgets and camera evidence |
@@ -23,8 +23,8 @@ Every finished run is saved and becomes the opponent of a later run, forming a *
 
 ## How delivery works
 
-1. Run the prompt in `prompts/mvp-astra-6.3.md` with the model.
-2. Save every returned file under `game/`, using the paths the model gives
+1. Run the prompt in `prompts/mvp.md`.
+2. Save every returned file under `game/`, using the paths it gives
    (`game/package.json`, `game/src/...`, `game/README.md`).
 3. Open a pull request. CI installs, tests and builds `game/`.
 4. Walk through `docs/acceptance.md` and tick each item in the PR description.
