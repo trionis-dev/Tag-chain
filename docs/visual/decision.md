@@ -54,6 +54,8 @@ The owner's audit of the MakeHuman pass: anatomy better, motion not approved (fe
 
 Owner's word after the motion pass: "the run is okay"; the quality planned for Max becomes Medium, and Max is built for strong phones on a good connection. New limits in `game/tools/budget.mjs`: Medium 45,000 triangles, 80 calls, 3 MB package, 192 MB decoded textures; Max 150,000, 150, 12 MB, 512 MB; Max-tier characters 6 MB, hero atlas 4096 px. Lite and the first frame stay.
 
+Limit change on the owner's word (2026-12-14): Medium scene triangles 45,000 -> 60,000 in `game/tools/budget.mjs`; Max unchanged at 150,000; calls unchanged. Why: the owner's rule is that the test phone (2019 mid-range, Snapdragon 660 class) should only just hold Medium. Measured on that phone with the look-dev load ladder (`?lookdev&tier=medium&view=run&load=N`, frame ms, slow frames of 300, pixel ratio): 45,434 tris 16.7 ms 13 1.50x; 60,224 tris 16.7 ms 18 1.25x; 88,486 tris 16.7 ms 84 1.25x; 116,780 tris 33.2 ms 149; 150,422 tris 33.3 ms 185. Battery was at 12 to 14%, and the added cars are instanced copies (2 draw calls), so real traffic of mixed types costs more calls.
+
 - Clothes: the stock MakeHuman set stays the base; cap, hood, pockets and similar details are built in the converter. No community assets (no approved licence needed).
 - Smoothness first: a `?bench` mode gives the owner a frame-time table from a real phone; the shadow map is kept or replaced by contact shadows on that number, not on SwiftShader.
 - Risk: 512 MB of decoded textures may be refused by phone browsers; Max content is added in steps and measured.

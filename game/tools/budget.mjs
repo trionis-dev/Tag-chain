@@ -141,7 +141,7 @@ check('Normal maps', normals, limits.normals, 'count')
 
 const profiles = {
   lite: [0.5, 1, 64, 150, 15000, 30, 30],
-  medium: [0.7, 3, 192, 256, 45000, 80, 60],
+  medium: [0.7, 3, 192, 256, 60000, 80, 60],
   max: [1, 12, 512, 640, 150000, 150, 60],
 }
 for (const [tier, [first, whole, decoded]] of Object.entries(profiles)) {

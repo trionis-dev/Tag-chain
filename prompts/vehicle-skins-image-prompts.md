@@ -21,7 +21,7 @@ wrapped around a box. This is what keeps 34 types inside the budgets.
 | Medium | Lofted body, painted panel gaps, lamps, dark glass, sky reflection | one shared 1024 px detail atlas, about 120 KB | up to 1,500 (today: sedan 1,320, van 1,200) |
 | Max | Same body, see-through glass with a simple interior, round lamps, mirrors, wheel detail | one shared 2048 px detail atlas, up to 1 MB | up to 4,000 |
 
-Scene limits that do not move: medium 45,000 triangles, 80 draw calls, 3 MB package (2,915 KB already used), 192 MB
+Scene limits: medium 60,000 triangles, 80 draw calls, 3 MB package (2,915 KB already used), 192 MB
 decoded textures; max 150,000 triangles, 150 calls, 12 MB, 512 MB. All vehicles of a tier share one material and one
 atlas, so 34 types cost no extra draw calls.
 
