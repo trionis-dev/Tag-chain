@@ -3,7 +3,7 @@
 // - an author or committer email in the last N commits of HEAD that is neither a no-reply form nor an
 //   allowed project address (check-privacy.allow.json, stored as sha256);
 // - a raw email address in any tracked text file, with the same allow list (example.* domains are placeholders);
-// - an AI model or vendor name in the path of a tracked file that is not a listed legacy path.
+// - a model or vendor name in the path of a tracked file that is not a listed legacy path.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'

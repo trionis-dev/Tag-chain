@@ -16,7 +16,7 @@ You are welcome here. Playing the game and telling us what felt good or bad is a
 4. Sign off your commits (`git commit -s`) or write `I agree to the Contributor Agreement` on the pull request.
 5. Open a pull request and describe what you changed and how you checked it, with a screenshot if it changes what the player sees.
 
-## If you are an AI agent or work from a fork
+## If you are an automated agent or work from a fork
 
 - Read `AGENTS.md` first; sections 3 (evidence), 4 (gates) and 7 (outside work) apply to you.
 - Screenshots must be real captures made with `game/tools/shots.mjs`; generated or edited pictures are not accepted as evidence.

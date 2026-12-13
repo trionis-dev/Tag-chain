@@ -1,6 +1,6 @@
-# Gameplay v2 prompt (Astra 6.3, medium effort)
+# Gameplay v2 prompt
 
-Paste everything inside the block below into the model. The skin work (PR #8) is on `main`; this prompt builds on it. Same content as `prompts/gameplay-v2-opus-5.5.md`, arranged as outcome, constraints, acceptance, delivery, as in `prompts/mvp-astra-6.3.md`. The plan is in `docs/gameplay-v2-plan.md`. Version 3 (routes) is a separate later task; do not build it.
+Give everything inside the block below to the executor. The skin work (PR #8) is on `main`; this prompt builds on it. Same content as `prompts/gameplay-v2-long.md`, arranged as outcome, constraints, acceptance, delivery, as in `prompts/mvp.md`. The plan is in `docs/gameplay-v2-plan.md`. Version 3 (routes) is a separate later task; do not build it.
 
 ```
 Change the gameplay of "Tag Chain" in the repository trionis-dev/Tag-chain, branch main (browser endless runner in `game/`: TypeScript strict, Vite, three.js, Vitest). The reader is the repository owner, who will play the result on a phone and read the diff. Read first: `docs/concept.md`, `docs/acceptance.md`, `game/README.md`, `game/ASSETS.md`, and the code in `game/src` and `game/tests`. Terminology: recording, opponent, runner, chaser, chain, and no other name for the opponent. Never write "coin" in code, UI or docs after this change.
@@ -29,5 +29,5 @@ Change the gameplay of "Tag Chain" in the repository trionis-dev/Tag-chain, bran
 - No "ghost" wording anywhere.
 
 # DELIVERY
-Work on a new branch `astra-gameplay-v2` from `main` and open a DRAFT pull request against `main`; do not merge and do not touch other branches. If you cannot push, output every changed or new file in full as `### path` plus one code block, and list deleted files. The report (max 40 lines): what changed, the answer on why the orbit was invisible, balance numbers and the run length you chose, test list with changed tests explained, budget numbers, assumptions (max 10 lines), what is not verified (60 fps on a real phone).
+Work on a new branch of PR #11 from `main` and open a DRAFT pull request against `main`; do not merge and do not touch other branches. If you cannot push, output every changed or new file in full as `### path` plus one code block, and list deleted files. The report (max 40 lines): what changed, the answer on why the orbit was invisible, balance numbers and the run length you chose, test list with changed tests explained, budget numbers, assumptions (max 10 lines), what is not verified (60 fps on a real phone).
 ```

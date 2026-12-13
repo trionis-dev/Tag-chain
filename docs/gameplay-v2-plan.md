@@ -1,6 +1,6 @@
 # Gameplay v2: plan
 
-Status: plan only. Implementation is not started and not scheduled. Prompt for the implementer: `prompts/gameplay-v2-opus-5.5.md`. Image prompts and sources: `prompts/gameplay-v2-image-prompts.md`, `game/assets-src/gameplay-v2/`.
+Status: plan only. Implementation is not started and not scheduled. Prompt for the implementer: `prompts/gameplay-v2-long.md`. Image prompts and sources: `prompts/gameplay-v2-image-prompts.md`, `game/assets-src/gameplay-v2/`.
 
 ## Goal
 Make the run about reading people, not clearing objects: pick up cash, dodge plain-clothes officers who block the street, get help from grandmothers, and buy a second chance when caught. Make the 360-degree slow-motion orbit show up reliably.
@@ -71,7 +71,7 @@ Art: `game/assets-src/gameplay-v2/` holds all atlases and references. Real-photo
 | Orbit becomes noise | Cooldown, only on four triggers |
 | Old recordings break | Version 2, v1 skipped, nothing deleted |
 | Budget overrun by people art | Atlas the characters, instance crowds, lite tier gets flat shapes |
-| Two Opus tasks conflict | Strict order: skin merged first |
+| Two tasks conflict | Strict order: skin merged first |
 
 ## Order of work
 Skin PR #8 merged, then gameplay v2 PR, then a phone test by the owner.

@@ -1,4 +1,4 @@
-# Cinematic heroes: film-quality runner and chaser (for the strongest available model, high effort)
+# Cinematic heroes: film-quality runner and chaser
 
 Run after gameplay v3 is merged to `main` and the phone and Telegram frame test (see `docs/roadmap.md`) has real numbers. Owner decision: the two heroes get a real 3D model made by the agent, rendered offline to film quality and shipped as a "Cinematic" quality tier. Everything else keeps the existing tiers.
 
