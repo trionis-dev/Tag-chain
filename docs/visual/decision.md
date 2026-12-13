@@ -58,3 +58,15 @@ Owner's word after the motion pass: "the run is okay"; the quality planned for M
 - Smoothness first: a `?bench` mode gives the owner a frame-time table from a real phone; the shadow map is kept or replaced by contact shadows on that number, not on SwiftShader.
 - Risk: 512 MB of decoded textures may be refused by phone browsers; Max content is added in steps and measured.
 - Not used from the research note: segment road and sprite stacks (the game is already real 3D).
+
+## Street pixel cost
+Baseline c63178c includes main. Measure the run view at fixed resolution, isolate each cost and keep character work separate. Phone validation remains open.
+
+The original lateral sun slope of 0.34 puts the shadow of a 20 m roof just 6.8 m across the 17 m street. Use 0.92 (18.4 m reach) and aim more across the street to keep the crossing lit. The opposite row is sampled at facade corners, so the boundary there softens across a quad. Use the same light for the ground and cast. A second wall shadow atlas would add a texture read per facade pixel. The ground uses a reflected sky gradient, with wet coverage in the green channel of the existing sunlight bake. This trades fine normal highlights for two texture fetches. The paving albedo itself contains high contrast dots. A minimum mip level of 1.7 suppresses them without modifying the source image.
+
+At 390 × 780, 1.25× with 4-sample AA stores about 1.90 million coverage samples versus 0.68 million at 1.5× single-sample. This is a bandwidth estimate, not the fragment invocation count. Use single-sample on Medium pending the paired phone measurement. Max retains AA. The player can compare using `&aa=1`. No new art or data collection. Gameplay and recordings are independent of this decision.
+
+### Streaming design only
+Option A would redraw one moving 128 m square on every transition. RGBA8 at 1024² costs 4 MiB plus depth. It reprocesses the visible street at the moment of crossing and can shift the puddles. Option B keeps three 128 m tiles, previous, current and ahead. Each uses 256 × 1024 texels over a 32 × 128 m corridor, preserving 12.5 cm spacing. Allow 4 texels of overlap per edge for filtering, or about 3.12 MiB total at RGBA8. Budget a shared 2048² temporary depth map at up to 16 MiB and a reusable tile depth buffer at about 1.04 MiB. A wide junction can use 512 columns for about one extra MiB.
+
+Choose B. Key by route set, segment, neighbours, theme and sun. Include adjacent geometry out to the maximum projected roof length (about 40 m here). Evaluate water in continuous path coordinates with identical border samples. Prebuild the next tile after the route is known, splitting the depth and receiver passes over spare frames. At the seam rotate texture references and local transforms, with zero new allocation or bake draws on the transition frame. Each new straight tile costs one static caster pass and about 272k receiver texels. Milliseconds remain unmeasured. Keep the last valid overlap and contact patches if preparation falls behind. Curves need their own local projection and seam tests before gameplay adoption.

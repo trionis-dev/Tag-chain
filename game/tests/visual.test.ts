@@ -396,3 +396,13 @@ it('the resolution governor steps down on slow frames, never below 1x, never bac
   for (let i = 0; i < 900; i++) low.frame(40)
   expect(low.ratio).toBe(0.75)
 })
+
+it('locks the initial resolution after two windows even if late frames slow down', async () => {
+  const { streetPacer } = await import('../src/visual/pace')
+  for (const first of [16, 34]) {
+    const p = streetPacer(1.5)
+    for (let i = 0; i < 180; i++) p.frame(i < 90 ? first : 16)
+    for (let i = 0; i < 720; i++) expect(p.frame(34)).toBe(0)
+    expect(p.ratio).toBe(first === 16 ? 1.5 : 1.25)
+  }
+})

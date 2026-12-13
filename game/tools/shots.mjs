@@ -63,7 +63,7 @@ if (lookdev) {
         for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame)
         return { calls: window.tagChain.stats.calls, triangles: window.tagChain.stats.triangles }
       }, { view, angle: (deg * Math.PI) / 180, tick })
-      await page.screenshot({ path: join(out, tier + '-slice-' + name + '.jpg'), quality: 82 })
+      await page.screenshot({ path: join(out, tier + '-slice-' + name + '.jpg'), quality: 82, timeout: 180000 })
       console.log(tier, name, JSON.stringify(stats))
     }
     // Frame time of the run view on this renderer (headless software rendering at 2x: not a phone).

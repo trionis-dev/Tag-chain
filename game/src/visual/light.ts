@@ -1,11 +1,12 @@
 import * as T from 'three'
+import { shade, receiver, facade, ground } from './street'
 import type { StreetLook, Tier } from '../look'
 import { environment, skyDome, skyline } from '../skins/atmosphere'
 
 /** Late afternoon after rain: warm low sun from ahead-left, cool sky fill, warm haze. */
 export const mood = {
   /** Direction towards the sun. */
-  sun: new T.Vector3(-0.17, 0.5, -0.85).normalize(),
+  sun: new T.Vector3(-0.46, 0.5, -0.33).normalize(),
   sunColor: 0xffe0b4,
   haze: 0xe9d6c0,
   skyFill: 0xe2e4ea,
@@ -33,10 +34,6 @@ export function installGrade() {
     }`,
   )
 }
-const white = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
-white.needsUpdate = true
-/** Baked street shade shared by the ground materials: the map and its box (centre x, centre z, 1 / size). */
-const shade = { map: { value: white as T.Texture }, box: { value: new T.Vector3(0, 0, 0) } }
 let fastShadow = false
 /**
  * Replace three's one-tap shadow lookup with four taps blended by position inside the texel: smooth edges for
@@ -100,8 +97,7 @@ export function stage(scene: T.Scene, renderer: T.WebGLRenderer, tier: Tier, sky
     installGrade()
     renderer.toneMapping = T.CustomToneMapping
     renderer.toneMappingExposure = 1.0
-    renderer.shadowMap.enabled = true
-    // The shadow map is drawn once by bake() and then switched off; ?shadow=map in the slice keeps it live to compare.
+    renderer.shadowMap.enabled = false
     shadowFilter(renderer, scene, false)
     sun.castShadow = true
     const size = tier === 'max' ? 2048 : 1024
@@ -119,7 +115,9 @@ export function stage(scene: T.Scene, renderer: T.WebGLRenderer, tier: Tier, sky
     env = environment(renderer, pale, mood.sun.clone().multiplyScalar(12))
     scene.environment = env.texture
     scene.fog = new T.FogExp2(mood.haze, 0.011)
-    extras.push(skyDome(sky))
+    const dome = skyDome(sky)
+    dome.renderOrder = 100
+    extras.push(dome)
     if (skyMap) extras.push(skyline(skyMap))
     scene.add(...extras)
   } else {
@@ -156,12 +154,17 @@ export function stage(scene: T.Scene, renderer: T.WebGLRenderer, tier: Tier, sky
       top.position.set(x, 10, z)
       top.up.set(0, 0, -1)
       top.lookAt(x, 0, z)
-      const only = new T.ShadowMaterial({ opacity: 1 })
-      const before = { fog: scene.fog, background: scene.background, color: renderer.getClearColor(new T.Color()), alpha: renderer.getClearAlpha() }
+      const only = receiver(x, z, size)
+      const before = {
+        fog: scene.fog,
+        background: scene.background,
+        color: renderer.getClearColor(new T.Color()),
+        alpha: renderer.getClearAlpha(),
+      }
       scene.fog = null
       scene.background = null
       scene.overrideMaterial = only
-      renderer.setClearColor(0xffffff, 1)
+      renderer.setClearColor(0xff0000, 1)
       renderer.setRenderTarget(target)
       renderer.clear()
       renderer.render(scene, top)
@@ -181,60 +184,24 @@ export function stage(scene: T.Scene, renderer: T.WebGLRenderer, tier: Tier, sky
     },
     dispose() {
       bakedTarget?.dispose()
-      if (baked) shade.map.value = white
+      if (baked) shade.reset()
       env?.dispose()
       sun.shadow.map?.dispose()
     },
   }
 }
-const noise = `
-  float wetHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
-  float wetNoise( vec2 p ) {
-    vec2 i = floor( p ), f = fract( p );
-    f = f * f * ( 3.0 - 2.0 * f );
-    return mix( mix( wetHash( i ), wetHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( wetHash( i + vec2( 0.0, 1.0 ) ), wetHash( i + vec2( 1.0, 1.0 ) ), f.x ), f.y );
-  }`
-/** Wet ground: damp everywhere, mirror-like in puddles placed by world-space noise; darker where wetter. */
-export function wetMaterial(map: T.Texture | null, normal: T.Texture | null, damp: number, puddles: number) {
-  const m = new T.MeshStandardMaterial({ map, normalMap: normal, vertexColors: true, side: T.DoubleSide, roughness: 1, metalness: 0, envMapIntensity: 0.9 })
-  if (normal) m.normalScale.set(0.16, 0.16)
-  m.onBeforeCompile = (shader) => {
-    shader.uniforms.shadeMap = shade.map
-    shader.uniforms.shadeBox = shade.box
-    shader.vertexShader = 'varying vec2 vWet;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvWet = ( modelMatrix * vec4( transformed, 1.0 ) ).xz;')
-    shader.fragmentShader =
-      'varying vec2 vWet;\nuniform sampler2D shadeMap;\nuniform vec3 shadeBox;\n' +
-      noise +
-      '\n' +
-      shader.fragmentShader
-        .replace(
-          '#include <map_fragment>',
-          `#include <map_fragment>
-          float wet = smoothstep( 0.57, 0.61, wetNoise( vWet * 0.33 ) * 0.7 + wetNoise( vWet * 1.4 ) * 0.3 ) * ${puddles.toFixed(2)};
-          diffuseColor.rgb *= mix( ${(1 - 0.45 * damp).toFixed(2)}, 0.3, wet );`,
-        )
-        .replace(
-          '#include <lights_fragment_end>',
-          `#include <lights_fragment_end>
-          float sunlit = texture2D( shadeMap, vec2( 0.5 + ( vWet.x - shadeBox.x ) * shadeBox.z, 0.5 - ( vWet.y - shadeBox.y ) * shadeBox.z ) ).r;
-          reflectedLight.directDiffuse *= sunlit;
-          reflectedLight.directSpecular *= sunlit;`,
-        )
-        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = mix( ${(0.92 - 0.22 * damp).toFixed(2)}, 0.05, wet );`)
-  }
-  return m
-}
 /**
  * Swap the unlit v3 street materials for lit ones so the street takes the sun, the shadow map and the wet
- * look: asphalt and paving become wet PBR ground, facades and painted pieces become Lambert. Photo tiers only.
+ * look: asphalt and paving share a bake, facade vertices carry their own light. Photo tiers only.
  */
 export function relight(scene: T.Scene, look: StreetLook) {
+  for (const tex of [look.asphalt, look.paving, look.facades]) if (tex) tex.anisotropy = 4
   const made = new Map<T.Material, T.Material>()
   const swap = (old: T.Material & { map?: T.Texture | null }) => {
     if (made.has(old)) return made.get(old)!
     let next: T.Material
-    if (old.map && old.map === look.asphalt) next = wetMaterial(old.map, look.normal ?? null, 1, 1)
-    else if (old.map && old.map === look.paving) next = wetMaterial(old.map, look.tiles ?? null, 0.7, 0.45)
+    if (old.map && old.map === look.asphalt) next = ground(old.map, false)
+    else if (old.map && old.map === look.paving) next = ground(old.map, true)
     else next = new T.MeshLambertMaterial({ map: old.map ?? null, vertexColors: true, side: T.DoubleSide })
     made.set(old, next)
     return next
@@ -244,7 +211,10 @@ export function relight(scene: T.Scene, look: StreetLook) {
     const m = node.material as T.Material & { map?: T.Texture | null }
     if (node instanceof T.InstancedMesh) node.castShadow = node.receiveShadow = true
     else if (m instanceof T.MeshBasicMaterial && m.vertexColors && !m.transparent) {
-      node.material = swap(m)
+      if (m.map && m.map === look.facades) {
+        node.material = facade(node.geometry, m.map, mood.sun)
+        made.set(m, node.material)
+      } else node.material = swap(m)
       node.receiveShadow = true
       node.castShadow = !!m.map && m.map === look.facades
     } else if (m instanceof T.MeshPhongMaterial || (m instanceof T.MeshLambertMaterial && m.vertexColors)) {
@@ -254,3 +224,6 @@ export function relight(scene: T.Scene, look: StreetLook) {
   })
   return () => made.forEach((m) => m.dispose())
 }
+
+/** Attach the baked street light without changing character or vehicle materials at source. */
+export { streetShade } from './street'
