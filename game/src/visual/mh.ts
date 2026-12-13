@@ -26,6 +26,11 @@ export interface HumanHeader {
   height: number
   /** The heroes carry a second, richer index list for the max tier over the same vertices. */
   detail?: { indices: number; opaque: number }
+  /**
+   * Cloth printed at load with the generated pixel pattern: atlas rectangles [u0, v0, u1, v1, sx, sy], uv times
+   * (sx, sy) giving pattern tiles. Inside them the atlas holds only the shading (grey 128 = unchanged pattern).
+   */
+  pattern?: number[][]
 }
 /** Split a .bin into its header and typed arrays. Pure, so it runs in tests. */
 export function decode(buffer: ArrayBuffer) {
@@ -63,10 +68,30 @@ export function decode(buffer: ArrayBuffer) {
  * light from the alpha of the colour atlas (opaque parts only), cloth sheen where the surface is rough. Files
  * without these channels (the crowd) keep a uniform roughness.
  */
-function surface(m: T.MeshStandardMaterial, baked: boolean, occlusion: boolean) {
+function surface(m: T.MeshStandardMaterial, baked: boolean, occlusion: boolean, pattern?: number[][]) {
   if (!baked) return m
   m.roughness = 1
+  const print = pattern && pattern.length === 2 ? camo() : null
   m.onBeforeCompile = (s) => {
+    if (print) {
+      const [a, b] = pattern!
+      s.uniforms.camoMap = { value: print }
+      s.uniforms.camoR0 = { value: new T.Vector4(a[0], a[1], a[2], a[3]) }
+      s.uniforms.camoR1 = { value: new T.Vector4(b[0], b[1], b[2], b[3]) }
+      s.uniforms.camoS = { value: new T.Vector4(a[4], a[5], b[4], b[5]) }
+      // One extra texture read: the pattern tile, multiplied by the baked shading (grey 128 = 0.2158 linear).
+      s.fragmentShader = 'uniform sampler2D camoMap;\nuniform vec4 camoR0, camoR1, camoS;\n' + s.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        {
+          vec2 u = vMapUv;
+          float i0 = step( camoR0.x, u.x ) * step( u.x, camoR0.z ) * step( camoR0.y, u.y ) * step( u.y, camoR0.w );
+          float i1 = step( camoR1.x, u.x ) * step( u.x, camoR1.z ) * step( camoR1.y, u.y ) * step( u.y, camoR1.w );
+          vec3 cloth = texture2D( camoMap, u * mix( camoS.xy, camoS.zw, i1 ) ).rgb;
+          diffuseColor.rgb *= mix( vec3( 1.0 ), cloth * 4.634, max( i0, i1 ) );
+        }`,
+      )
+    }
     s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * texture2D( normalMap, vNormalMapUv ).a;')
     s.fragmentShader = s.fragmentShader.replace(
       '#include <lights_physical_fragment>',
@@ -83,8 +108,95 @@ function surface(m: T.MeshStandardMaterial, baked: boolean, occlusion: boolean) 
         #endif`,
       )
   }
-  m.customProgramCacheKey = () => 'tc-human-' + occlusion
+  m.customProgramCacheKey = () => 'tc-human-' + occlusion + (print ? '-print' : '')
   return m
+}
+
+/** Pixel-pattern tile: side in pattern pixels (one pixel is about 4.5 mm of cloth, two texels). */
+export const CAMO = 256
+let camoTile: T.DataTexture | null = null
+let camoUsers = 0
+/** Four tones in sRGB: sand (about 40%), tan, olive, grey-green. */
+const tones = [
+  [172, 160, 126],
+  [138, 120, 87],
+  [86, 93, 59],
+  [109, 116, 95],
+]
+/**
+ * An invented field pattern, made here (seeded, deterministic, tileable): clusters of square pixels from single
+ * pixels to stepped blotches of a few dozen, over a coarser structure. Built once, shared by every material.
+ * Pure function of its arguments, so it runs in tests.
+ */
+export function camoPixels(n = CAMO, seed = 17) {
+  const hash = (x: number, y: number, z: number) => {
+    let h = Math.imul(x | 0, 0x8da6b343) ^ Math.imul(y | 0, 0xd8163841) ^ Math.imul((z + seed) | 0, 0xcb1ab31f)
+    h = Math.imul(h ^ (h >>> 13), 0x5bd1e995)
+    return ((h ^ (h >>> 15)) >>> 0) / 4294967296
+  }
+  /** Value noise that wraps every n pixels; cell divides n. */
+  const noise = (x: number, y: number, cell: number, z: number) => {
+    const L = n / cell
+    const fx = x / cell,
+      fy = y / cell
+    const ix = Math.floor(fx),
+      iy = Math.floor(fy)
+    const tx = fx - ix,
+      ty = fy - iy
+    const sx = tx * tx * (3 - 2 * tx),
+      sy = ty * ty * (3 - 2 * ty)
+    const at = (i: number, j: number) => hash(((i % L) + L) % L, ((j % L) + L) % L, z)
+    const top = at(ix, iy) + (at(ix + 1, iy) - at(ix, iy)) * sx
+    const bottom = at(ix, iy + 1) + (at(ix + 1, iy + 1) - at(ix, iy + 1)) * sx
+    return top + (bottom - top) * sy
+  }
+  const N = n * n
+  const ground = new Float32Array(N),
+    mark = new Float32Array(N)
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const k = y * n + x
+      ground[k] = 0.24 * noise(x, y, 32, 1) + 0.3 * noise(x, y, 8, 2) + 0.3 * noise(x, y, 4, 3) + 0.16 * hash(x, y, 4)
+      mark[k] = 0.3 * noise(x, y, 16, 5) + 0.35 * noise(x, y, 8, 6) + 0.2 * noise(x, y, 4, 7) + 0.15 * hash(x, y, 8)
+    }
+  const cut = (f: Float32Array, q: number) => Float32Array.from(f).sort()[Math.floor(q * (f.length - 1))]
+  const sand = cut(ground, 0.4)
+  const rest = mark.filter((_, k) => ground[k] >= sand)
+  const tan = cut(rest, 0.42),
+    olive = cut(rest, 0.75)
+  // Two texels per pattern pixel; every fourth texel row and column a little darker: the ripstop grid (9 mm).
+  const m = 2 * n
+  const out = new Uint8Array(m * m * 4)
+  for (let y = 0; y < m; y++)
+    for (let x = 0; x < m; x++) {
+      const k = (y >> 1) * n + (x >> 1)
+      const t = ground[k] < sand ? 0 : mark[k] < tan ? 1 : mark[k] < olive ? 2 : 3
+      const g = x % 4 === 0 || y % 4 === 0 ? 0.97 : 1
+      const c = tones[t]
+      out.set([Math.round(c[0] * g), Math.round(c[1] * g), Math.round(c[2] * g), 255], (y * m + x) * 4)
+    }
+  return out
+}
+function camo() {
+  if (!camoTile) {
+    camoTile = new T.DataTexture(camoPixels(), 2 * CAMO, 2 * CAMO, T.RGBAFormat)
+    camoTile.colorSpace = T.SRGBColorSpace
+    camoTile.wrapS = camoTile.wrapT = T.RepeatWrapping
+    // Crisp pixels up close; mipmapped (no shimmer) when a pattern pixel is smaller than a screen pixel.
+    camoTile.magFilter = T.NearestFilter
+    camoTile.minFilter = T.LinearMipmapLinearFilter
+    camoTile.generateMipmaps = true
+    camoTile.anisotropy = 2
+    camoTile.needsUpdate = true
+  }
+  camoUsers++
+  return camoTile
+}
+function releaseCamo() {
+  if (camoTile && --camoUsers === 0) {
+    camoTile.dispose()
+    camoTile = null
+  }
 }
 
 /**
@@ -131,6 +243,7 @@ export async function loadHuman(name: HumanName, anisotropy = 4, tier: Tier = 'm
     rich ? new T.MeshPhysicalMaterial({ map, normalMap, roughness: 0.82, metalness: 0, sheen: 0.28, sheenRoughness: 0.6, sheenColor: 0xffffff }) : new T.MeshStandardMaterial({ map, normalMap, roughness: 0.82, metalness: 0 }),
     baked,
     true,
+    d.header.pattern,
   )
   const hair = coverage(new T.MeshStandardMaterial({ map, roughness: 0.62, metalness: 0, alphaTest: 0.5, side: T.FrontSide }))
   // Stock normal maps at full strength read as noise on a phone screen; the baked ones are made for it.
@@ -213,6 +326,7 @@ export async function loadHuman(name: HumanName, anisotropy = 4, tier: Tier = 'm
       g.dispose()
       skin.dispose()
       hair.dispose()
+      if (d.header.pattern) releaseCamo()
       map.dispose()
       normalMap.dispose()
     },
