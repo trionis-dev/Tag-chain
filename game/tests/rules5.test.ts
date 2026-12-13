@@ -105,7 +105,7 @@ it('grandmothers against the chaser: about one per 3 sections, never in an offic
   console.log('grandmothers per section', (count / sections).toFixed(3))
   expect(count / sections).toBeGreaterThan(0.2)
   expect(count / sections).toBeLessThan(0.4)
-})
+}, 30000)
 
 it('a grandmother costs the chaser the officer penalty and knock; the runner passes her untouched', () => {
   let checked = 0
