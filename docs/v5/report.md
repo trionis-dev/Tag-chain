@@ -13,7 +13,7 @@ Task: `prompts/gameplay-v5-rules.md`. New set `city-5` (rules 5) is current; `ci
 - Lite crowd heads use 7 x 6 segments (70 triangles, was 252); medium and max keep 14 x 10.
 
 ## Tests
-Vitest 78/78 on 5cd058a. New: `game/tests/rules5.test.ts` (13 tests). Changed:
+All tests pass on the branch head (the count is in the pull request text). New: `game/tests/rules5.test.ts` (12 tests; the 100-seed statistics test has a 30 s timeout). Changed:
 - `routes.test.ts`: the recorded-catch case is pinned to city-4, where that rule lives.
 - `route-feel.test.ts`: the city-4 fixture test no longer asserts that city-4 is the current set.
 - `game.test.ts`: two orbit tests expect no orbit for the chaser (owner's rule).
