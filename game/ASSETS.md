@@ -93,12 +93,14 @@ Standard MIDI Files played by the built-in Web Audio synth (`src/audio/synth.ts`
 
 | File | Bytes | Uses | Source and licence |
 |---|---:|---|---|
-| `chase.mid` | 801 | chase | Project-made placeholder: four bars at 150 bpm in A minor (bass, lead, drums), written as data in `tools/make-music.mjs`. Same licence as this repository (original work) |
-| `calm.mid` | 442 | menu, result | Project-made placeholder: four bars at 84 bpm in A minor (pad, harp arpeggio, bass), written as data in `tools/make-music.mjs`. Same licence as this repository (original work) |
+| `frantic-boss-battle.mid` | 15,691 | chase | `m-malandro/CC0-midis` on GitHub (commit `8466650`), repository LICENSE: CC0 1.0 Universal |
+| `mine-all-mine.mid` | 11,729 | chase | `m-malandro/CC0-midis` on GitHub (commit `8466650`), repository LICENSE: CC0 1.0 Universal |
+| `movin-on.mid` | 18,356 | chase | `m-malandro/CC0-midis` on GitHub (commit `8466650`), repository LICENSE: CC0 1.0 Universal |
+| `maybe.mid` | 19,648 | chase | `m-malandro/CC0-midis` on GitHub (commit `8466650`), repository LICENSE: CC0 1.0 Universal |
+| `lighthearted-battle-theme.mid` | 33,243 | chase | `m-malandro/CC0-midis` on GitHub (commit `8466650`), repository LICENSE: CC0 1.0 Universal |
+| `do-you-remember.mid` | 6,427 | menu, result | `m-malandro/CC0-midis` on GitHub (commit `8466650`), repository LICENSE: CC0 1.0 Universal |
+| `ukr-oi-khodyt-son.mid` | 4,164 | menu, result | Ukrainian lullaby "Oi khodyt son kolo vikon", setting by Rabanus Flavus, Wikimedia Commons file page: CC0 1.0 Universal Public Domain Dedication |
 
-### Needed: replace with licensed pieces
-
-1. A chase piece (driving, 130 to 170 bpm) to replace `chase.mid`.
-2. A calm piece for the menu and result screens to replace `calm.mid`.
+Unchanged original files; full evidence (page URLs, quoted licence text, SHA-256) is in `assets-src/music/README.md`. These pieces are third-party works under CC0, not project Creative Material. Not shipped yet: the remaining pieces in `assets-src/music/` (long piano pieces need loop points; one licence page is still unverified).
 
 To add a piece: put the `.mid` (format 0 or 1; CC0 or another licence the owner accepted) in `src/audio/music/`, register it in `src/content.ts` with an id, its uses and `new URL('./audio/music/<name>.mid', import.meta.url).href`, add a row here with its source URL, author and licence, then run `npm test`, `npm run build` and `npm run budget`. Several pieces for one use take turns. A piece loops at its end of track, so it should end on a bar line.

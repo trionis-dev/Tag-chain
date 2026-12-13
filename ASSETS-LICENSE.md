@@ -5,7 +5,7 @@ The creative material of the game is a separate thing, and it is kept as the sig
 
 ## What this covers
 
-Pictures, textures, character and city designs, sprites, icons, sounds, music, texts, the story and rules wording, screenshots, and the name and logo "Tag Chain" (together, the "Creative Material"). Files in `game/assets-src/`, `game/src/skins/assets/` and `docs/` that show or describe the Creative Material belong to it too.
+Pictures, textures, character and city designs, sprites, icons, sounds, music, texts, the story and rules wording, screenshots, and the name and logo "Tag Chain" (together, the "Creative Material"). Files in `game/assets-src/`, `game/src/skins/assets/` and `docs/` that show or describe the Creative Material belong to it too. Exception: the music files in `game/assets-src/music/` and `game/src/audio/music/` are third-party works under CC0 or in the public domain (sources and licences in `game/ASSETS.md`); they are not Creative Material and stay free to use under their own terms.
 
 ## What you are welcome to do
 

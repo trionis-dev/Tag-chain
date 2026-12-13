@@ -179,5 +179,5 @@ it('registers a readable piece for every use, and rotates when a use has several
   ]
   expect([0, 1, 2].map((t) => pick(two, 'chase', t)!.id)).toEqual(['a', 'b', 'a'])
   expect(pick(two, 'result')).toBeUndefined()
-  expect(() => content.music.register({ id: 'chase-placeholder', uses: ['chase'], file: 'x.mid' })).toThrow()
+  expect(() => content.music.register({ id: 'movin-on', uses: ['chase'], file: 'x.mid' })).toThrow()
 })
