@@ -20,7 +20,9 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
   const blocks = batch(scene, new T.BoxGeometry(), atlasMaterial(atlas, true), 1400)
   const curves = photo ? batch(scene, new T.SphereGeometry(0.5, 6, 4), atlasMaterial(atlas, false), 420) : blocks
   const headMat=faces?faceMaterial(faces):new T.MeshLambertMaterial()
-  const heads=batch(scene,skull(14,10),headMat,48)
+  // Lite heads are plain shaded spheres a few pixels tall on a phone: 7 x 6 segments (70 triangles, was 252)
+  // keep the lite pavement peak under its triangle budget now that the opponent stays in view.
+  const heads=batch(scene,photo?skull(14,10):skull(7,6),headMat,48)
   const money = batch(scene, bundleGeometry(), new T.MeshBasicMaterial({ map: map ?? null }), 8)
   const add = blocks.put,
     round = curves.put
