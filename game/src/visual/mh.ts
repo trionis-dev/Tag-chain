@@ -87,6 +87,26 @@ function surface(m: T.MeshStandardMaterial, baked: boolean, occlusion: boolean) 
   return m
 }
 
+/**
+ * Hair, brows and lashes: a plain alpha test, front faces only, no normal map. Alpha-to-coverage turned the soft
+ * strand edges into a dither of bright and dark specks at a pixel ratio of 1 (few samples, minified strands), and
+ * back faces of the hair shell showed through as speckles. Coverage shrinks in the smaller mips (strands average
+ * away), so it is scaled up with the mip level to keep the hair as full at a distance as near.
+ */
+function coverage(m: T.MeshStandardMaterial) {
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <alphatest_fragment>',
+      `vec2 texel = vMapUv * vec2( textureSize( map, 0 ) );
+      float mip = 0.5 * log2( max( dot( dFdx( texel ), dFdx( texel ) ), dot( dFdy( texel ), dFdy( texel ) ) ) );
+      diffuseColor.a *= 1.0 + 0.3 * clamp( mip, 0.0, 4.0 );
+      #include <alphatest_fragment>`,
+    )
+  }
+  m.customProgramCacheKey = () => 'tc-hair'
+  return m
+}
+
 export async function loadHuman(name: HumanName, anisotropy = 4, tier: Tier = 'medium') {
   const loader = new T.TextureLoader()
   const [buffer, map, normalMap] = await Promise.all([fetch(url(name + '.bin')).then((r) => r.arrayBuffer()), loader.loadAsync(url(name + '.webp')), loader.loadAsync(url(name + '_n.webp'))])
@@ -112,12 +132,11 @@ export async function loadHuman(name: HumanName, anisotropy = 4, tier: Tier = 'm
     baked,
     true,
   )
-  const hair = surface(new T.MeshStandardMaterial({ map, normalMap, roughness: 0.7, metalness: 0, alphaTest: 0.45, alphaToCoverage: true, side: T.DoubleSide }), baked, false)
+  const hair = coverage(new T.MeshStandardMaterial({ map, roughness: 0.62, metalness: 0, alphaTest: 0.5, side: T.FrontSide }))
   // Stock normal maps at full strength read as noise on a phone screen; the baked ones are made for it.
   skin.normalScale.setScalar(baked ? 1 : 0.7)
-  hair.normalScale.setScalar(0.7)
   // Hair cards seen edge-on catch the sky as a white rim; hair reflects less of it.
-  if (baked) hair.envMapIntensity = 0.45
+  hair.envMapIntensity = 0.45
   const { root, bones } = skeleton(d.header.bones)
   const mesh = new T.SkinnedMesh(g, [skin, hair])
   mesh.frustumCulled = false

@@ -104,11 +104,6 @@ export async function start() {
     person('mh-grandmother', grandmotherOutfit, maps.cast, 6.9, zc - 6.5, Math.PI, walk),
     person('mh-woman', womanOutfit, maps.cast, photo ? 7.6 : -6.7, zc - (photo ? 4.9 : 8.5), photo ? 1.9 : 0, walk),
   ])
-  // The grandmother's grey bob: drawn on both sides, the inner faces of the cap and its strand cards showed
-  // through the outer ones as bright speckles all over the hair. Front faces only read as hair from every side.
-  granny.root.traverse((n) => {
-    if (photo && n instanceof T.SkinnedMesh) (n.material as T.MeshStandardMaterial[])[1].side = T.FrontSide
-  })
   // Passers-by (medium and max): the grandmother walks her pavement towards the pair, the woman waits at it.
   // Each has her own seeded way of walking and standing; both look about and turn to the pair as it passes.
   const grannyWalk = traits(11, { speed: 0.95, stride: 0.9, stoop: 0.28, lean: 0.1, arms: 0.2, elbow: 0.2, width: 0.46, twist: 0.05 })

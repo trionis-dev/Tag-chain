@@ -563,7 +563,7 @@ export const shaders = {
     // Scalp under the hair takes the hair colour, so the hairline is soft and the hair looks dense.
     if (o.hairTint && c.hairD < 0.02) {
       const k = smooth(0.012, 0.0, c.hairD) * (1 + 0.15 * grain(c.x, c.y, 6))
-      col = lerp3(col, scale(o.hairTint, 1.25), clamp(0.5 * k))
+      col = lerp3(col, scale(o.hairTint, 1.25), clamp(0.8 * k))
       rough = mix(rough, 0.62, clamp(k))
     }
     // Mottling: small warm and cool patches.
@@ -784,4 +784,72 @@ export const shaders = {
     if (d < 0.07) col = scale([31, 72, 150], 0.8 + 0.2 * Math.sin((s + t) * 120))
     return { col, rough: 0.7, h: d < 0.07 ? 0.0006 : 0.0002 * thread, cavity: 0.3 }
   },
+}
+
+/** Separable gaussian blur of a w x h float field (clamped edges). */
+function gauss(f, w, h, sigma) {
+  const r = Math.ceil(sigma * 2.5)
+  const k = Array.from({ length: 2 * r + 1 }, (_, i) => Math.exp(-((i - r) ** 2) / (2 * sigma * sigma)))
+  const sum = k.reduce((a, b) => a + b, 0)
+  const tmp = new Float32Array(w * h),
+    out = new Float32Array(w * h)
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      let s = 0
+      for (let i = -r; i <= r; i++) s += f[y * w + Math.min(w - 1, Math.max(0, x + i))] * k[i + r]
+      tmp[y * w + x] = s / sum
+    }
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      let s = 0
+      for (let i = -r; i <= r; i++) s += tmp[Math.min(h - 1, Math.max(0, y + i)) * w + x] * k[i + r]
+      out[y * w + x] = s / sum
+    }
+  return out
+}
+
+/**
+ * Hair texels for a phone screen, in place on an RGBA atlas of width A, inside rect [x, y, w, h]:
+ * single-texel strands merge into locks (blurred coverage, steep remap), so the mips keep their coverage and an
+ * alpha test leaves continuous hair instead of a sparkle of strands; colour is pulled towards its local mean
+ * (less strand-to-strand contrast); transparent texels take the surrounding hair colour, so filtering never
+ * pulls in a grey or white rim.
+ */
+export function hairPass(atlas, A, [x0, y0, w, h], { lock = 0.9, lo = 0.3, hi = 0.62, soften = 0.55 } = {}) {
+  const n = w * h
+  const a = new Float32Array(n)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) a[y * w + x] = atlas[((y0 + y) * A + x0 + x) * 4 + 3] / 255
+  const ab = gauss(a, w, h, lock)
+  const a2 = ab.map((v) => {
+    const t = Math.min(1, Math.max(0, (v - lo) / (hi - lo)))
+    return t * t * (3 - 2 * t)
+  })
+  const ch = [0, 1, 2].map((c) => {
+    const f = new Float32Array(n)
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) f[y * w + x] = atlas[((y0 + y) * A + x0 + x) * 4 + c] * a2[y * w + x]
+    return f
+  })
+  const wa = gauss(a2, w, h, 2)
+  const near = ch.map((f) => gauss(f, w, h, 2))
+  const waF = gauss(a2, w, h, 10)
+  const far = ch.map((f) => gauss(f, w, h, 10))
+  let mean = [0, 0, 0],
+    ma = 0
+  for (let k = 0; k < n; k++) {
+    ma += a2[k]
+    for (let c = 0; c < 3; c++) mean[c] += ch[c][k]
+  }
+  mean = mean.map((v) => (ma > 0 ? v / ma : 128))
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const k = y * w + x,
+        o = ((y0 + y) * A + x0 + x) * 4
+      for (let c = 0; c < 3; c++) {
+        const local = wa[k] > 0.02 ? near[c][k] / wa[k] : waF[k] > 0.002 ? far[c][k] / waF[k] : mean[c]
+        const own = atlas[o + c]
+        const v = a2[k] > 0.5 ? own + (local - own) * soften : local
+        atlas[o + c] = Math.min(255, Math.max(0, Math.round(v)))
+      }
+      atlas[o + 3] = Math.round(a2[k] * 255)
+    }
 }
