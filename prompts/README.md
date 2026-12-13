@@ -19,6 +19,7 @@ Some file names carry an old tag after the topic; they are listed here by topic 
 | [visual-overhaul.md](visual-overhaul.md) | Replace boxes with a console-quality look: decision, look-dev slice with owner gate, heroes, traffic, crowd, street light, tiers | in progress (decision and look-dev slice in [docs/visual](../docs/visual/); stopped at the owner gate) |
 | [street-pixel-cost.md](street-pixel-cost.md) | Make the look-dev street cheap per pixel so Medium holds 1.25x on a weak phone; four street flaws; bake design note | done (PR #31 merged into `visual-overhaul`) |
 | [street-pixel-cost-2.md](street-pixel-cost-2.md) | Round two on PR #31: a phone bench that can be trusted, edges, puddles removed, the last mirrored sign, a late governor step | done (PR #31 merged into `visual-overhaul`; the phone bench stayed unstable on the test phone) |
+| [street-in-game.md](street-in-game.md) | The look-dev street light in the real game on medium and max: sun and shade baked by tiles for straight sections, heroes and crowd in shade | planned (branch `feat/street-in-game`, draft PR into `visual-overhaul`) |
 
 ## How to choose a task
 
