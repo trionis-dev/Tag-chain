@@ -265,7 +265,7 @@ export async function start() {
     if (!bench && now - shown > 500) {
       shown = now
       const sorted = [...s.frames].sort((a, b) => a - b)
-      label.textContent = `look-dev · ${tier} · ${v} · ${pace.ratio.toFixed(2)}x · ${(sorted[sorted.length >> 1] ?? 0).toFixed(1)} ms · ${s.calls} calls · ${s.triangles} tris`
+      label.textContent = `${tier} · ${v} · ${pace.ratio.toFixed(2)}x · ${(sorted[sorted.length >> 1] ?? 0).toFixed(1)} ms · ${s.calls} calls · ${s.triangles} tris`
     }
   }
   // ?bench: measure the frame time on this device whole, without vehicles, without people and at 1x, and show the
