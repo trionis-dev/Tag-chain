@@ -15,7 +15,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Decides whether the slow steps are needed. A pull request that touches only prompts, docs text or captures
+  # runs the quick hygiene gates (images, privacy) and skips type check, tests, build and budgets: nothing they
+  # check has changed. Anything under game/ or .github/, any docs/**/report.md (its test counts are compared
+  # with a real run) and every push to main run everything.
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          code=true
+          if [ -n "$BASE" ]; then
+            changed=$(git diff --name-only "$BASE...HEAD") || changed=game/
+            echo "$changed" | grep -qE '^(game/|\.github/|docs/.*report\.md$)' || code=false
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "Slow steps: $code" >> "$GITHUB_STEP_SUMMARY"
+
   game:
+    needs: scope
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -38,19 +64,24 @@ jobs:
       - name: Privacy (commit emails, emails in files, model names in new paths)
         run: npm run check:privacy
       - name: Type check
+        if: needs.scope.outputs.code == 'true'
         run: npx tsc --noEmit
       - name: Test
+        if: needs.scope.outputs.code == 'true'
         run: npx vitest run --reporter=default --reporter=json --outputFile=vitest.json
       - name: Report claims (test counts in changed docs/**/report.md match this run)
+        if: needs.scope.outputs.code == 'true'
         run: npm run check:report -- --vitest-json vitest.json
         env:
           REPORT_BASE: ${{ github.event.pull_request.base.sha || 'HEAD~1' }}
       - name: Build
+        if: needs.scope.outputs.code == 'true'
         run: npm run build
       - name: Static budgets (sizes, texture memory; blocking)
+        if: needs.scope.outputs.code == 'true'
         run: npm run check:budget -- --static-only
       - name: Write a summary of the run
-        if: always()
+        if: always() && needs.scope.outputs.code == 'true'
         run: |
           node -e "const j=require('./vitest.json');console.log('### Tests\n\nVitest '+j.numPassedTests+'/'+j.numTotalTests+' passed, '+j.numFailedTests+' failed, commit ${{ github.sha }}')" >> "$GITHUB_STEP_SUMMARY" || true
 
@@ -62,12 +93,12 @@ jobs:
       # Artifacts need a GitHub login and come as a zip, so they are not a phone-openable URL; a public link
       # per PR needs an external static host and its token as a repository secret (owner action).
       - name: Build relocatable preview (base ./)
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && needs.scope.outputs.code == 'true'
         run: npx vite build --outDir dist-preview --emptyOutDir
         env:
           BASE: ./
       - name: Upload preview artifact
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && needs.scope.outputs.code == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: preview-${{ github.event.pull_request.number }}
@@ -80,6 +111,8 @@ jobs:
   # (BUDGET_FRAME=info, read by tools/check-budget.mjs; budget.mjs and its limits are unchanged), because
   # SwiftShader frame times say nothing about a phone. Set BUDGET_FRAME=enforce to make them blocking.
   budget-runtime:
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -98,6 +131,7 @@ jobs:
           npm install --no-save playwright@1
           npx playwright install --with-deps chromium
       - name: Build
+        if: needs.scope.outputs.code == 'true'
         run: npm run build
       - name: Budgets (static + runtime)
         run: npm run check:budget
