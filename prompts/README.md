@@ -17,6 +17,7 @@ Some file names carry an old tag after the topic; they are listed here by topic 
 | [gameplay-v3-routes.md](gameplay-v3-routes.md) | Seven route types, transitions, 30 minute runs, tiers, people | used (PR #17 merged; open items in [report](../docs/v3/report.md)) |
 | [cinematic-heroes.md](cinematic-heroes.md) | Film-quality runner and chaser as a new "Cinematic" tier | planned (waits for the phone test, see [roadmap](../docs/roadmap.md)) |
 | [visual-overhaul.md](visual-overhaul.md) | Replace boxes with a console-quality look: decision, look-dev slice with owner gate, heroes, traffic, crowd, street light, tiers | planned (contains cinematic-heroes; run one of them) |
+| [gameplay-v5-rules.md](gameplay-v5-rules.md) | Officers slow only the runner; grandmothers also block the chaser; a run ends only by a catch or at 30 minutes (opponent continues on autopilot after its recording ends) | in progress |
 
 ## How to choose a task
 
