@@ -28,6 +28,14 @@ export function caught(a: Actor, b: Actor) {
   return a.lane === b.lane && Math.abs(a.z - b.z) < c.catchDistance
 }
 type Emit = <K extends keyof Events>(name: K, data: Events[K]) => void
+/**
+ * Whether an encounter can block this role. Rules 5: officers block only the runner and a grandmother against
+ * the chaser only the chaser; vehicles and parked cars block both. Earlier rules: everything blocks both.
+ */
+export function blocks(item: Item, role: Role, rules: number) {
+  if (item.against) return item.against === role
+  return rules < 5 || role === 'runner' || item.obstacle.kind !== 'officer'
+}
 /** Mutate a private actor copy. Passing a row consumes it even after a setback. */
 export function advance(a: Actor, role: Role, actions: Action[], items: Item[] | Route, emit: Emit, tick: number) {
   if (a.knock) a.knock--
@@ -60,6 +68,7 @@ export function advance(a: Actor, role: Role, actions: Action[], items: Item[] |
       if (role === 'runner' && item.lane === a.lane) a.wallet += c.bundle
       continue
     }
+    if (!blocks(item, role, road ? items.rules : 1)) continue
     const { lane, open } = pose(item, tick)
     if (open) continue
     if (lane === a.lane) {

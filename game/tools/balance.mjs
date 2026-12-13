@@ -9,7 +9,7 @@ const vite = await createServer({
 })
 try {
   const { actor, advance, course } = await vite.ssrLoadModule('/src/simulation.ts')
-  const { steer } = await vite.ssrLoadModule('/src/bot.ts')
+  const { steer, autopilot } = await vite.ssrLoadModule('/src/bot.ts')
   const { classic: c } = await vite.ssrLoadModule('/src/world.ts')
   const limit = c.hz * c.seconds
   const n = 500
@@ -38,7 +38,9 @@ try {
     values.sort((a, b) => a - b)
     return {
       min: values[0],
+      p25: values[values.length >> 2],
       median: values[values.length >> 1],
+      p75: values[(values.length * 3) >> 2],
       max: values[values.length - 1],
       mean: +(values.reduce((a, b) => a + b, 0) / values.length).toFixed(3),
     }
@@ -78,6 +80,8 @@ try {
     pairs = {},
     durations = [],
     good = [],
+    piloted = [],
+    pilotRunner = [],
     segments = [],
     earnings = []
   for (let seed = 0; seed < n; seed++) {
@@ -106,18 +110,25 @@ try {
       }
     }
     earnings.push(cash)
-    for (const strong of [false, true]) {
+    // Average runner (misses 6 % of rows) against the steering bot chaser, expert runner (first 20 seeds), and
+    // (rules 5 sets) the average runner against a chaser on the autopilot that drives a recording after its end.
+    // 'runner': a runner recording continued by the autopilot (with its seeded mistakes) against the steering bot.
+    for (const kind of ['average', 'strong', 'pilot', 'runner']) {
+      const strong = kind === 'strong'
       if (strong && seed >= 20) continue
+      if ((kind === 'pilot' || kind === 'runner') && !(route.rules >= 5)) continue
       route.focus(0)
       let s = initial()
       while (!s.result) {
         const row = route.ahead(s.runner.z, s.runner.lastZ)
-        const runner =
+        const runner = kind === 'runner' ? autopilot(s, 'runner', route) :
           !strong && row && sample(seed, Math.floor(row.z), 42) < 0.06 ? [] : steer(s.runner, 'runner', route, s.tick + 1)
-        const chaser = steer(s.chaser, 'chaser', route, s.tick + 1)
+        const chaser = kind === 'pilot' ? autopilot(s, 'chaser', route) : steer(s.chaser, 'chaser', route, s.tick + 1)
         s = step(s, route, { runner, chaser }).state
       }
       if (strong) good.push(s.tick / 60)
+      else if (kind === 'pilot') piloted.push(s.tick / 60)
+      else if (kind === 'runner') pilotRunner.push(s.tick / 60)
       else {
         durations.push(s.tick / 60)
         segments.push(Math.ceil(s.runner.z / length))
@@ -136,6 +147,8 @@ try {
     seeds: n,
     seconds: summary(durations),
     expertSeconds: summary(good),
+    autopilotChaserSeconds: piloted.length ? summary(piloted) : 'rules 5 only',
+    autopilotRunnerSeconds: pilotRunner.length ? summary(pilotRunner) : 'rules 5 only',
     segments: summary(segments),
     clean40sBundles: summary(earnings.map((v) => v / c.bundle)),
     firstBribe40sWindows: summary(affords),

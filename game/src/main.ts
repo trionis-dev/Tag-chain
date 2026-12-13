@@ -4,7 +4,8 @@ import { config as c } from './config'
 import { Route, current } from './routes'
 import {endurance} from './endurance'
 import { initial, step } from './simulation'
-import { create, load, reader, LocalRecordingStore, type RecordingStore } from './recordings'
+import { autopilot, steer } from './bot'
+import { create, load, reader, opponent as follow, LocalRecordingStore, type RecordingStore } from './recordings'
 import { render } from './render'
 import { CameraDirector } from './camera'
 import { controls } from './input'
@@ -163,24 +164,31 @@ function play(recording: RunRecording, opponent: RunRecording, view: ReturnType<
   ui.hud(bus, role)
   const pending: Action[] = []
   const detach = controls(view.canvas, (action) => pending.push(action))
-  const read = reader(opponent)
+  // Rules 5: the opponent follows its recording, then the autopilot; only a catch or the cap ends the run.
+  const fresh = items.rules >= 5
+  const recorded = reader(opponent)
+  const read = fresh ? follow(opponent, items) : (s: ReturnType<typeof initial>) => recorded(s.tick)
   const accounts = role === 'runner' ? [recording, opponent] : [opponent, recording]
   let state = initial(accounts[0].startWallet, accounts[1].startWallet),
     last = performance.now(),
-    accumulator = 0
+    accumulator = 0,
+    ended = 0
   if(debug.on){endurance(view);debug.route=items}
   let saving: Promise<boolean> | undefined
   function tick() {
     const actions = pending.splice(0)
+    // Debug only (tools/shots.mjs): the local role plays itself with the autopilot, recorded as its inputs.
+    if (debug.on && debug.auto)
+      actions.push(...(role === 'runner' ? steer(state.runner, role, items, state.tick + 1) : autopilot(state, role, items)))
     for (const action of actions) recording.inputs.push([state.tick, action])
-    const other = read(state.tick)
+    const other = read(state)
     const inputs = role === 'runner' ? { runner: actions, chaser: other } : { runner: other, chaser: actions }
     const next = step(
       state,
       items,
       inputs,
       role,
-      opponent.result === 'chaser' ? opponent.durationTicks : undefined,
+      !fresh && opponent.result === 'chaser' ? opponent.durationTicks : undefined,
       'chaser',
     )
     state = next.state
@@ -223,7 +231,9 @@ function play(recording: RunRecording, opponent: RunRecording, view: ReturnType<
     }
     ui.sign(items, state[role].z, state.tick)
     view.frame(state, role, director.angle, dt)
-    if (!state.result || director.active) requestAnimationFrame(frame)
+    if (state.result) ended += real
+    // A runner who got away gets time to turn and look back even without the final orbit (reduced motion).
+    if (!state.result || director.active || (state.result === 'runner' && ended < 0.6)) requestAnimationFrame(frame)
     else {
       // The frame was drawn in this task, so the drawing buffer still holds it: keep it for the result screen.
       let still = ''
@@ -245,6 +255,7 @@ function play(recording: RunRecording, opponent: RunRecording, view: ReturnType<
           () => start(role),
           title,
           still,
+          state.chaser.taken,
         ),
       )
     }

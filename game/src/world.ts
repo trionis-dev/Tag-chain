@@ -24,6 +24,8 @@ export interface Item {
    */
   enter?: number
   from?: { z: number; side: number; tick: number }
+  /** Rules 5: only this role collides with the encounter (a grandmother against the chaser). */
+  against?: import('./types').Role
 }
 /** Lane, warning direction and remaining time of a pavement intervention. */
 export function pose(item: Item, tick: number) {

@@ -8,6 +8,11 @@
 // With "lookdev" as the third argument it captures the look-dev slice of the visual overhaul (?lookdev, phone size,
 // every tier): the run camera, its orbit and a close view of each subject; files <outDir>/<tier>-slice-*.jpg, and
 // the draw calls and triangles of each capture are printed.
+// With "rules5" as the third argument only the gameplay v5 set is captured on a phone (files rules5/<tier>-*.jpg):
+// a grandmother warning and stepping in front of the chaser (seen as the chaser and as the runner), and the
+// 30 minute ending: the runner, driven by the debug autopilot with a large wallet for bribes, runs at a debug time
+// scale of 300 (then 20, then 1 for the last 5 s), stops, turns to look back (camera held behind him), and the
+// result screen.
 // Needs Playwright with Chromium (not a project dependency). Uses the ?debug hooks from src/debug.ts.
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
@@ -21,6 +26,7 @@ const tiers = (process.argv[3] ?? 'lite,medium,max').split(',')
 const feel = process.argv[4] === 'feel'
 const polish = process.argv[4] === 'polish'
 const lookdev = process.argv[4] === 'lookdev'
+const rules5 = process.argv[4] === 'rules5'
 const { chromium } = createRequire(import.meta.url)('playwright')
 mkdirSync(out, { recursive: true })
 
@@ -120,7 +126,8 @@ for (const tier of polish ? tiers : []) {
   await shot('after-enter')
   await page.close()
 }
-for (const tier of polish ? [] : tiers)
+for (const tier of rules5 ? tiers : []) await ending(tier)
+for (const tier of polish || rules5 ? [] : tiers)
   for (const role of ['runner', 'chaser']) {
     if (role === 'chaser' && tier !== 'medium') continue
     if (feel) {
@@ -271,5 +278,71 @@ async function routeFeel(tier, role) {
     const last = v.officers[v.officers.length - 1]
     await shot(prefix + '-5-posted', { distance: v.z + 4, tick: last.enter + 30 })
   }
+  await page.close()
+}
+
+/** Gameplay v5 captures for one tier (see the usage line). */
+async function ending(tier) {
+  mkdirSync(join(out, 'rules5'), { recursive: true })
+  const open = async (role, setup) => {
+    const page = await browser.newPage({ viewport: viewports[0], deviceScaleFactor: 2, locale: 'uk-UA' })
+    page.on('pageerror', (e) => console.error(e.message))
+    await page.goto(base + '?tier=' + tier + '&debug')
+    await page.waitForFunction((t) => window.tagChain?.stats.tier === t, tier, { timeout: 60000 })
+    await page.evaluate(setup ?? (() => {}))
+    await page.evaluate((role) => document.querySelector('#' + role).click(), role)
+    await page.waitForSelector('aside')
+    await page.waitForFunction(() => window.tagChain.route && window.tagChain.stats.tick > 0)
+    return page
+  }
+  const shot = async (page, name, options) => {
+    if (options)
+      await page.evaluate(async (opts) => {
+        Object.assign(window.tagChain, { angle: 0, tick: null }, opts)
+        for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
+      }, options)
+    await page.screenshot({ path: join(out, 'rules5', tier + '-' + name + '.jpg'), quality: 80 })
+    console.log('rules5/' + tier + '-' + name)
+  }
+  for (const role of ['chaser', 'runner']) {
+    const page = await open(role)
+    await page.evaluate(() => (window.tagChain.paused = true))
+    // First grandmother against the chaser on this run's route, on a section without a van.
+    const g = await page.evaluate(() => {
+      const r = window.tagChain.route
+      for (let i = 2; i < 200; i++) {
+        r.focus(i * 108)
+        const item = r.at(i).items.find((a) => a.against === 'chaser')
+        if (item) {
+          r.focus(0)
+          return { z: item.z, tick: item.moves[0].tick }
+        }
+      }
+    })
+    // The local player's own distance: the chaser 8 m before her, the runner just past her (she faces the chaser).
+    const d = role === 'chaser' ? g.z - 8 : g.z + 2
+    await shot(page, role + '-grandmother-1-warning', { distance: d, tick: g.tick - 12 })
+    await shot(page, role + '-grandmother-2-stepped-in', { distance: d, tick: g.tick + 30 })
+    if (role === 'chaser') await shot(page, role + '-grandmother-3-orbit', { distance: d, tick: g.tick + 30, angle: 1.2 })
+    await page.close()
+  }
+  const page = await open('runner', () => {
+    localStorage.setItem('tag-chain.wallet.v2', String(1e12))
+    window.tagChain.auto = true
+  })
+  for (const [scale, until] of [[300, 105000], [20, 107700]]) {
+    await page.evaluate((s) => (window.tagChain.timeScale = s), scale)
+    await page.waitForFunction((t) => window.tagChain.stats.tick >= t || document.querySelector('article'), until, { timeout: 600000, polling: 100 })
+  }
+  await page.evaluate(() => (window.tagChain.timeScale = 1))
+  await page.waitForFunction(() => document.querySelector('output')?.textContent === 'Вітаю, нарешті відірвався' || document.querySelector('article'), null, { timeout: 120000, polling: 50 })
+  console.log('ended at tick', await page.evaluate(() => window.tagChain.stats.tick))
+  // Hold the camera behind the runner (the chaser's side) so his turn towards the chaser reads.
+  await page.evaluate(() => (window.tagChain.angle = 0))
+  await page.waitForTimeout(700)
+  await shot(page, 'ending-1-look-back')
+  await page.waitForSelector('article h2', { timeout: 60000 })
+  await page.waitForTimeout(400)
+  await shot(page, 'ending-2-result')
   await page.close()
 }

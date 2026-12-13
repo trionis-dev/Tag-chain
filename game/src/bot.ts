@@ -1,12 +1,13 @@
 import { config as c } from './config'
-import type { Actor, Item } from './simulation'
+import { blocks, type Actor, type Item, type initial } from './simulation'
 import type { Action, Role } from './types'
-import { Route } from './routes'
+import { Route, sample } from './routes'
 import { pose } from './world'
 /** React within the visible warning interval, moving at most one lane per tick. */
 export function steer(a: Actor, role: Role, items: Item[] | Route, tick: number): Action[] {
   const item = items instanceof Route ? items.ahead(a.z, a.lastZ) : items[a.next]
   if (!item || item.z - a.z > c.botLead) return []
+  if (item.obstacle.kind !== 'cash' && !blocks(item, role, items instanceof Route ? items.rules : 1)) return []
   const { lane, lean, open } = pose(item, tick)
   if (item.obstacle.kind === 'cash') {
     if (role === 'chaser' || lane === a.lane) return []
@@ -25,4 +26,39 @@ export function steer(a: Actor, role: Role, items: Item[] | Route, tick: number)
   if (!blocked.includes(a.lane) || (a.lane !== lane && item.z - a.z <= (2 * c.speed[role]) / c.hz)) return []
   const safe = [0, -1, 1].find((n) => !blocked.includes(n))!
   return [safe > a.lane ? 'R' : 'L']
+}
+/**
+ * Rules 5: whether a runner on autopilot runs into this blocking row on purpose. Seeded per row (from the route
+ * seed and the row's position), so a replay makes the same mistakes.
+ */
+export function mistake(route: Route, item: Item) {
+  return sample(route.seed, Math.round(item.z * 16), 77) < c.autopilotMiss
+}
+/**
+ * Rules 5: drive an actor whose recording has no more inputs, as a pure function of the state and the route.
+ * Both roles dodge what blocks them (`steer`). The runner runs into about `autopilotMiss` of the blocking rows
+ * (`mistake`): he moves into the lane the row will block when he gets there. With nothing to dodge, the chaser
+ * moves towards the runner's lane unless the next encounter that blocks him would stand in that lane.
+ */
+export function autopilot(state: ReturnType<typeof initial>, role: Role, route: Route): Action[] {
+  const a = state[role],
+    tick = state.tick + 1
+  if (role === 'runner') {
+    const row = route.ahead(a.z, a.lastZ)
+    if (row && row.obstacle.kind !== 'cash' && blocks(row, role, route.rules) && row.z - a.z <= c.botLead && mistake(route, row)) {
+      const arrive = Math.max(0, Math.ceil(((row.z - a.z) * c.hz) / c.speed.runner) - 1)
+      const p = pose(row, tick + arrive)
+      if (p.open || Math.abs(p.lane) > 1 || p.lane === a.lane) return []
+      return [p.lane > a.lane ? 'R' : 'L']
+    }
+  }
+  const dodge = steer(a, role, route, tick)
+  const target = state.runner.lane
+  if (dodge.length || role === 'runner' || target === a.lane) return dodge
+  const next = route.ahead(a.z, a.lastZ)
+  if (next && next.obstacle.kind !== 'cash' && blocks(next, role, route.rules) && next.z - a.z < 3 * c.botLead) {
+    const p = pose(next, tick)
+    if (!p.open && (p.lane === target || p.lane + p.lean === target)) return []
+  }
+  return [target > a.lane ? 'R' : 'L']
 }

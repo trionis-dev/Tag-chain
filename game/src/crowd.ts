@@ -20,7 +20,9 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
   const blocks = batch(scene, new T.BoxGeometry(), atlasMaterial(atlas, true), 1400)
   const curves = photo ? batch(scene, new T.SphereGeometry(0.5, 6, 4), atlasMaterial(atlas, false), 420) : blocks
   const headMat=faces?faceMaterial(faces):new T.MeshLambertMaterial()
-  const heads=batch(scene,skull(14,10),headMat,48)
+  // Lite heads are plain shaded spheres a few pixels tall on a phone: 7 x 6 segments (70 triangles, was 252)
+  // keep the lite pavement peak under its triangle budget now that the opponent stays in view.
+  const heads=batch(scene,photo?skull(14,10):skull(7,6),headMat,48)
   const money = batch(scene, bundleGeometry(), new T.MeshBasicMaterial({ map: map ?? null }), 8)
   const add = blocks.put,
     round = curves.put
@@ -28,10 +30,11 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
     dark = 0x222536
   /**
    * One person facing +z (f = 1) or -z (f = -1). Walk is the stride phase, lean the officer's warning,
-   * swing 0..1 the bag swing of a helper, fall the knock-down.
+   * swing 0..1 the bag swing of a helper, fall the knock-down, reach the outstretched arms of a grandmother
+   * against the chaser (rules 5).
    */
   let camera:{x:number;z:number}|undefined, transform:ReturnType<typeof frame>|undefined, origin=0
-  function person(def: Obstacle, x: number, z: number, walk: number, lean: number, swing = 0, fall = 0, f = 1) {
+  function person(def: Obstacle, x: number, z: number, walk: number, lean: number, swing = 0, fall = 0, f = 1, reach = 0) {
     const location=transform?.(x,-z)
     if(camera&&location&&Math.hypot(location.x-camera.x,location.z-camera.z)<1.55)return
     const { id } = def
@@ -85,7 +88,7 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
       round(body+s*.34,.82,at(-stride*.5),.09,.135,.11,skin)
       for(let j=0;j<4;j++)add(body+s*.34,.758,at(-stride*.5+(j-1.5)*.021),.032,.073,.018,skin)
     }
-    arm(-1)
+    if (!reach) arm(-1)
     if (pixel)
       // Pixel-pattern uniform: the chaser's squares on chest, back and thighs (same palette and layout).
       for (const f2 of [-1, 1]) {
@@ -147,6 +150,17 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
       round(head, top - 0.18, at(-0.2), 0.12, 0.34, 0.1, look.hair, 'hair')
     }
     if (id === 'puffer') round(head, top + 0.03, at(-0.05), 0.27, 0.27, 0.25, look.hair, 'hair')
+    if (reach) {
+      // Both arms stretched out towards the chaser, hands open: she is there to stop him, not to help.
+      for (const s of [-1, 1]) {
+        round(body + s * 0.27, 1.3, at(0.36 * reach), 0.16, 0.18, 0.2 + 0.5 * reach, coat, coatCell)
+        round(body + s * 0.27, 1.32, at(0.12 + 0.62 * reach), 0.15, 0.17, 0.12, skin)
+      }
+      if (lean)
+        for (const s of [-1, 1])
+          add(head + lean * 0.3, top + 0.46 + s * 0.069, z, 0.23, 0.065, 0.09, 0xffbf22, 'plain', -s * lean * 0.71)
+      return
+    }
     // The right arm carries the bag. Swing lifts it in an arc from the shoulder, out to head height.
     const theta = swing > 0 ? 2.2 * Math.pow(swing, 0.7) : 0.12 * Math.sin(walk)
     const px = body + 0.36,
@@ -287,6 +301,13 @@ export function crowd(scene: T.Scene, route:Route, photo: boolean, map?: T.Textu
         const x0 = item.from.side * (ambush.side - 0.4),
           d0 = item.from.z - 1.6
         person(item.obstacle, x0 + (lane * w - x0) * u, -(d0 + (item.z - d0) * u), time * 10, 0, 0, 0, -1)
+        continue
+      }
+      if (item.against) {
+        // Rules 5: a grandmother against the chaser waits on the kerb, warns like an officer, steps into the lane
+        // and faces the chaser (who comes from behind the runner) with her arms out.
+        const at = Math.max(-1.6, Math.min(1.6, lane + slide))
+        person(item.obstacle, at * w, -item.z, slide * 6, lean, 0, 0, 1, Math.abs(lane) > 1 ? 0.3 : 1)
         continue
       }
       const side = lane < 0 ? -1 : 1

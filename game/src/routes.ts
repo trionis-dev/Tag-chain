@@ -44,6 +44,8 @@ export interface RouteSet {
   rules?: number
   /** Rules 4: chance that an eligible turn or crossing section holds a van ambush (see `Route.van`). */
   ambush?: number
+  /** Rules 5: chance that a section holds a grandmother who steps into the chaser's way (see `granny`). */
+  granny?: number
 }
 /** Versioned distribution. A set's order, weights and generation law must stay fixed. */
 export const sets = new Registry<RouteSet>()
@@ -55,8 +57,23 @@ sets.register({ id: 'city-3', weights: c.route.weights3, rules: 3 })
  * crossings (rules 4). The ambush chance is part of the set and frozen with it.
  */
 sets.register({ id: 'city-4', weights: c.route.weights3, rules: 4, ambush: 0.3 })
+/**
+ * city-5: the city-4 law plus rules 5. Officers block only the runner; grandmothers step into the chaser's way
+ * (they never block the runner); cars, cross traffic and parked cars block both. The grandmother chance is part
+ * of the set and frozen with it.
+ */
+sets.register({ id: 'city-5', weights: c.route.weights3, rules: 5, ambush: 0.3, granny: 0.34 })
 /** Set for new runs and the scripted recordings. Replays always use the set stored in the recording. */
-export const current = 'city-4'
+export const current = 'city-5'
+/** Grandmothers against the chaser (rules 5): timings in ticks and placement in metres. */
+export const granny = {
+  /** Never where the chaser can be within the first 10 s of a run. */
+  first: 10 * c.route.chaseSpeed,
+  /** She steps from the kerb into a lane this long before the chaser's earliest arrival (lean warning first). */
+  lead: Math.round(1.2 * c.hz),
+  /** Distance kept from every bundle. */
+  cash: 6,
+}
 /** Van ambush timings, ticks relative to the nominal runner arrival at the van, and placement in metres. */
 export const ambush = {
   /** The van starts rolling out of the side street. */
@@ -110,7 +127,7 @@ export interface Section {
 }
 /** Nominal (earliest) runner arrival tick at a distance. */
 const arrive = (z: number) => Math.round(((z - c.lead) * c.hz) / c.speed.runner)
-function populate(seed: number, index: number, section: Section, rules: number, van?: Van) {
+function populate(seed: number, index: number, section: Section, rules: number, van?: Van, chance = 0) {
   const start = index * length,
     type = section.type
   const random = (k: number) => sample(seed, index, k)
@@ -186,8 +203,35 @@ function populate(seed: number, index: number, section: Section, rules: number, 
     }
     items.push(item)
   }
+  if (rules >= 5 && random(500) < chance) grandmother(random, start, rows, items)
   if (van) stage(seed, index, items, van)
   items.sort((a, b) => a.z - b.z)
+}
+/**
+ * Rules 5: one grandmother against the chaser, halfway between two officer rows (never in an officer's row),
+ * clear of bundles and of the first 10 s. She waits on the kerb, leans the usual warning time, steps into the
+ * nearest lane 1.2 s before the chaser's earliest arrival and then sidesteps like an officer. Only the chaser collides with her.
+ */
+function grandmother(random: (k: number) => number, start: number, rows: number, items: Item[]) {
+  const z = start + ((Math.floor(random(501) * (rows - 1)) + 1) * length) / rows
+  if (z < granny.first || items.some((a) => Math.abs(a.z - z) < (a.obstacle.kind === 'cash' ? granny.cash : 3))) return
+  const side = random(502) < 0.5 ? -1 : 1
+  const arrival = Math.round((z * c.hz) / c.route.chaseSpeed)
+  // From the kerb she steps into the nearest lane (one lane, like every sidestep), then patrols.
+  let lane = side
+  const moves = [{ tick: Math.max(40, arrival - granny.lead), lane }]
+  for (let t = moves[0].tick + 60 + Math.floor(random(504) * 55), m = 0; t < arrival + 850; t += 60 + Math.floor(random(510 + m++) * 55)) {
+    lane = lane === 0 ? (random(530 + m) > 0.5 ? 1 : -1) : 0
+    moves.push({ tick: t, lane })
+  }
+  items.push({
+    z,
+    lane: 2 * side,
+    obstacle: content.obstacles.get(random(505) < 0.5 ? 'scarf' : 'beret'),
+    moves,
+    repeat: arrival + 900,
+    against: 'chaser',
+  })
 }
 /**
  * The van stops at the kerb of a side street; its cross road carries no traffic while it stands there. Its
@@ -248,8 +292,10 @@ export class Route {
   private distant?: { consumed: number; from: number; item: Item }
   private center = -99
   private weights
-  private rules
+  /** Generation and collision law of the set (1 when the set names none). */
+  readonly rules: number
   private chance
+  private granny
   /** Make no future sections beyond the adjacent window. */
   constructor(
     readonly seed: number,
@@ -258,6 +304,7 @@ export class Route {
     this.weights = Object.entries(sets.get(set).weights)
     this.rules = sets.get(set).rules ?? 1
     this.chance = sets.get(set).ambush ?? 0
+    this.granny = sets.get(set).granny ?? 0
     this.focus(0)
   }
   /** Adjacent pairs use disjoint groups so a change is guaranteed without storing history. */
@@ -325,7 +372,7 @@ export class Route {
       s.type = this.typeAt(j)
       s.turn = s.type.bend ? (sample(this.seed, j, 2) < 0.5 ? -1 : 1) : 0
       s.van = j >= 0 ? this.van(j) : undefined
-      if (j >= 0) populate(this.seed, j, s, this.rules, s.van)
+      if (j >= 0) populate(this.seed, j, s, this.rules, s.van, this.granny)
       else s.items.length = 0
     }
   }
@@ -339,7 +386,7 @@ export class Route {
       let s = this.at(j)
       if (s.index !== j) {
         s = { index: j, type: this.typeAt(j), turn: 0, items: [], van: this.van(j) }
-        populate(this.seed, j, s, this.rules, s.van)
+        populate(this.seed, j, s, this.rules, s.van, this.granny)
       }
       const item = s.items.find((it) => it.z > consumed && it.z >= z - 1e-8)
       if (item) {

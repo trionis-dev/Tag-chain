@@ -1,6 +1,6 @@
 /**
  * Test hooks, active only with `?debug` in the URL (used by tools/shots.mjs and tools/budget.mjs).
- * angle fixes the orbit angle, tick fixes the drawn tick, paused stops the simulation clock, timeScale speeds it up.
+ * auto lets the autopilot play the local role, angle fixes the orbit angle, tick fixes the drawn tick, paused stops the simulation clock, timeScale speeds it up.
  * stats holds the last frame's draw calls and triangles and recent frame times.
  */
 export const debug = {
@@ -16,6 +16,8 @@ export const debug = {
   /** Camera position of the look-dev slice (src/visual/slice.ts). */
   view: null as string | null,
   paused: false,
+  /** The local role plays itself (runner: the attentive bot, chaser: the autopilot); actions are recorded as inputs. */
+  auto: false,
   timeScale: 1,
   stats: {
     geometries: 0,

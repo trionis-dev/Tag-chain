@@ -116,7 +116,7 @@ const triggers = [
   (bus: Bus) => bus.emit('bribe', 1000),
   (bus: Bus) => bus.emit('help', false),
 ]
-it('plays the final orbit for both roles even inside the event cooldown', () => {
+it('plays the final orbit for the runner even inside the event cooldown, never for the chaser', () => {
   for (const role of ['runner', 'chaser'] as const) {
     const bus = new Bus(),
       d = new CameraDirector(bus, role, false),
@@ -126,7 +126,7 @@ it('plays the final orbit for both roles even inside the event cooldown', () => 
     bus.emit('bribe', 1000)
     d.update(2)
     bus.emit('runEnded', 'runner')
-    expect([d.active, off.active]).toEqual([true, false])
+    expect([d.active, off.active]).toEqual([role === 'runner', false])
   }
 })
 it.each(triggers.map((trigger, i) => ({ trigger, i })))(
@@ -139,7 +139,7 @@ it.each(triggers.map((trigger, i) => ({ trigger, i })))(
     trigger(bus)
     expect(director.active).toBe(true)
     expect(reduced.active).toBe(false)
-    expect(chaser.active).toBe(true)
+    expect(chaser.active).toBe(false)
     director.update(0.8)
     expect(director.scale).toBe(0.25)
     expect(director.angle).toBeCloseTo(Math.PI)
