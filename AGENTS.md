@@ -1,6 +1,6 @@
 # AGENTS.md: how this project is run
 
-Tag Chain is built by a small indie team: one owner who decides, and AI agents (and sometimes people) who build. This file is for every agent and contributor. It is deliberately short: read it in two minutes. Where it says nothing, use judgment and keep the game playable.
+Tag Chain is built by a small indie team: one owner who decides, and agents (and sometimes people) who build. This file is for every agent and contributor. It is deliberately short: read it in two minutes. Where it says nothing, use judgment and keep the game playable.
 
 ## 1. Indie team, not a corporate cycle
 

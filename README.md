@@ -23,8 +23,8 @@ Every finished run is saved and becomes the opponent of a later run, forming a *
 
 ## How delivery works
 
-1. Run the prompt in `prompts/mvp.md` with the model.
-2. Save every returned file under `game/`, using the paths the model gives
+1. Run the prompt in `prompts/mvp.md`.
+2. Save every returned file under `game/`, using the paths it gives
    (`game/package.json`, `game/src/...`, `game/README.md`).
 3. Open a pull request. CI installs, tests and builds `game/`.
 4. Walk through `docs/acceptance.md` and tick each item in the PR description.

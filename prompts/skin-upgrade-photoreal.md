@@ -1,4 +1,4 @@
-# Skin upgrade prompt: photographic look, tiny payload (the agent, medium effort)
+# Skin upgrade prompt: photographic look, tiny payload
 
 Run after the v1 patch (`prompts/patch-v1.md`) is merged. Branch from `main`.
 

@@ -1,4 +1,4 @@
-# Image prompts for gameplay v2 (for an image generator such as the agent)
+# Image prompts for gameplay v2 (for an image generator)
 
 Purpose: reference images and textures for the new cash bundle, plain-clothes officers, grandmothers and women. Same workflow as `game/assets-src/`: generate, check, add to `game/assets-src/gameplay-v2/`. The files there are sources; they are converted before shipping and the `ref-*` files are never shipped.
 

@@ -1,4 +1,4 @@
-# Gameplay v2 prompt: cash, plain-clothes officers, grandmothers, a camera effect you can see (the agent, medium effort)
+# Gameplay v2 prompt: cash, plain-clothes officers, grandmothers, a camera effect you can see
 
 Run **after** the skin upgrade PR is merged. Branch from `main`. Until then do not start: both touch the render code and would conflict.
 

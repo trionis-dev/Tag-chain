@@ -1,6 +1,6 @@
-# Gameplay v3 prompt: varied routes (works for the agent or the agent, medium effort)
+# Gameplay v3 prompt: varied routes
 
-Run only after gameplay v2 (PR #11, branch `the agent-gameplay-v2`) is merged to `main`; it builds on the world model from v2. Design in plain words: `docs/gameplay-v2-plan.md`, section "Added: varied routes". Owner decision: ALL seven route types (Street, Pavement, Crossing, Turn, Courtyard, Park, Underpass), their transitions, and photorealistic graphics are the MINIMUM for the MVP release, not optional extras (see MVP RELEASE MINIMUM below). Work may be split into several pull requests, but v3 is not releasable until every item of that section is met.
+Run only after gameplay v2 (PR #11, branch of PR #11) is merged to `main`; it builds on the world model from v2. Design in plain words: `docs/gameplay-v2-plan.md`, section "Added: varied routes". Owner decision: ALL seven route types (Street, Pavement, Crossing, Turn, Courtyard, Park, Underpass), their transitions, and photorealistic graphics are the MINIMUM for the MVP release, not optional extras (see MVP RELEASE MINIMUM below). Work may be split into several pull requests, but v3 is not releasable until every item of that section is met.
 
 ```
 Make the route of "Tag Chain" (repository trionis-dev/Tag-chain, `game/`, TypeScript strict, Vite, three.js, Vitest) vary along the run instead of always being a straight two-way street. The reader is the repository owner, who will play it on a phone and read the diff. Read first: `docs/gameplay-v2-plan.md`, `docs/concept.md`, `game/README.md`, `game/ASSETS.md`, `game/assets-src/gameplay-v2/README.md`, and the code. Terminology: recording, opponent, runner, chaser, chain.

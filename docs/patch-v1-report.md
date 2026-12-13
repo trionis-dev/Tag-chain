@@ -1,8 +1,10 @@
 # Patch v1 report
 
+<!-- check-report: historical -->
+
 Filled in during Phase 1 of `prompts/patch-v1.md`. Audited commit `76aba25` (main). Phase 1 changed no file under `game/`. Throwaway checks ran in a scratch copy of `game/` outside the repo.
 
-Phase 2 ran after the owner's "go" (relayed by the orchestrating session, with the decisions listed under Phase 2 results). Its commits are on `the agent/audit-v1`, not `patch/v1` as the prompt says: this session may push only to `the agent/audit-v1`, so the patch rides in the same draft PR as the audit.
+Phase 2 ran after the owner's "go" (relayed by the orchestrating session, with the decisions listed under Phase 2 results). Its commits are on the audit branch, not `patch/v1` as the prompt says: the session could push only to the audit branch, so the patch rides in the same draft PR as the audit.
 
 ## Run
 
