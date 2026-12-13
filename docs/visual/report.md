@@ -31,4 +31,7 @@ Reviewed 25 [captures](slice/) from tools/shots.mjs at 390 × 780, screen DPR 2,
 | Medium | 23 / 80 | 41370 / 45000 | 41390 | 2914.4 / 3072 |
 | Max | 25 / 150 | 70036 / 150000 | 70056 | 2914.4 / 12288 |
 Prior Max retained growth on 37f35ec was 1193.1 KB locally, 686 KB in CI and 811.1 KB in review against 1024 KB. The first result was not reproduced.
+[CI f797351](https://github.com/trionis-dev/Tag-chain/actions/runs/49153102515) passed both jobs. Growth after GC (runs 5 to 50) was 528.3 / 632.5 / 655.7 KB for Lite / Medium / Max.
+Local npm run budget exited 1. Growth was 647.6 / 1071.9 / 755.3 KB. Medium exceeded 1024 KB by 47.9 KB. The cause is unverified. These runs exercise ordinary gameplay without the look-dev module.
+SwiftShader p95 ms (informational) was 16.9 / 33.3 / 50.7 in CI and 125.6 / 399 / 385.4 locally. Image, privacy and report checks passed.
 Unverified until phone review: sustained 60 fps at 1.25×, heat, edge quality, readability across all angles and final AA choice. No merge.
