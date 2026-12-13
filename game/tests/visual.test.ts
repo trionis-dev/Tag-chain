@@ -151,7 +151,10 @@ it('the two heroes carry a richer max-tier index list over the same vertices, at
 it('the chaser wears the generated pixel pattern: four tones, sand the most, the same every time, rectangles inside the atlas', () => {
   const a = camoPixels(),
     b = camoPixels()
-  expect(a).toEqual(b)
+  // Byte for byte, but counted in a loop: the matcher's own walk of four million elements runs past the time limit on a slow runner.
+  let differ = a.length === b.length ? 0 : 1
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) differ++
+  expect(differ).toBe(0)
   const count = new Map<number, number>()
   for (let y = 0; y < 2 * CAMO; y += 4) for (let x = 0; x < 2 * CAMO; x += 4) count.set(a[(y * 2 * CAMO + x) * 4], (count.get(a[(y * 2 * CAMO + x) * 4]) ?? 0) + 1)
   const shares = [...count.values()].sort((p, q) => q - p).map((v) => v / (CAMO * CAMO / 4))
