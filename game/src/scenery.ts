@@ -77,6 +77,16 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
   scene.add(props)
   const dummy = new T.Object3D(),
     color = new T.Color()
+  let tiles: ReturnType<typeof import('./visual/tiles').streetTiles> | undefined
+  function illuminate(cache: NonNullable<typeof tiles>) {
+    tiles = cache
+    tiles.attach(road, 'road')
+    tiles.attach(pavement, 'paving')
+    tiles.attach(wall, 'wall')
+    const shops = specials.get('shops')
+    if (shops) tiles.attach(shops, 'wall')
+    key = ''
+  }
   let key = ''
   function rebuild(z: number) {
     const center = Math.floor(Math.max(0, z) / length),
@@ -129,6 +139,7 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
     }
     /** A 12 m block of facades at x, floors of 4 m up to height h; ground floor from the shops sheet if asked. */
     function facade(x: number, d: number, span: number, h: number, j: number, shops = false) {
+      tiles?.roof(x, d, span, h)
       const s = Math.sign(x)
       const u = (j % 24) / 48,
         v = j % 36 === 0 ? 0.125 : 0.5625
@@ -176,10 +187,15 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
         kind = s.type.id,
         place = places.get(kind),
         before = places.get(route.typeAt(s.index - 1).id)
+      if (tiles) {
+        const origin = path(0, start)
+        tiles.section(s.index, kind, origin.x, origin.z, origin.yaw)
+      }
       const own = ['courtyard', 'park', 'underpass'].includes(kind)
       const detail = kind === 'pavement' ? 'shops' : own ? kind : ''
       if (detail && photo?.detail && !specials.has(detail)) {
         const mat = material()
+        if (detail === 'shops') tiles?.attach(mat, 'wall')
         specials.set(detail, mat)
         photo
           .detail(detail)
@@ -449,6 +465,7 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
   }
   return {
     rebuild,
+    illuminate,
     dispose() {
       for (const mat of [road, wall, paint, pavement, shade, ...specials.values()]) {
         mat.dispose()
