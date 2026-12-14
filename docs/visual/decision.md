@@ -83,3 +83,21 @@ The new bench repeats one sequence of poses at 60 ticks per second of scene time
 Provisional visual choice for the two leads is native canvas antialiasing and a floor of 1.25× where supported. At a 390 × 780 viewport, single-sample 1.25× and 1.5× cost about 0.48 and 0.68 million pixels. At 1.25× with 4 samples the coverage count is about 1.90 million. These are counts, not frame times. Browser MSAA is requested, not forced to four samples. The panel prints the actual sample count. A fixed two-sample offscreen target would need a resolve and presentation path beyond our single scene draw, so it is excluded. Confirm quality at arm's length before settling defaults. Sustained bad windows may reduce resolution once after startup, but never below the floor. No lighter character mesh, texture, pose or shader is substituted.
 
 Puddles are retired. The top-down bake now stores only direct sun in a single R8 target (1 MiB at 1024², excluding depth). A future three-tile cache at the dimensions above would need about 0.78 MiB for sunlight. No change to streamed gameplay. No new downloads or telemetry. A low battery warning is local to the bench.
+
+## Gameplay street lighting · 220a1f9
+Choose B with one 108 m section per slot. The route, theme and sun are fixed for a run,
+so the absolute section number uniquely identifies a tile within that renderer.
+Three 288 × 864 R8 targets cover 36 × 108 m each at 12.5 cm, 243 KiB per slot.
+Project the existing left facade silhouettes along the slice sun onto flat ground.
+A depthless pass avoids the temporary depth atlas and its precision cost. It ignores
+small props and kerb height. Keep contact shadows and the original place lights.
+Prepare the current, next and previous sections in that order on separate frames.
+Use the previous scenery window for one frame at an adjacent seam, then refresh it.
+Fade back to the original material near tile edges and while waiting for the first bake.
+Unready slots have zero weight. No new downloads or changes to route generation.
+Street, pavement and crossing qualify. Turns need curved coordinates, courtyards
+need openings and overhangs, parks need foliage casters and underpasses need stepped
+receivers and interior lights. Leave those four on their existing materials.
+At d630fec, Max retained growth reached 1027.1 KB against 1024 KB.
+After incorporating e2ba06a, all nine retained-growth readings passed.
+See [report](report.md) for measurements and outstanding phone checks.

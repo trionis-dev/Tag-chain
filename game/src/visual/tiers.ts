@@ -7,3 +7,8 @@ import type { Tier } from '../look'
 export function heroesFor(tier: Tier, photo: boolean) {
   return tier !== 'lite' && photo
 }
+
+/** Lighting needs both surface maps. A partial photo theme keeps its own street. */
+export function streetFor(tier: Tier, photo?: import('../look').StreetLook) {
+  return tier !== 'lite' && !!photo?.paving && !!photo.asphalt && !!photo.facades
+}

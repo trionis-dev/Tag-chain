@@ -46,14 +46,15 @@ export function ground(map: T.Texture, paving: boolean, shaded = true) {
         '#include <map_fragment>',
         `
     mediump float sun=${shaded ? 'texture2D(streetMap,vStreet).r' : '1.'};
-    ${paving ? 'float streetPaving=max(1.7,log2(max(length(dFdx(vMapUv)),length(dFdy(vMapUv)))*512.));' : ''}
-    diffuseColor*=${paving ? 'textureLod(map,vMapUv,streetPaving)' : 'texture2D(map,vMapUv)'};
-    diffuseColor.rgb*=vec3(.45,.49,.56)+sun*vec3(.34,.25,.15);
-    diffuseColor.rgb+=vec3(.035,.039,.049)+sun*vec3(.105,.078,.05);`,
+    ${drySurface(paving)}`,
       )
   }
   return m
 }
+
+export const facadeKey = 2.7 / Math.PI
+const fill = [0.34, 0.33, 0.33]
+export const facadeFill = 'vec3(' + fill.join(',') + ')'
 
 /** Project the facing roof line onto the opposite shop fronts at load time. The central crossing is straight. */
 export function facade(g: T.BufferGeometry, map: T.Texture, sun: T.Vector3) {
@@ -73,8 +74,8 @@ export function facade(g: T.BufferGeometry, map: T.Texture, sun: T.Vector3) {
     const facing = Math.abs(n.getX(i)) > 0.99 ? -Math.sign(x) * sun.x : Math.abs(n.getZ(i) * sun.z)
     const t = (-8.5 - x) / sun.x
     const blocked = x === 8.5 && (roofs.get(Math.floor(z + sun.z * t)) ?? 0) > p.getY(i) + sun.y * t
-    const key = blocked ? 0 : (Math.max(0, facing) * 2.7) / Math.PI
-    c.setXYZ(i, c.getX(i) * (0.34 + key), c.getY(i) * (0.33 + 0.745 * key), c.getZ(i) * (0.33 + 0.456 * key))
+    const key = blocked ? 0 : Math.max(0, facing) * facadeKey
+    c.setXYZ(i, c.getX(i) * (fill[0] + key), c.getY(i) * (fill[1] + 0.745 * key), c.getZ(i) * (fill[2] + 0.456 * key))
   }
   g.setAttribute('streetTint', c)
   const m = new T.MeshBasicMaterial({ map, vertexColors: true, side: T.DoubleSide })
@@ -116,15 +117,26 @@ export function streetShade(scene: T.Scene) {
        vec2 baseXZ=(modelMatrix*vec4(transformed,1.)).xz;
        sunAccess=texture2D(streetShade,.5+(baseXZ-streetBox.xy)*vec2(1.,-1.)*streetBox.z).r;`,
         )
-      s.fragmentShader =
-        'varying float sunAccess;\n' +
-        s.fragmentShader.replace(
-          '#include <lights_fragment_begin>',
-          T.ShaderChunk.lights_fragment_begin.replaceAll(
-            'RE_Direct( directLight',
-            'directLight.color *= sunAccess; RE_Direct( directLight',
-          ),
-        )
+      directShade(s)
     }
   }
+}
+
+export function drySurface(paving: boolean, sampled = false) {
+  return `    ${paving ? 'float streetPaving=max(1.7,log2(max(length(dFdx(vMapUv)),length(dFdy(vMapUv)))*512.));' : ''}
+    ${sampled && !paving ? '' : "diffuseColor*=" + (paving ? 'textureLod(map,vMapUv,streetPaving)' : 'texture2D(map,vMapUv)') + ';'}
+    diffuseColor.rgb*=vec3(.45,.49,.56)+sun*vec3(.34,.25,.15);
+    diffuseColor.rgb+=vec3(.035,.039,.049)+sun*vec3(.105,.078,.05);`
+}
+
+export function directShade(s: Parameters<T.Material['onBeforeCompile']>[0]) {
+  s.fragmentShader =
+    'varying float sunAccess;\n' +
+    s.fragmentShader.replace(
+      '#include <lights_fragment_begin>',
+      T.ShaderChunk.lights_fragment_begin.replaceAll(
+        'RE_Direct( directLight',
+        'directLight.color *= sunAccess; RE_Direct( directLight',
+      ),
+    )
 }

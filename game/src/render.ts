@@ -13,7 +13,7 @@ import type { Design, Model, Street, Tier } from './look'
 import type { Looks } from './photo'
 import type { initial, Item } from './simulation'
 import type { Role } from './types'
-import { heroesFor } from './visual/tiers'
+import { heroesFor, streetFor } from './visual/tiers'
 /**
  * A single scene owner for the title screen or a run. The lite tier, or a theme without a photo look,
  * draws the original flat street and characters; medium and max draw the downloaded photo looks.
@@ -57,7 +57,31 @@ export function render(
   const heroParts: { dispose(): void }[] = []
   debug.stats.heroes = false
   if (heroesFor(tier, !!photo)) void bringHeroes()
+  const firstBatch = scene.children.length
   const cast = crowd(scene, route, !!photo, photo?.cash, photo?.cast, photo?.faces, tier)
+  const batches = photo ? scene.children.slice(firstBatch) : undefined
+  let tiles: ReturnType<typeof import('./visual/tiles').streetTiles> | undefined
+  let warming: Promise<void> | undefined
+  let center = -1
+  let previousZ = 0
+  async function prepareStreet() {
+    const { streetTiles } = await import('./visual/tiles')
+    if (disposed) return
+    const cache = streetTiles(renderer)
+    tiles = cache
+    city.illuminate(cache)
+    for (const map of [photo?.asphalt, photo?.paving, photo?.facades, photo?.cast, photo?.faces])
+      if (map) renderer.initTexture(map)
+    for (const node of batches ?? []) {
+      if (node instanceof T.InstancedMesh && node.material instanceof T.MeshLambertMaterial)
+        cache.attach(node.material, 'actor')
+    }
+    scene.traverse(n => {
+      if (n instanceof T.SkinnedMesh) for (const m of Array.isArray(n.material) ? n.material : [n.material])
+        if (m instanceof T.MeshStandardMaterial) cache.attach(m, 'actor')
+    })
+    await cache.warm(scene, camera)
+  }
   // Base light and fog of the tier; each frame scales them by the blended place (tunnel dark, park bright).
   const lights: [T.Light, number][] = []
   scene.traverse((n) => {
@@ -122,7 +146,18 @@ export function render(
     const player = state[role],
       z = debug.distance ?? player.z
     route.focus(z)
-    city.rebuild(z)
+    const index = Math.max(0, Math.floor(z / length))
+    const seam = !!tiles && center >= 0 && Math.abs(center - index) === 1
+    // A seek can skip the entire preparation window. Rebuild geometry for that view.
+    if (!seam || Math.abs(z - previousZ) > 2) city.rebuild(z)
+    previousZ = z
+    tiles?.advance(index, seam)
+    if (center < 0 && streetFor(tier, photo)) {
+      warming = prepareStreet()
+        .catch(error => console.warn('Street lighting unavailable', error))
+        .finally(() => { warming = undefined })
+    }
+    center = index
     const path = pathFrame(route, z)
     after = state.result ? after + dt : 0
     const lane = (r: Role) =>
@@ -177,6 +212,7 @@ export function render(
       heroParts.push(pair.runner, pair.chaser)
       for (const role of ['runner', 'chaser'] as const) {
         const hero = pair[role]
+        for (const m of hero.materials) if (m instanceof T.MeshStandardMaterial) tiles?.attach(m, 'actor')
         hero.root.traverse((n) => n.layers.set(1))
         scene.add(hero.root)
         for (const m of hero.materials)
@@ -198,6 +234,9 @@ export function render(
         }
         check()
       })
+      // Three's compileAsync polls currentProgram on each submitted material.
+      // Keep the original figures alive until that poll finishes.
+      if (warming) await warming
       if (disposed) return
       for (const role of ['runner', 'chaser'] as const) {
         const old = models[role]
@@ -233,9 +272,16 @@ export function render(
     resources.forEach((r) => r.dispose())
   }
   function dispose() {
+    if (disposed) return
     disposed = true
-    heroParts.forEach((p) => p.dispose())
     window.removeEventListener('resize', resize)
+    canvas.remove()
+    if (warming) void warming.then(releaseScene)
+    else releaseScene()
+  }
+  function releaseScene() {
+    heroParts.forEach((p) => p.dispose())
+    tiles?.dispose()
     city.dispose()
     built.dispose()
     looks.runner?.dispose()
@@ -246,7 +292,6 @@ export function render(
     retired.forEach((map) => map.dispose())
     renderer.dispose()
     renderer.forceContextLoss()
-    canvas.remove()
   }
   return handle(canvas, { title, frame, dispose })
 }

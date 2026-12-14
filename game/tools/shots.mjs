@@ -24,6 +24,8 @@ import { preview } from 'vite'
 const here = dirname(fileURLToPath(import.meta.url))
 const out = resolve(process.argv[2] ?? join(here, '../../docs/v3'))
 const tiers = (process.argv[3] ?? 'lite,medium,max').split(',')
+// street captures the live chase after the tile fade, with both heroes visible.
+const street = process.argv[4] === 'street'
 const feel = process.argv[4] === 'feel'
 const polish = process.argv[4] === 'polish'
 const lookdev = process.argv[4] === 'lookdev'
@@ -160,6 +162,10 @@ for (const tier of rules5 ? tiers : []) await ending(tier)
 for (const tier of polish || rules5 ? [] : tiers)
   for (const role of ['runner', 'chaser']) {
     if (role === 'chaser' && tier !== 'medium') continue
+    if (street) {
+      if (role === 'runner') await routeFeel(tier, 'chaser')
+      continue
+    }
     if (feel) {
       await routeFeel(tier, role)
       continue
@@ -233,6 +239,7 @@ await server.close()
 /** Route-feel captures for one tier and role (see the usage line). */
 async function routeFeel(tier, role) {
   const page = await browser.newPage({ viewport: viewports[0], deviceScaleFactor: 2, locale: 'en-GB' })
+  if (street) page.on('console', m => ['warning','error'].includes(m.type()) && console.log(m.text()))
   page.on('pageerror', (e) => console.error(e.message))
   await page.goto(base + '?tier=' + tier + '&debug')
   await page.waitForFunction((t) => window.tagChain?.stats.tier === t, tier, { timeout: 60000 })
@@ -266,6 +273,30 @@ async function routeFeel(tier, role) {
     r.focus(0)
     return { types, vans, crossing }
   })
+  if (street) {
+    await page.waitForFunction(() => window.tagChain.stats.heroes)
+    const types = plan.types
+    const seam = types.findIndex((kind, i) => i > 0 && types[i-1] === 'street' && ['park','courtyard','underpass','turn'].includes(kind))
+    if (seam < 0 || !plan.crossing) throw Error('Missing street capture locations')
+    for (const [name, distance] of [
+      ['street-shade', types.indexOf('street') * 108 + 10],
+      ['crossing-sun', plan.crossing.z - 6],
+      ['seam', seam * 108 - 6],
+    ]) {
+      const stats = await page.evaluate(async d => {
+        const hook = window.tagChain
+        Object.assign(hook, { distance: d, angle: 0, tick: 20 })
+        for (let i = 0; i < 15; i++) await new Promise(requestAnimationFrame)
+        const { bakes, bakeMs, section, calls, triangles } = hook.stats
+        return { bakes, bakeMs, section, calls, triangles }
+      }, distance)
+      console.log(tier, name, distance, stats)
+      if (!stats.bakes) throw Error('No tile baked')
+      await page.screenshot({ path: join(out, tier + '-' + name + '.jpg'), quality: 90 })
+    }
+    await page.close()
+    return
+  }
   if (role === 'runner') {
     const first = {}
     const local = { crossing: 3, underpass: 40, turn: 44, pavement: 20 }

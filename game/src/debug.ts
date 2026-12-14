@@ -20,6 +20,8 @@ export const debug = {
   auto: false,
   timeScale: 1,
   stats: {
+    bakeMs: 0,
+    bakes: 0,
     geometries: 0,
     section: '',
     tick: 0,
