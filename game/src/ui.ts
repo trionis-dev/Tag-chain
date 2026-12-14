@@ -113,7 +113,10 @@ export function hud(bus: Bus, role: Role) {
     until = tick + 90
   }
   bus.on('bribe', (amount) => notify(s.paid + s.sep + s.currency + amount))
-  bus.on('help', (grandma) => notify(grandma ? s.grandma : s.woman))
+  // The same event reads differently by role: help for the runner, an obstacle for the chaser.
+  bus.on('help', (grandma) =>
+    notify(role === 'runner' ? (grandma ? s.grandma : s.woman) : grandma ? s.grandmaBlocks : s.womanBlocks),
+  )
   bus.on('distanceChanged', (e) => {
     time.textContent = [Math.floor(e.tick / c.hz / 60), Math.floor(e.tick / c.hz) % 60]
       .map((n) => String(n).padStart(2, '0'))
