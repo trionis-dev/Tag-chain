@@ -11,6 +11,9 @@ import { facadeLook, facadePieces, highHaze } from './visual/facade'
 import { facadeKitFor, groundDrawn, groundKitFor } from './visual/tiers'
 import { groundDecals, groundMarks } from './visual/ground'
 import { cullable } from './visual/cull'
+import { crownGeometry, crownMaterial, lampReach, lawnCorner, parkLawn, treeParts, treeSeed } from './visual/trees'
+/** The medium and max tree's pieces (visual/trees.ts), exported here as before. */
+export { treeParts, type TreePart } from './visual/trees'
 type V = [number, number, number]
 /** Order the lower corners as seen from the street. Increasing U then always points screen-right. */
 export function shopWall(mesh: Mesher, a: V, b: V, height: number, reverse: boolean, uv: UV, tint: number) {
@@ -164,7 +167,10 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
   scene.add(props)
   // Medium and max: round poles and bollards, and tree crowns, in place of boxes (lite keeps its boxes).
   const rods = lite ? undefined : new T.InstancedMesh(rodGeometry(), new T.MeshLambertMaterial(), 1100)
-  const crowns = lite ? undefined : new T.InstancedMesh(crownGeometry(), new T.MeshLambertMaterial({ vertexColors: true }), 900)
+  const crowns = lite ? undefined : new T.InstancedMesh(crownGeometry(), crownMaterial(), 900)
+  // Per clump: world direction to the nearest park lamp and its strength (night light on the leaves, visual/trees.ts).
+  const crownLamp = crowns && new T.InstancedBufferAttribute(new Float32Array(crowns.count * 4), 4)
+  if (crowns && crownLamp) crowns.geometry.setAttribute('crownLamp', crownLamp)
   for (const m of [rods, crowns])
     if (m) {
       m.frustumCulled = false
@@ -204,6 +210,7 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
       // The courtyard sheet is mostly house walls: they keep their photo into the distance like the street's facades,
       // so the far end of the yard is houses and not a white wall of fog.
       if (detail === 'courtyard') haze(mat, 'court')
+      if (detail === 'park') parkLawn(mat)
       tiles?.attach(mat, detail === 'shops' ? 'wall' : 'place')
       specials.set(detail, mat)
       photo
@@ -305,10 +312,39 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
      * Medium and max tree (see `treeParts`): a tapering trunk leaning a little, two limbs, and a crown of leafy
      * clumps, darker underneath; size, lean, tint and clump layout come from the seed, so no two trees in a row match.
      */
-    function tree(x: number, d: number, seed: number, scale = 1) {
-      for (const p of treeParts(seed, scale)) {
-        if (p.crown) box(x + p.x, p.y, d + p.d, p.w, p.h, p.l, p.tint, p.tilt, crowns)
-        else box(x + p.x, p.y, d + p.d, p.w, p.h, p.w, p.tint, p.tilt, rods)
+    function tree(x: number, d: number, seed: number, scale = 1, lamps: readonly (readonly [number, number])[] = [], outward = 0) {
+      const parts = treeParts(seed, scale)
+      // A tree by the path leans away from it (outward: the sign of its side), so its crown keeps off the path.
+      const flip = outward && Math.sign(-parts[0].tilt) !== outward ? -1 : 1
+      for (const p of parts) {
+        if (!p.crown) {
+          box(x + flip * p.x, p.y, d + p.d, p.w, p.h, p.w, p.tint, flip * p.tilt, rods)
+          continue
+        }
+        if (!crowns || !crownLamp || crowns.count >= crowns.instanceMatrix.count) continue
+        const cx = x + flip * p.x,
+          cd = d + p.d,
+          c = path(cx, cd)
+        dummy.position.set(c.x, p.y, c.z)
+        dummy.rotation.set(0, c.yaw + (p.spin ?? 0), flip * p.tilt)
+        dummy.scale.set(p.w, p.h, p.l)
+        dummy.updateMatrix()
+        // Nearest lamp head (4.1 m up) and how much of its light reaches this clump.
+        let near = Infinity,
+          lx = 0,
+          ld = 0
+        for (const [ax, ad] of lamps) {
+          const dist = Math.hypot(ax - cx, 4.1 - p.y, ad - cd)
+          if (dist < near) [near, lx, ld] = [dist, ax, ad]
+        }
+        const i = crowns.count
+        if (near < Infinity) {
+          const l = path(lx, ld),
+            dir = new T.Vector3(l.x - c.x, 4.1 - p.y, l.z - c.z).normalize()
+          crownLamp.setXYZW(i, dir.x, dir.y, dir.z, lampReach(near))
+        } else crownLamp.setXYZW(i, 0, 1, 0, 0)
+        crowns.setMatrixAt(i, dummy.matrix)
+        crowns.setColorAt(crowns.count++, color.setHex(p.tint))
       }
     }
     /** Upright round piece (pole, bollard, trunk): a box on lite. */
@@ -350,14 +386,12 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
      * then fall on the slab joints of the stone cell).
      */
     function tiled(mat: T.Material, l: number, r: number, d0: number, d1: number, y: number, size: number, n: number | UV, tint = 0xffffff, y1 = y, yr = y,
-      { turn = false, scatter = false, lit = undefined as ((x: number, d: number) => number) | undefined } = {}) {
+      { turn = false, scatter = false, lit = undefined as ((x: number, d: number) => number) | undefined, corner = undefined as ((x: number, d: number) => [number, number, number]) | undefined } = {}) {
       const nx = Math.max(1, Math.round(Math.hypot(r - l, yr - y) / size)),
         nd = Math.max(1, Math.round(Math.hypot(d1 - d0, y1 - y) / size)),
         [u0, v0, u1, v1] = typeof n === 'number' ? cell(n) : n
       const at = (i: number, k: number): V =>
         point(l + ((r - l) * i) / nx, y + ((yr - y) * i) / nx + ((y1 - y) * k) / nd, d0 + ((d1 - d0) * k) / nd)
-      // Brightness at a corner from the fixtures over it (`lit`, local x and path distance), else 1.
-      const shine = (i: number, k: number) => (lit ? lit(l + ((r - l) * i) / nx, d0 + ((d1 - d0) * k) / nd) : 1)
       for (let i = 0; i < nx; i++)
         for (let k = 0; k < nd; k++) {
           // Mirror across (a) and along (b) the square's picture: alternating, or (scatter) alternating from a phase
@@ -369,8 +403,13 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
             a = scatter ? (i + ((hr >>> 9) & 1)) % 2 : turn ? k % 2 : i % 2,
             b = scatter ? (row + ((hc >>> 9) & 1)) % 2 : turn ? i % 2 : k % 2,
             uv: UV = [a ? u1 : u0, b ? v1 : v0, a ? u0 : u1, b ? v0 : v1]
-          if (turn) mesh(mat).quad(at(i, k), at(i, k + 1), at(i + 1, k + 1), at(i + 1, k), uv, tint, lit && [shine(i, k), shine(i, k + 1), shine(i + 1, k + 1), shine(i + 1, k)])
-          else mesh(mat).quad(at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k + 1), uv, tint, lit && [shine(i, k), shine(i + 1, k), shine(i + 1, k + 1), shine(i, k + 1)])
+          // Per-corner shade from where the corner lies (x across, d along the path): a colour (`corner`, level pieces)
+          // or a brightness from the fixtures over it (`lit`), if asked.
+          const order = turn ? [[i, k], [i, k + 1], [i + 1, k + 1], [i + 1, k]] : [[i, k], [i + 1, k], [i + 1, k + 1], [i, k + 1]]
+          const where = (f: (x: number, d: number) => number | [number, number, number]) => order.map(([p, q]) => f(l + ((r - l) * p) / nx, d0 + ((d1 - d0) * q) / nd))
+          const shade = !turn && corner ? where(corner) : lit ? where(lit) : undefined
+          if (turn) mesh(mat).quad(at(i, k), at(i, k + 1), at(i + 1, k + 1), at(i + 1, k), uv, tint, shade)
+          else mesh(mat).quad(at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k + 1), uv, tint, shade)
         }
     }
     /**
@@ -476,14 +515,35 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
     }
     /**
      * Medium and max park beside the alley on side e (park sheet): lawn in squares (fine near the alley, rough grass
-     * further out), flower beds with a kerbstone rim, a clipped hedge line, three rows of seeded trees and the tall
-     * hedge at the back.
+     * further out) shaded under the crowns and worn along the alley and round the benches (visual/trees.ts
+     * `lawnCorner`, `parkLawn`), flower beds with a kerbstone rim, a clipped hedge line, three rows of trees seeded from
+     * the route and their place (shape, size, lean, tint) and the tall hedge at the back.
      */
     function parkSide(e: number, start: number, sheet: T.Material) {
       // A park behind the run camera (it never turns) is built only where the camera still sees it, its last metres.
       const from = start < center * length ? length - unseen : 0
-      tiled(sheet, e * 5.72, e * 12.6, start + from, start + length, 0.01, 2.3, 2)
-      tiled(sheet, e * 12.6, e * 32, start + from, start + length, 0.01, 4.9, 3)
+      // Trees first (x from the centre line, d, seed, scale, row): the lawn is shaded under them.
+      const trees: [number, number, number, number, number][] = [],
+        row: (number | undefined)[] = []
+      for (let j = from; j < length; j += 12)
+        for (const [r, x] of [8, 17, 24].entries()) {
+          // The outer row is half as dense: further away, mostly in the haze.
+          if (r === 2 && j % 24) continue
+          // Seeded from the route and the place; never the same silhouette and tint as the previous tree of the row.
+          const at = start + j + (r % 2) * 6 + 3,
+            seed = (row[r] = treeSeed(route.seed, e * x, at, row[r])),
+            d = at + (r === 2 ? ((seed >>> 4) % 3) - 1 : 0),
+            scale = r === 0 ? 0.95 + ((seed >>> 12) % 3) * 0.05 : 0.85 + ((seed >>> 12) % 4) * 0.1
+          trees.push([x + (r ? ((seed >>> 8) % 5) * 0.4 - 0.8 : 0), d, seed, scale, r])
+        }
+      const benches: [number, number][] = [],
+        lamps: [number, number][] = []
+      for (let j = 12; j < length; j += 24) benches.push([6.5, start + j])
+      for (let j = 6; j < length; j += 24) lamps.push([e * 6.0, start + j])
+      const shadeOf = trees.map(([x, d, , scale]) => [x, d, 2.7 * scale] as const)
+      const corner = (x: number, d: number) => lawnCorner(Math.abs(x), d, shadeOf, benches)
+      tiled(sheet, e * 5.72, e * 12.6, start + from, start + length, 0.01, 2.3, 2, undefined, undefined, undefined, { corner })
+      tiled(sheet, e * 12.6, e * 32, start + from, start + length, 0.01, 4.9, 3, undefined, undefined, undefined, { corner })
       for (let j = from; j < length; j += 24) {
         // Flower bed between the lamps and benches, a little above the lawn, rimmed with kerbstones.
         const d0 = start + j + 16,
@@ -501,16 +561,9 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
         for (const d of [d0, d1]) across(sheet, e * 13.3, e * 14.1, d, 0, 1.0, 0xd8e4d0, cell(9, 0.3, 0.4))
         tiles?.across(e * 13.3, e * 14.1, d0, 1)
       }
-      for (let j = from; j < length; j += 12) {
-        const n = (start / length) * 61 + j * 5 + (e + 1) * 3
-        for (const [r, x] of [8, 17, 24].entries()) {
-          // The outer row is half as dense: further away, mostly in the haze.
-          if (r === 2 && j % 24) continue
-          const d = start + j + (r % 2) * 6 + 3 + (r === 2 ? (n % 3) - 1 : 0)
-          const k = n + r * 17
-          tiles?.canopy(e * x, d, 4.4, 1.8)
-          tree(e * (x + (r ? (k % 5) * 0.4 - 0.8 : 0)), d, k, r === 0 ? 1.05 : 0.85 + (k % 4) * 0.1)
-        }
+      for (const [x, d, seed, scale, r] of trees) {
+        tiles?.canopy(e * x, d, 4.4, 1.8)
+        tree(e * x, d, seed, scale, lamps, r === 0 ? e : 0)
       }
       // Tall hedge along the back, in 3 m pieces of the hedge cell.
       for (let j = from; j < length; j += 3) side(sheet, e * 32, start + j, start + j + 3, 0, 3, 0xffffff, cell(9))
@@ -1337,9 +1390,9 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
           box(-7.2, 3.8, start + 54, 2.4, 2.2, 2.4, 0x4f7a3a)
         } else if (s.index >= center) {
           // Behind the run camera (it never turns) the yard's trees and sandbox are not built.
-          tree(-7.2, start + 54, 7 + s.index, 0.95)
+          tree(-7.2, start + 54, treeSeed(route.seed, -7.2, start + 54), 0.95, [], -1)
           tiles?.canopy(7.1, start + 28, 3.6, 1.1)
-          tree(7.1, start + 28, 11 + s.index, 0.85)
+          tree(7.1, start + 28, treeSeed(route.seed, 7.1, start + 28), 0.85, [], 1)
           // Sandbox with a wooden rim on the right, in front of the second tree.
           if (sheet) {
             tiled(sheet, 6.1, 8.1, start + 70, start + 73, 0.2, 1.5, 11)
@@ -1467,6 +1520,7 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
         m.instanceMatrix.needsUpdate = true
         m.instanceColor!.needsUpdate = true
       }
+    if (crownLamp) crownLamp.needsUpdate = true
   }
   return {
     rebuild,
@@ -1497,91 +1551,11 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
   }
 }
 
-/** One piece of a tree: a round trunk or limb (rods) or a leafy clump (crowns), relative to the tree's foot. */
-export type TreePart = { crown: boolean; x: number; y: number; d: number; w: number; h: number; l: number; tint: number; tilt: number }
-const leaves = [0x4a7236, 0x3f6630, 0x587c3e, 0x4d6b34, 0x5f7a32, 0x3b5e34]
-/**
- * Pieces of the medium and max tree for a seed (deterministic, no random numbers): a trunk in two tapering pieces
- * with a slight lean, two limbs, and four clumps (five on some trees of scale 1 or more): a big one on top, smaller ones
- * round it, the lower ones darker. At most 252 triangles (36 per clump, 18 per rod).
- */
-export function treeParts(seed: number, scale = 1): TreePart[] {
-  const rnd = (n: number) => ((Math.imul(seed * 97 + n * 131 + 7, 2654435761) >>> 0) % 1000) / 1000
-  const h = (2.6 + rnd(1) * 1.4) * scale,
-    r = (2.4 + rnd(2) * 1.0) * scale,
-    lean = (rnd(3) - 0.5) * 0.16,
-    base = leaves[Math.floor(rnd(4) * leaves.length)]
-  const at = (y: number) => -Math.sin(lean) * y
-  const shade = (k: number) => {
-    const c = new T.Color(base).multiplyScalar(k)
-    return c.getHex()
-  }
-  const parts: TreePart[] = [
-    { crown: false, x: at(h * 0.3), y: h * 0.3, d: 0, w: 0.34 * scale, h: h * 0.62, l: 0, tint: 0x4a3a2c, tilt: lean },
-    { crown: false, x: at(h * 0.8), y: h * 0.8, d: 0, w: 0.22 * scale, h: h * 0.5, l: 0, tint: 0x4f3f30, tilt: lean },
-  ]
-  for (const side of [-1, 1]) {
-    const a = side * (0.6 + rnd(5 + side) * 0.3)
-    parts.push({ crown: false, x: at(h) + side * 0.45 * scale, y: h + 0.35 * scale, d: (rnd(7 + side) - 0.5) * 0.6, w: 0.12 * scale, h: 1.3 * scale, l: 0, tint: 0x4f3f30, tilt: -a })
-  }
-  const top = h + r * 0.45,
-    cx = at(top)
-  parts.push({ crown: true, x: cx, y: top + r * 0.12, d: 0, w: r * 1.05, h: r * 0.95, l: r, tint: shade(1.04), tilt: (rnd(9) - 0.5) * 0.6 })
-  const clumps = 3 + (scale >= 1 && rnd(10) > 0.4 ? 1 : 0)
-  for (let k = 0; k < clumps; k++) {
-    const a = (k / clumps) * Math.PI * 2 + rnd(11 + k) * 1.2,
-      s = r * (0.55 + rnd(15 + k) * 0.2),
-      y = top - r * (0.1 + rnd(19 + k) * 0.25)
-    parts.push({ crown: true, x: cx + Math.cos(a) * r * 0.48, y, d: Math.sin(a) * r * 0.42, w: s * 1.1, h: s * 0.9, l: s, tint: shade(0.8 + rnd(23 + k) * 0.22), tilt: (rnd(27 + k) - 0.5) * 0.8 })
-  }
-  return parts
-}
 /** Unit round piece (diameter 1, height 1, centred): six sides and a top cap, no bottom (18 triangles). */
 function rodGeometry() {
   const g = new T.CylinderGeometry(0.5, 0.5, 1, 6, 1)
   const [side, top] = g.groups
   g.setIndex(Array.from(g.getIndex()!.array).slice(side.start, top.start + top.count))
   g.clearGroups()
-  return g
-}
-/**
- * Unit tree crown clump (about 1 m across): a dodecahedron (36 triangles) pushed in and out by a fixed
- * pattern so the silhouette reads as clumps of leaves, flattened underneath, with vertex colours darker below and
- * on the inner clumps. Deterministic, no random numbers.
- */
-function crownGeometry() {
-  return shapeCrown(new T.DodecahedronGeometry(0.5, 0))
-}
-function shapeCrown(source: T.BufferGeometry) {
-  const p = source.getAttribute('position')
-  // Merge the unindexed corners so neighbouring faces move together (no cracks).
-  const key = (i: number) => [p.getX(i), p.getY(i), p.getZ(i)].map((v) => Math.round(v * 1e4)).join()
-  const ids = new Map<string, number>(),
-    index: number[] = [],
-    corners: number[][] = []
-  for (let i = 0; i < p.count; i++) {
-    const k = key(i)
-    if (!ids.has(k)) {
-      ids.set(k, corners.length)
-      corners.push([p.getX(i), p.getY(i), p.getZ(i)])
-    }
-    index.push(ids.get(k)!)
-  }
-  const position: number[] = [],
-    colour: number[] = []
-  for (const [x, y, z] of corners) {
-    const n = Math.sin(x * 11.3 + y * 7.1) * Math.cos(z * 9.7 - y * 5.3)
-    const s = 1 + 0.22 * n
-    const yy = y < 0 ? y * 0.55 : y
-    position.push(x * s, yy * s, z * s)
-    const light = 0.62 + 0.38 * (y + 0.5) + 0.12 * n
-    colour.push(light * 0.95, light, light * 0.9)
-  }
-  source.dispose()
-  const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(position, 3))
-  g.setAttribute('color', new T.Float32BufferAttribute(colour, 3))
-  g.setIndex(index)
-  g.computeVertexNormals()
   return g
 }
