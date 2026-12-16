@@ -19,6 +19,8 @@ export const day = {
   sun: { value: new T.Color(1, 1, 1) },
   lamp: { value: new T.Color(0, 0, 0) },
   env: { value: new T.Color(1, 1, 1) },
+  /** Lit windows, lamp heads and city lights (visual/night.ts): 0 by day, rising through dusk, 1 at night. */
+  glow: { value: 0 },
   /** After sunset the sun tiles hold the lamp pools instead of the shade (tiles.ts). */
   night: false,
 }
@@ -38,14 +40,16 @@ export interface DayKey {
   far: number
   /** Street lamp pools, 0 off to 1 full. */
   lamp: number
+  /** Lit windows, lamp heads and city lights, 0 off to 1 full (visual/night.ts). */
+  glow: number
 }
 export const dayKeys: DayKey[] = [
-  { at: 0, name: 'afternoon', sun: [1, 1, 1], fill: [1, 1, 1], sky: [1, 1, 1], fog: [1, 1, 1], far: 1, lamp: 0 },
-  { at: 10, name: 'golden', sun: [1.12, 0.82, 0.52], fill: [0.92, 0.84, 0.76], sky: [1.02, 0.8, 0.62], fog: [1.02, 0.85, 0.68], far: 0.95, lamp: 0 },
-  { at: 18, name: 'dusk', sun: [0.5, 0.27, 0.18], fill: [0.55, 0.47, 0.6], sky: [0.46, 0.3, 0.44], fog: [0.4, 0.3, 0.42], far: 0.9, lamp: 0 },
-  { at: 21, name: 'sunset', sun: [0, 0, 0], fill: [0.32, 0.31, 0.46], sky: [0.13, 0.11, 0.24], fog: [0.12, 0.11, 0.22], far: 0.88, lamp: 0 },
-  { at: 25, name: 'night', sun: [0, 0, 0], fill: [0.16, 0.2, 0.34], sky: [0.03, 0.045, 0.11], fog: [0.03, 0.045, 0.1], far: 0.86, lamp: 1 },
-  { at: 60, name: 'night', sun: [0, 0, 0], fill: [0.16, 0.2, 0.34], sky: [0.03, 0.045, 0.11], fog: [0.03, 0.045, 0.1], far: 0.86, lamp: 1 },
+  { at: 0, name: 'afternoon', sun: [1, 1, 1], fill: [1, 1, 1], sky: [1, 1, 1], fog: [1, 1, 1], far: 1, lamp: 0, glow: 0 },
+  { at: 10, name: 'golden', sun: [1.12, 0.82, 0.52], fill: [0.92, 0.84, 0.76], sky: [1.02, 0.8, 0.62], fog: [1.02, 0.85, 0.68], far: 0.95, lamp: 0, glow: 0 },
+  { at: 18, name: 'dusk', sun: [0.5, 0.27, 0.18], fill: [0.55, 0.47, 0.6], sky: [0.46, 0.3, 0.44], fog: [0.4, 0.3, 0.42], far: 0.9, lamp: 0, glow: 0.3 },
+  { at: 21, name: 'sunset', sun: [0, 0, 0], fill: [0.32, 0.31, 0.46], sky: [0.13, 0.11, 0.24], fog: [0.12, 0.11, 0.22], far: 0.88, lamp: 0, glow: 0.85 },
+  { at: 25, name: 'night', sun: [0, 0, 0], fill: [0.16, 0.2, 0.34], sky: [0.03, 0.045, 0.11], fog: [0.03, 0.045, 0.1], far: 0.86, lamp: 1, glow: 1 },
+  { at: 60, name: 'night', sun: [0, 0, 0], fill: [0.16, 0.2, 0.34], sky: [0.03, 0.045, 0.11], fog: [0.03, 0.045, 0.1], far: 0.86, lamp: 1, glow: 1 },
 ]
 /**
  * The sun is down and the lamps are still off at this clock: the street tiles switch from the sun's shade to the
@@ -112,6 +116,7 @@ export interface Look {
   fog: T.Color
   far: number
   lamp: number
+  glow: number
   /** Past sunset: the tiles hold lamp pools. */
   night: boolean
 }
@@ -124,6 +129,7 @@ export const newLook = (): Look => ({
   fog: new T.Color(1, 1, 1),
   far: 1,
   lamp: 0,
+  glow: 0,
   night: false,
 })
 const smooth = (x: number) => x * x * (3 - 2 * x)
@@ -159,6 +165,7 @@ export function lookAt(clock: number, weather: Weather, out: Look) {
   grey(out.fog, weather.grey)
   out.far = (a.far + (b.far - a.far) * t) * weather.far
   out.lamp = a.lamp + (b.lamp - a.lamp) * t
+  out.glow = a.glow + (b.glow - a.glow) * t
   out.night = clock >= sunset
   return out
 }

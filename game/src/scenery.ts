@@ -4,6 +4,7 @@ import { length, Route, type Section } from './routes'
 import { head, metroFloor, metroGround, places, stairs, steps, stepped, tail } from './places'
 import type { Tier, StreetLook } from './look'
 import { Mesher, type UV } from './skins/kit'
+import { lampLens, nightWindows } from './visual/night'
 import { concourseBay, concourseColumns, concourseFirst, shopStart, shopUnit, stairWidth, stationEdge, trainPlan, undergroundFixtures, undergroundKinds, type Fixture } from './visual/underground'
 type V = [number, number, number]
 /** Order the lower corners as seen from the street. Increasing U then always points screen-right. */
@@ -115,16 +116,18 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
     paint = material()
   // Photo facades keep their texture into the distance: the haze takes at most half of a wall, so far walls stay
   // buildings in front of the sharp skyline painting instead of fading into blank pale slabs.
-  const haze = (m: T.Material) => {
-    m.customProgramCacheKey = () => 'facade-haze'
+  // After sunset their windows light up (visual/night.ts): the facades sheet on the street, the panel cell in the yard.
+  const haze = (m: T.Material, windows: 'street' | 'court') => {
+    m.customProgramCacheKey = () => 'facade-haze-' + windows
     m.onBeforeCompile = (s) => {
+      nightWindows(s, windows)
       s.fragmentShader = s.fragmentShader.replace(
         '#include <fog_fragment>',
         '#ifdef USE_FOG\n gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,.5*smoothstep(fogNear,fogFar,vFogDepth));\n#endif',
       )
     }
   }
-  if (photo) haze(wall)
+  if (photo) haze(wall, 'street')
   const pavement = surface(photo?.paving, photo?.tiles)
   // Lit flat colours for walls and props that should darken with the place's light (tunnel, courtyard).
   const shade = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
@@ -149,6 +152,8 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
   let tiles: ReturnType<typeof import('./visual/tiles').streetTiles> | undefined
   function illuminate(cache: NonNullable<typeof tiles>) {
     tiles = cache
+    // Medium and max: lamp lenses among the props glow after sunset (set on rods too; measured: no program added).
+    for (const m of [props.material, rods?.material]) if (m) lampLens(m)
     tiles.attach(road, 'road')
     tiles.attach(pavement, 'paving')
     tiles.attach(wall, 'wall')
@@ -166,7 +171,7 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
       const mat = material()
       // The courtyard sheet is mostly house walls: they keep their photo into the distance like the street's facades,
       // so the far end of the yard is houses and not a white wall of fog.
-      if (detail === 'courtyard') haze(mat)
+      if (detail === 'courtyard') haze(mat, 'court')
       tiles?.attach(mat, detail === 'shops' ? 'wall' : 'place')
       specials.set(detail, mat)
       photo
@@ -1068,7 +1073,8 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
               tiles?.streetLamp(e * x, start + j)
               rod(e * x, 2.0, start + j, 0.1, 4.0, 0x2f3a30)
               box(e * x, 4.12, start + j, 0.26, 0.3, 0.26, 0x2f3a30)
-              box(e * x, 4.1, start + j, 0.2, 0.22, 0.2, 0xffedb5)
+              // The lens stands 1 cm proud of the lantern's sides, so its glass shows (and glows after sunset).
+              box(e * x, 4.1, start + j, 0.28, 0.2, 0.28, 0xffedb5)
               box(e * x, 4.31, start + j, 0.34, 0.06, 0.34, 0x2f3a30)
             }
           for (const d of [start + 1, start + length - 1]) {

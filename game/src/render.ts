@@ -164,6 +164,7 @@ export function render(
     day.fill.value.copy(look.fill)
     day.sun.value.copy(look.sun)
     day.lamp.value.copy(warm).multiplyScalar(look.lamp)
+    day.glow.value = look.glow
     day.env.value.setRGB(Math.pow(look.fill.r, 0.6), Math.pow(look.fill.g, 0.6), Math.pow(look.fill.b, 0.6)).lerp(white, 1 - sky)
     // A closed metro hall (station, transfer tunnel; rules 8) never shows the sky, but its long straight view runs past
     // the camera's far plane: there the sky dome and the lite page background take the hall's dark tint instead.
