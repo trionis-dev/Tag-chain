@@ -5,6 +5,8 @@ import { head, metroFloor, metroGround, places, stairs, steps, stepped, tail } f
 import type { Tier, StreetLook } from './look'
 import { Mesher, type UV } from './skins/kit'
 import { concourseBay, concourseColumns, concourseFirst, shopStart, shopUnit, stairWidth, stationEdge, trainPlan, undergroundFixtures, undergroundKinds, type Fixture } from './visual/underground'
+import { facadeLook, facadePieces } from './visual/facade'
+import { facadeKitFor } from './visual/tiers'
 type V = [number, number, number]
 /** Order the lower corners as seen from the street. Increasing U then always points screen-right. */
 export function shopWall(mesh: Mesher, a: V, b: V, height: number, reverse: boolean, uv: UV, tint: number) {
@@ -95,7 +97,8 @@ export function zebraBars(zc: number) {
 export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: StreetLook) {
   scene.add(new T.HemisphereLight(0xfffaff, 0xe5dbc6, photo ? 1.45 : 0.35))
   const max = tier === 'max',
-    lite = !photo
+    lite = !photo,
+    kit = facadeKitFor(tier, !!photo)
   const group = new T.Group()
   scene.add(group)
   const material = (map?: T.Texture) =>
@@ -327,10 +330,31 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
     function facade(x: number, d: number, span: number, h: number, j: number, shops = false) {
       tiles?.roof(x, d, span, h)
       const s = Math.sign(x)
-      const u = (j % 24) / 48,
-        v = j % 36 === 0 ? 0.125 : 0.5625,
+      // Photo looks: a seeded atlas style and colour cast per building (12 m block), so neighbours differ.
+      const look = photo ? facadeLook(route.seed, Math.floor(d / 12), x) : undefined
+      const u = look ? look.u0 : (j % 24) / 48,
+        v = look ? look.v : j % 36 === 0 ? 0.125 : 0.5625,
         w = (0.5 * span) / 12
-      const tint = photo ? 0xffffff : [0xf8c389, 0xa6c8c0, 0xcc9b83][Math.floor(j / 12) % 3]
+      const tint = look ? look.cast : [0xf8c389, 0xa6c8c0, 0xcc9b83][Math.floor(j / 12) % 3]
+      // Depth pieces (tier kit) on the wall plane, out of the lanes; none on blocks the run camera has already passed.
+      // They follow the wall quad itself (a straight chord, also through a bend), not the curved path.
+      if (look && d + span > center * length - unseen) {
+        const a = path(x, s > 0 ? d + span : d),
+          b = path(x, s > 0 ? d : d + span),
+          ux = (b.x - a.x) / span,
+          uz = (b.z - a.z) / span,
+          yaw = Math.atan2(s * ux, s * uz)
+        for (const p of facadePieces(kit, look, span, h, !shops)) {
+          // From the u0 end along the wall, then out towards the street (the wall's own normal).
+          dummy.position.set(a.x + ux * p.o - uz * p.out, p.y, a.z + uz * p.o + ux * p.out)
+          dummy.rotation.set(0, yaw, s * p.tilt)
+          dummy.scale.set(p.depth, p.h, p.l)
+          dummy.updateMatrix()
+          if (props.count >= props.instanceMatrix.count) break
+          props.setMatrixAt(props.count, dummy.matrix)
+          props.setColorAt(props.count++, color.setHex(p.tint))
+        }
+      }
       for (let y = 4; y < h; y += 4)
         shopWall(mesh(wall), point(x, y, d), point(x, y, d + span), 4, s > 0, [u, v + 0.19, u + w, v + 0.34], tint)
       const shop = shops && specials.get('shops')
