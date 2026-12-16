@@ -373,14 +373,18 @@ export function streetTiles(renderer: T.WebGLRenderer) {
             : `
           ${kind === 'paving' ? 'diffuseColor=original;' : ''}
           ${drySurface(kind === 'paving', true, lit)}`
+      // Below street level, surfaces in daylight (the stairs to the street and their walls) keep most of their light
+      // through the tunnel's dark fog: the way out reads as daylight from the far end of a hall. Street tiles: 0.
+      s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', T.ShaderChunk.fog_fragment.replace('fogColor, fogFactor', 'fogColor, fogFactor*(1.-.7*daylit)'))
       s.fragmentShader = varying + lookup + s.fragmentShader.replace(map, `
         vec4 tile=streetLight(streetPoint);
         float sun=tile.x;
+        float daylit=tile.w>.5 ? smoothstep(.8,1.,sun)*tile.y : 0.;
         vec4 original=diffuseColor;
         ${map}
         vec4 fallback=diffuseColor;
         ${lit ? '' : 'fallback.rgb*=mix(dayFill,daySun,.4);'}
-        if(tile.w>.5) diffuseColor.rgb*=tunnelLight(sun);
+        if(tile.w>.5) diffuseColor.rgb*=tunnelLight(sun)*(1.+.7*daylit);
         else {${own}
         }
         diffuseColor=mix(fallback,diffuseColor,tile.y);`)
