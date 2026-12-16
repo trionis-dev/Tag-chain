@@ -1,7 +1,7 @@
 import './style.css'
 import { Bus, type Role, type Action, type RunRecording } from './types'
 import { config as c } from './config'
-import { Route, current } from './routes'
+import { Route, current, useFight } from './routes'
 import {endurance} from './endurance'
 import { initial, step } from './simulation'
 import { autopilot, steer } from './bot'
@@ -20,6 +20,8 @@ import * as ui from './ui'
 import { cue, prepareMusic } from './audio/control'
 import { offline } from './offline'
 
+// Preview address with brawler duels (docs/fight/decision.md): not the default until the owner releases it.
+if (new URLSearchParams(location.search).has('fight')) useFight()
 const store: RecordingStore = new LocalRecordingStore(localStorage)
 let busy = false
 let closeMenu = () => {}
@@ -210,12 +212,16 @@ function play(recording: RunRecording, opponent: RunRecording, view: ReturnType<
   view.canvas.addEventListener('webglcontextlost', pressure, { once: true })
   const bus = new Bus()
   const director = new CameraDirector(bus, role, ui.reduceMotion())
-  const acted = ui.hud(bus, role)
+  const acted = ui.hud(bus, role, (action) => {
+    pending.push(action)
+  })
+  let dueling = false
+  bus.on('duel', (e) => (dueling = e.phase === 'start' || e.phase === 'tick'))
   const pending: Action[] = []
   const detach = controls(view.canvas, (action) => {
     pending.push(action)
     acted()
-  })
+  }, () => dueling)
   // Rules 5: the opponent follows its recording, then the autopilot; only a catch or the cap ends the run.
   const fresh = items.rules >= 5
   const recorded = reader(opponent)

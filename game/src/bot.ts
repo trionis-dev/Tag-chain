@@ -32,6 +32,8 @@ export function steer(a: Actor, role: Role, items: Item[] | Route, tick: number)
  * seed and the row's position), so a replay makes the same mistakes.
  */
 export function mistake(route: Route, item: Item) {
+  // Nobody on autopilot picks a fight: it has no duel inputs.
+  if (item.obstacle.kind === 'brawler') return false
   return sample(route.seed, Math.round(item.z * 16), 77) < c.autopilotMiss
 }
 /**

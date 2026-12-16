@@ -32,6 +32,35 @@ export const config = {
   autopilotMiss: 0.35,
   frameLimit: 0.1,
   camera: { cooldown: 5, duration: 1.6, slow: 0.25 },
+  /**
+   * Brawler duel (docs/fight/decision.md). Ticks at 60 Hz. The chase clock keeps running while the runner fights.
+   * Telegraphs: high (answer: block), low (dodge), heavy (strike during the wind-up). Winning needs the opponent's
+   * health at 0 before the timer ends, or more hits landed than taken when it ends (a tie is a loss).
+   */
+  duel: {
+    ticks: 480,
+    hp: 3,
+    oppHp: 3,
+    /** Ticks a block, and a dodge, stay up after the input. */
+    guard: 26,
+    dodge: 22,
+    /** Ticks before the runner can strike again. */
+    cooldown: 24,
+    /** Ticks before the opponent's first attack, and the seeded gap between attacks (min, spread). */
+    first: 36,
+    gap: [40, 41],
+    /** Wind-up (telegraph) length per telegraph. */
+    wind: { high: 34, low: 34, heavy: 54 },
+    /** Damage to the runner when an attack lands. */
+    damage: { high: 1, low: 1, heavy: 2 },
+    /** Open window after an attack in which a strike lands. */
+    recover: 24,
+    /** Win: cash bundle (config.bundle times this) and immunity from being caught, ticks. */
+    win: 1,
+    immune: 60,
+    /** Lose: pay one bribe at the current price (never more than the wallet) and stand staggered, ticks. */
+    stagger: 60,
+  },
   rating: 1000,
   swipe: 22,
   maxPixelRatio: 1.6,

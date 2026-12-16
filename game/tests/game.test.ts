@@ -94,7 +94,7 @@ it('round trips a finished recording and selects it for the other role', async (
 it('passes the current version through migrate and rejects unknown versions', () => {
   const r = create('runner')
   expect(migrate(r)).toBe(r)
-  expect(() => migrate({ ...r, v: 4 as 2 })).toThrow()
+  expect(() => migrate({ ...r, v: 5 as 2 })).toThrow()
 })
 it('dodges only by lane and delivers near misses', () => {
   const bus = new Bus(),

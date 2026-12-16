@@ -93,3 +93,11 @@ animation:swipe .9s ease-in-out infinite alternate}
 @keyframes swipe{from{transform:translateX(-40px)}to{transform:translateX(40px)}}
 @media(prefers-reduced-motion:reduce){#hint.swipe::before{animation:none}}
 small:empty{display:none}
+/* Brawler duel placeholder (docs/fight/decision.md): plain panel, three thumb buttons. */
+#duel{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(94%,520px);display:flex;flex-direction:column;gap:10px;align-items:center;touch-action:none}
+#duel[hidden]{display:none}
+#duelbar{background:#101f42;border-radius:12px;padding:8px 14px;font-size:14px}
+#duelsay{font-size:26px;color:#ffe359;text-shadow:0 2px 6px #000a;text-transform:uppercase}
+#duel[data-kind=high] #duelsay{color:#ff8a5c}#duel[data-kind=low] #duelsay{color:#6cc8ff}#duel[data-kind=heavy] #duelsay{color:#ff4d6a}
+#duelbuttons{display:flex;gap:10px;width:100%}
+#duelbuttons button{flex:1;min-height:64px;font-size:18px;touch-action:none;user-select:none}

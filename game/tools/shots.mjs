@@ -41,6 +41,9 @@
 // With "perf" as the third argument it captures the ?perf overlay on a touch phone (files <outDir>/<tier>-perf-menu.jpg,
 // <tier>-perf-run.jpg 8 s into a runner run, <tier>-perf-result.jpg with the summary panel) and prints the
 // summary text. Frame numbers in it are headless software rendering (SwiftShader), not a phone.
+// With "fight" as the third argument it captures the brawler duel placeholder on a phone (?fight preview set, files
+// <outDir>/<tier>-duel-*.jpg): the runner steers into the first brawler's lane, and the duel panel is captured at a
+// telegraph. Headless software rendering (SwiftShader), not a phone.
 // Needs Playwright with Chromium (not a project dependency). Uses the ?debug hooks from src/debug.ts.
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
@@ -74,6 +77,7 @@ const feel = process.argv[4] === 'feel'
 const polish = process.argv[4] === 'polish'
 const lookdev = process.argv[4] === 'lookdev'
 const rules5 = process.argv[4] === 'rules5'
+const fightShots = process.argv[4] === 'fight'
 const sceneryShots = process.argv[4] === 'scenery'
 const rules6 = process.argv[4] === 'rules6'
 const city6Shots = process.argv[4] === 'city6'
@@ -447,10 +451,53 @@ for (const tier of polish ? tiers : []) {
   await shot('after-enter')
   await page.close()
 }
+/** Brawler duel captures for one tier (see the usage line). */
+async function fight(tier) {
+  mkdirSync(out, { recursive: true })
+  const page = await browser.newPage({ viewport: viewports[0], deviceScaleFactor: 2, locale: 'en-GB', hasTouch: true })
+  page.on('pageerror', (e) => console.error(e.message))
+  await page.goto(base + '?tier=' + tier + '&debug&fight')
+  await page.waitForFunction((t) => window.tagChain?.stats.tier === t, tier, { timeout: 60000 })
+  // A full wallet: the chaser reaches a standing runner within a second, and a catch without a bribe ends the run.
+  await page.evaluate(() => (localStorage.setItem('tag-chain.wallet.v2', '20000'), document.querySelector('#runner').click()))
+  await page.waitForSelector('aside')
+  await page.waitForFunction(() => window.tagChain.route && window.tagChain.stats.tick > 0)
+  // First brawler of this run's route, then the autopilot runs to 40 m before him and the player takes over.
+  const b = await page.evaluate(() => {
+    const r = window.tagChain.route
+    for (let i = 1; i < 60; i++) {
+      r.focus(i * 108 + 1)
+      const item = r.at(i).items.find((a) => a.obstacle.kind === 'brawler')
+      if (item) return { z: item.z, lane: item.lane }
+    }
+  })
+  console.log('brawler', b)
+  await page.evaluate(() => Object.assign(window.tagChain, { auto: true, timeScale: 12 }))
+  await page.waitForFunction((z) => 6.5 + parseInt(document.querySelector('#score').textContent) > z - 40, b.z, { timeout: 180000 })
+  await page.evaluate(() => Object.assign(window.tagChain, { auto: false, timeScale: 1 }))
+  // Lane is unknown after the autopilot: go to the left lane first, then to the brawler's.
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  for (let i = 0; i < b.lane + 1; i++) await page.keyboard.press('ArrowRight')
+  await page.waitForSelector('#duel:not([hidden])', { timeout: 60000 })
+  // Pause at the first telegraph (the panel names it and colours the text), then at the next one after an answer.
+  for (const n of [1, 2]) {
+    await page.waitForSelector('#duel:not([hidden])[data-kind=high], #duel:not([hidden])[data-kind=low], #duel:not([hidden])[data-kind=heavy]', { timeout: 60000 })
+    await page.evaluate(() => (window.tagChain.paused = true))
+    const kind = await page.evaluate(() => document.querySelector('#duel').dataset.kind)
+    await page.screenshot({ path: join(out, tier + '-duel-' + n + '-' + kind + '.jpg'), quality: 80 })
+    console.log(tier + '-duel-' + n + '-' + kind)
+    await page.evaluate(() => (window.tagChain.paused = false))
+    await page.click('#duelbuttons button[data-a=' + { high: 'L', low: 'J', heavy: 'R' }[kind] + ']')
+    await page.waitForSelector('#duel[data-kind=""], #duel[hidden]', { timeout: 60000 })
+  }
+  await page.close()
+}
 for (const tier of rules5 ? tiers : []) await ending(tier)
+for (const tier of fightShots ? tiers : []) await fight(tier)
 for (const tier of rules6 ? tiers : []) await sixth(tier)
 for (const tier of city6Shots ? tiers : []) await content6(tier)
-for (const tier of polish || rules5 || rules6 || city6Shots ? [] : tiers)
+for (const tier of polish || rules5 || fightShots || rules6 || city6Shots ? [] : tiers)
   for (const role of ['runner', 'chaser']) {
     if (role === 'chaser' && tier !== 'medium') continue
     if (street) {

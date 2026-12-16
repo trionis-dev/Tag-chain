@@ -57,7 +57,7 @@ it('registers three underground variants, each with a place, a tunnel light and 
     expect(undergroundWeights[id]).toBeGreaterThan(0)
   }
   // Released sets never draw them; city-6 (preview) draws them with the suggested weights.
-  for (const set of sets.all()) for (const id of kinds) expect(set.weights[id]).toBe(set.id === 'city-6' ? undergroundWeights[id] : undefined)
+  for (const set of sets.all()) for (const id of kinds) expect(set.weights[id]).toBe(set.id === 'city-6' || set.id === 'city-7' ? undergroundWeights[id] : undefined)
   for (const set of ['city-1', 'city-2', 'city-3', 'city-4', 'city-5'])
     for (let seed = 0; seed < 20; seed++) {
       const r = new Route(seed, set)

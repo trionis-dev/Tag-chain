@@ -17,7 +17,11 @@ export class Swipe {
   private lastX = 0
   private lastY = 0
   /** `send` receives at most one action per touch. */
-  constructor(private send: (action: Action) => void) {}
+  constructor(
+    private send: (action: Action) => void,
+    /** Duel only: while true a vertical swipe is a dodge (up J, down S); otherwise vertical swipes do nothing. */
+    private dodging: () => boolean = () => false,
+  ) {}
   /** A finger touches: it becomes the tracked one. */
   down(id: number, x: number, y: number, t: number) {
     this.id = id
@@ -34,6 +38,7 @@ export class Swipe {
       dy = y - this.y
     if (Math.max(Math.abs(dx), Math.abs(dy)) < config.swipe) return
     if (Math.abs(dx) > Math.abs(dy)) this.send(dx > 0 ? 'R' : 'L')
+    else if (this.dodging()) this.send(dy < 0 ? 'J' : 'S')
     this.id = -1
   }
   /** Release or cancel of the tracked finger: a quick flick, or a swipe the moves did not decide. */
@@ -46,6 +51,7 @@ export class Swipe {
     const far = Math.abs(dx) >= config.swipe
     const quick = Math.abs(dx) >= flick.px && (cancelled || t - this.t <= flick.ms)
     if (Math.abs(dx) > Math.abs(dy) && (far || quick)) this.send(dx > 0 ? 'R' : 'L')
+    else if (this.dodging() && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) >= flick.px) this.send(dy < 0 ? 'J' : 'S')
   }
 }
 /**
@@ -58,12 +64,17 @@ function guard() {
   } catch {}
 }
 /** Bind only while playing. */
-export function controls(canvas: HTMLCanvasElement, send: (action: Action) => void) {
+export function controls(canvas: HTMLCanvasElement, send: (action: Action) => void, dodging: () => boolean = () => false) {
   const keys: Record<string, Action> = {
     ArrowLeft: 'L',
     ArrowRight: 'R',
     KeyA: 'L',
     KeyD: 'R',
+    // Duel only (the simulation ignores them outside a duel): dodge.
+    ArrowUp: 'J',
+    ArrowDown: 'S',
+    KeyW: 'J',
+    KeyS: 'S',
   }
   const controller = new AbortController()
   const options = { signal: controller.signal }
@@ -79,7 +90,7 @@ export function controls(canvas: HTMLCanvasElement, send: (action: Action) => vo
   )
   if (!(history.state as { tagChainRun?: number } | null)?.tagChainRun) guard()
   window.addEventListener('popstate', guard, options)
-  const swipe = new Swipe(send)
+  const swipe = new Swipe(send, dodging)
   canvas.addEventListener(
     'pointerdown',
     (e) => {
