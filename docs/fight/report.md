@@ -14,7 +14,7 @@ Decision: `docs/fight/decision.md`.
 | Check | Baseline `main` (4ecca9e) | This branch |
 |---|---|---|
 | `tsc --noEmit`, build | pass | pass |
-| `npm test` | Vitest 209/209 (27 files) | Vitest 223/223 (28 files); after merging main 6c4c870: 274/275, then 275/275 (37 files) |
+| `npm test` | earlier run on 4ecca9e: 209 tests (not re-run) | Vitest 275/275 (37 files) on the merged head |
 | `npm run budget` | exit 1: only medium and max p95 frame time (SwiftShader) | same two rows only |
 | scene calls / triangles, lite | 13 / 14062 | identical |
 | scene calls / triangles, medium | 28 / 46155 | identical |
