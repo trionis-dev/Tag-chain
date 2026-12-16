@@ -1,6 +1,8 @@
 import * as T from 'three'
 import layout from './layout.json'
 import { Mesher, uv } from './kit'
+import { day } from '../visual/daytime'
+import { skylineHead, skylineLights } from '../visual/night'
 
 let graded = false
 /**
@@ -68,6 +70,8 @@ export function skyDome(sky: (y: number) => T.Color) {
   mesh.name = 'sky'
   return mesh
 }
+/** Offsets along the width of the skyline layers (city, far, clouds) and their mirror (w: 1 or -1); see kyiv.ts. */
+export const skylineShift = { value: new T.Vector4(0, 0, 0, 1) }
 /** Matte-painting skyline: a far layer, the city layer and a cloud strip at both ends of the street, in one draw call. */
 export function skyline(map: T.Texture) {
   const S = layout.skyline
@@ -87,10 +91,31 @@ export function skyline(map: T.Texture) {
       // Facing the street centre from either end.
       m.quad([-x, y0, z], [x, y0, z], [x, y0 + h, z], [-x, y0 + h, z], r)
     }
-  const mesh = new T.Mesh(
-    m.build(),
-    new T.MeshBasicMaterial({ map, transparent: true, fog: false, depthWrite: false, vertexColors: true, side: T.DoubleSide }),
-  )
+  const material = new T.MeshBasicMaterial({ map, transparent: true, fog: false, depthWrite: false, vertexColors: true, side: T.DoubleSide })
+  // Each layer slides along its width by `skylineShift` (city, far, clouds; w mirrors), told apart by its distance;
+  // after sunset a sprinkle of city lights (visual/night.ts), untouched by the sky tint of the time of day.
+  material.customProgramCacheKey = () => 'skyline-night'
+  material.onBeforeCompile = (s) => {
+    s.uniforms.dayGlow = day.glow
+    s.uniforms.skyShift = skylineShift
+    s.vertexShader =
+      'uniform vec4 skyShift;\n' +
+      s.vertexShader.replace(
+        '#include <uv_vertex>',
+        `#include <uv_vertex>
+  #ifdef USE_MAP
+    float skyLayer=abs(position.z);
+    vMapUv.x=(vMapUv.x-.5)*skyShift.w+.5+(skyLayer>98. ? skyShift.z : skyLayer>94. ? skyShift.y : skyShift.x);
+  #endif`,
+      )
+    s.fragmentShader =
+      skylineHead +
+      s.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        skylineLights + '\n  outgoingLight+=skyLights;\n  #include <opaque_fragment>',
+      )
+  }
+  const mesh = new T.Mesh(m.build(), material)
   mesh.renderOrder = -1
   mesh.frustumCulled = false
   mesh.name = 'sky'
