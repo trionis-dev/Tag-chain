@@ -6,6 +6,7 @@ import { chaserOutfit, grandmotherOutfit, human, runnerOutfit, womanOutfit, type
 import type { Rect, Surf } from './shape'
 import { camoRect, trouserRect } from './cloth'
 import type { streetTiles } from './tiles'
+import { cullable } from './cull'
 
 type Kind = 'walker' | 'officer' | 'grandmother' | 'woman' | 'runner'
 /** Textures the street already downloaded and keeps: `cast` fabric atlas, `cloth` panels (pixel pattern), `faces`. */
@@ -204,6 +205,8 @@ export function pedestrians(scene: T.Scene, max: boolean, tiles: Pick<ReturnType
       head: new T.InstancedBufferAttribute(new Float32Array(capacity * 4), 4) }
     for (const [name, attribute] of Object.entries(dress)) geometry.setAttribute(name, attribute)
     const mesh = batch(geometry, material(texture))
+    // Skinned in the shader from the bind-pose sphere: a falling or reaching pose gets a wider margin.
+    cullable([mesh], [{ array: palette, stride: size * 16, touch: () => (texture.needsUpdate = true) }], 1.5)
     source.material.dispose()
     face.geometry.dispose()
     face.material.dispose()
@@ -303,6 +306,7 @@ export function pedestrians(scene: T.Scene, max: boolean, tiles: Pick<ReturnType
   }
   const patches = batch(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), patch, false)
   patches.renderOrder = 1
+  cullable([patches])
   const dresses = new Map<string, Float32Array>()
   const plain = new Float32Array(12).fill(-1)
   const size = new T.Vector3()

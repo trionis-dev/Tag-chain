@@ -7,6 +7,7 @@ import { Mesher, type UV } from './skins/kit'
 import { concourseBay, concourseColumns, concourseFirst, shopStart, shopUnit, stairWidth, stationEdge, trainPlan, undergroundFixtures, undergroundKinds, type Fixture } from './visual/underground'
 import { facadeLook, facadePieces } from './visual/facade'
 import { facadeKitFor } from './visual/tiers'
+import { cullable } from './visual/cull'
 type V = [number, number, number]
 /** Order the lower corners as seen from the street. Increasing U then always points screen-right. */
 export function shopWall(mesh: Mesher, a: V, b: V, height: number, reverse: boolean, uv: UV, tint: number) {
@@ -147,6 +148,7 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
       m.count = 0
       scene.add(m)
     }
+  for (const m of [props, rods, crowns]) if (m) cullable([m])
   const dummy = new T.Object3D(),
     color = new T.Color()
   let tiles: ReturnType<typeof import('./visual/tiles').streetTiles> | undefined

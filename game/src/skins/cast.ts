@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {frame} from '../path'
+import { cullable } from '../visual/cull'
 /**
  * Cells of the `cast` atlas (4x4, see tools/make-cast.mjs) and their texture density in tiles per metre
  * (0 = the whole cell once per face). Neutral fabric cells are tinted per instance.
@@ -84,6 +85,7 @@ export function batch(scene: T.Scene, geometry: T.BufferGeometry, material: T.Ma
   scene.add(mesh)
   const cellAttr = new T.InstancedBufferAttribute(new Float32Array(capacity * 4), 4)
   geometry.setAttribute('cell', cellAttr)
+  cullable([mesh])
   let path:ReturnType<typeof frame>|undefined
   let lift:((d:number)=>number)|undefined
   const part = new T.Object3D(),
