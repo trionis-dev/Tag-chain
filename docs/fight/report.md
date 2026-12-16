@@ -1,7 +1,6 @@
 # Fight foundation: report
 
-Draft PR into `main`, branch `feat/fight-foundation`. Decision: `docs/fight/decision.md`.
-
+Decision: `docs/fight/decision.md`.
 ## What changed
 - Pure duel `game/src/duel.ts` (60 Hz, seeded from route seed and brawler position, no clock or random); every number in `config.duel`.
 - `step()` runs the runner's duel while `state.duel` exists; the runner stands still, the chaser keeps moving (`game/src/simulation.ts`).
@@ -21,10 +20,8 @@ Draft PR into `main`, branch `feat/fight-foundation`. Decision: `docs/fight/deci
 | scene calls / triangles, medium | 28 / 46155 | identical |
 | scene calls / triangles, max | 31 / 97932 (limit 100000) | identical |
 | main JS (raw / gzip) | 649,625 / 182,126 B | 654,604 / 183,972 B (+5.0 KB / +1.8 KB) |
-| check:images, check:privacy, check:report | not run | pass |
-| `npm run check:budget` | not run | exit 0 (frame-time rows only, printed as info) |
-Frame times: lite 16.7/17.6 ms, medium 35/59.8 ms, max 51.6/70.8 ms (median/p95) on baseline; SwiftShader, not a phone. Branch frame times not compared (budget runs overlapped).
-Scene numbers measure the default city-6 course; city-7 scenes were not measured by `budget.mjs` (unverified).
+| check:images, :privacy, :report; check:budget | not run | pass; check:budget exit 0 (frame rows info) |
+Baseline frame times (median/p95): lite 16.7/17.6, medium 35/59.8, max 51.6/70.8 ms; SwiftShader, not a phone. Scene numbers measure the default city-6 course; city-7 scenes unmeasured (unverified).
 
 ## Changed existing tests (one reason each)
 - `tests/game.test.ts` migrate: `v: 4` is now a known version, the unknown-version case uses `v: 5`.
@@ -41,8 +38,7 @@ Scene numbers measure the default city-6 course; city-7 scenes were not measured
 - Owner playtest: no public preview address exists for this build; not done. Use `?fight` once one is deployed.
 - Key finding for the owner: the chaser is 6.5 m behind, so a duel (up to 8 s) outlasts the 0.6 s gap. A runner without a bribe in the wallet is caught during the duel (test "the chase clock is the price"). Needs a decision: keep, or shorten the duel and delay the catch.
 - No art, camera slide, haptics, reduced-motion handling, chaser-side duel view in the 3D scene.
-- Medium and max captures, desktop captures, real phone touch feel: not checked.
+- Medium/max/desktop captures and real phone touch feel: not checked.
 
 ## Owner decisions
-1. Release `city-7` as the default set (flip `current`)?
-2. Chase gap during a duel (see above).
+Release `city-7` as default (flip `current`)? Chase gap during a duel (above).
