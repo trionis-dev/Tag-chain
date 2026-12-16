@@ -17,6 +17,7 @@ import type { Role } from './types'
 import { heroesFor, streetFor } from './visual/tiers'
 import { day, lookAt, newLook, runDay, weathers } from './visual/daytime'
 import type { Step } from './loading'
+import { cullScene } from './visual/cull'
 /**
  * A single scene owner for the title screen or a run. The lite tier, or a theme without a photo look,
  * draws the original flat street and characters; medium and max draw the downloaded photo looks.
@@ -36,6 +37,8 @@ export function render(
   document.body.prepend(canvas)
   document.body.classList.toggle('photo', !!photo)
   const scene = new T.Scene()
+  // Instanced subsystems draw only what this render's camera can see (visual/cull.ts).
+  cullScene(scene)
   const camera = new T.PerspectiveCamera(54, 1, 0.05, 110)
   let built: Street
   if (photo) built = photo.build(scene, renderer, theme, [], tier)
