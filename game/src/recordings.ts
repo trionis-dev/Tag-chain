@@ -8,7 +8,7 @@ import { advance, actor, course, initial } from './simulation'
 import type { Action, Role, RunRecording, Slot } from './types'
 /** Add a version branch converting older fields before returning the current shape. */
 export function migrate(recording: RunRecording): RunRecording {
-  if (recording.v === 2 || recording.v === 3) return recording
+  if (recording.v === 2 || recording.v === 3 || recording.v === 4) return recording
   throw Error(String(recording.v))
 }
 const roles: unknown[] = ['runner', 'chaser']
@@ -16,7 +16,7 @@ const roles: unknown[] = ['runner', 'chaser']
 export function validate(data: unknown): RunRecording {
   if (typeof data !== 'object' || data === null) throw Error('recording')
   const r = migrate(unpack(data as RunRecording))
-  if (r.v === 3) sets.get(r.setId ?? '')
+  if (r.v >= 3) sets.get(r.setId ?? '')
   // Inputs only replay on the course they were played on. Older revisions cannot be migrated, only skipped.
   if ((r.course ?? 1) !== courseRevision) throw Error('course ' + String(r.course ?? 1))
   const ok =
@@ -43,6 +43,9 @@ export function validate(data: unknown): RunRecording {
     typeof r.meta?.rating === 'number' &&
     typeof r.meta?.depth === 'number'
   if (!ok) throw Error('recording')
+  // Version 4 holds duel answers among its inputs (L block, R strike, J or S dodge) and exists only on sets with
+  // duels (rules 9); those sets take no other version.
+  if (r.v >= 3 && (r.v === 4) !== ((sets.get(r.setId ?? '').rules ?? 1) >= 9)) throw Error('rules')
   return r
 }
 /** Resolve the author's city and equipment before starting the clock. */
@@ -59,7 +62,8 @@ export function load(recording: RunRecording) {
 /** Start the next link on the same deterministic course. */
 export function create(role: Role, opponent?: RunRecording, seed = 1): RunRecording {
   return {
-    v: 3,
+    // Version 4 marks a set with duels (rules 9): its inputs include duel answers.
+    v: sets.get(opponent?.setId ?? current).rules! >= 9 ? 4 : 3,
     setId: opponent?.setId ?? current,
     course: courseRevision,
     startWallet: 0,
@@ -184,7 +188,7 @@ export class LocalRecordingStore implements RecordingStore {
     return this.parse(this.key).flatMap((data, index) => {
       try {
         const r = validate(data)
-        return r.v === 3 ? [{ r, index }] : []
+        return r.v >= 3 ? [{ r, index }] : []
       } catch {
         return []
       }

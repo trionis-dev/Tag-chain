@@ -49,6 +49,8 @@ for (const [id, color] of [
   ['puffer', 0xbc2c3c],
 ] as const)
   content.obstacles.register({ id, color, kind: 'pedestrian' })
+// Street brawler (docs/fight/plan.md): the duel opponent. Placeholder look until the owner supplies art.
+content.obstacles.register({ id: 'brawler', kind: 'brawler', color: 0xd9822b })
 content.obstacles.register({ id: 'bundle', kind: 'cash', color: 0x72be75 })
 content.themes.register({
   id: 'kyiv-day',

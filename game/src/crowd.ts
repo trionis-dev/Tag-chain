@@ -103,7 +103,7 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
       // Medium and Max: every officer wears the chaser's pixel-pattern uniform at every distance, as the near batch does.
       uniform = photo && police,
       pixel = uniform || id === 'pixel' || id === 'hoodie-pixel'
-    const look = looks[uniform ? 'pixel' : id]
+    const look = looks[uniform ? 'pixel' : id === 'brawler' ? 'puffer' : id]
     const head = x + lean * 0.34 + fall * 0.55
     const top = 1.69 - Math.abs(fall) * 0.36
     const body = x + lean * 0.15 + fall * 0.3

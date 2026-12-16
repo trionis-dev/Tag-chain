@@ -92,6 +92,11 @@ export interface RouteSet {
    * Rules 6: chance per gap between two officer rows that a grandmother or a woman steps into the chaser's way.
    */
   granny?: number
+  /**
+   * Rules 9: chance per section that a street brawler stands in the runner's way between two officer rows
+   * (a duel when the runner touches him, see duel.ts). The chance is part of the set and frozen with it.
+   */
+  brawler?: number
   /** Rules 7: stages of the run by section index (see `Stage`). */
   stages?: readonly Stage[]
   /** Rules 7: the chaser's speed over the runner's by run minute, `[from minute, metres per second]` ascending. */
@@ -250,7 +255,30 @@ sets.register({
   pilot: pilot8,
 })
 /** Set for new runs and the scripted recordings. Replays always use the set stored in the recording. */
-export const current = 'city-8'
+export let current = 'city-8'
+/**
+ * Preview switch: new runs use city-9 (brawler duels) until the owner releases it. Call before the first run is
+ * created (main.ts does, for the `?fight` address). The default set is unchanged, so released play stays as it was.
+ */
+export function useFight() {
+  current = 'city-9'
+}
+/**
+ * city-9 (preview, not released): city-8's data plus rules 9, street brawlers (duels, see duel.ts). city-1..8 courses
+ * are unchanged. Brawlers never stand in sections with stairs, cross traffic or a van, nor in the first 10 s.
+ */
+sets.register({
+  id: 'city-9',
+  weights: { ...c.route.weights3, crossing: 4, ...undergroundWeights },
+  rules: 9,
+  ambush: 0.3,
+  granny: 0.6,
+  stages: stages8,
+  edge: edge7,
+  pressure: pressure7,
+  pilot: pilot8,
+  brawler: 0.7,
+})
 /** Grandmothers against the chaser (rules 5): timings in ticks and placement in metres. */
 export const granny = {
   /** Never where the chaser can be within the first 10 s of a run. */
@@ -262,6 +290,8 @@ export const granny = {
   /** Rules 6: looks of the people who step out against the chaser (grandmothers, then women). */
   looks: ['scarf', 'beret', 'trench', 'puffer'],
 }
+/** Rules 7 brawler placement, metres. */
+export const brawl = { first: 10 * c.speed.runner, cash: 6 }
 /** Rules 6: carriageway centres from the cross road's centre (near: left to right, far: right to left). */
 export const carriageways = [
   { at: -2, dir: 1 },
@@ -337,7 +367,7 @@ export interface Section {
 }
 /** Nominal (earliest) runner arrival tick at a distance. */
 const arrive = (z: number) => Math.round(((z - c.lead) * c.hz) / c.speed.runner)
-function populate(seed: number, index: number, section: Section, rules: number, van?: Van, chance = 0, st?: Stage, quiet = false, edge?: Route['edge']) {
+function populate(seed: number, index: number, section: Section, rules: number, van?: Van, chance = 0, st?: Stage, quiet = false, edge?: Route['edge'], fighter = 0) {
   const start = index * length,
     type = section.type
   const random = (k: number) => sample(seed, index, k)
@@ -458,6 +488,12 @@ function populate(seed: number, index: number, section: Section, rules: number, 
     }
   else if (rules >= 5 && random(500) < chance)
     grandmother(random, start + ((Math.floor(random(501) * (rows - 1)) + 1) * length) / rows, items, 500, ['scarf', 'beret'])
+  if (rules >= 9 && !van && !type.stairs && !type.traffic && random(2500) < fighter) {
+    // One brawler halfway between two officer rows, clear of bundles, other rows and the first 10 s.
+    const z = start + ((1 + Math.floor(random(2501) * (rows - 1))) * length) / rows
+    if (z >= brawl.first && items.every((a) => Math.abs(a.z - z) >= (a.obstacle.kind === 'cash' ? brawl.cash : 4)))
+      items.push({ z, lane: Math.floor(random(2502) * 3) - 1, obstacle: content.obstacles.get('brawler'), moves: [], against: 'runner' })
+  }
   if (van) stage(seed, index, items, van, ambushFor(rules))
   items.sort((a, b) => a.z - b.z)
 }
@@ -550,6 +586,7 @@ export class Route {
   readonly rules: number
   private chance
   private granny
+  private brawler
   /** Rules 7: stage table by section index, if the set has one. */
   readonly stages?: readonly Stage[]
   /** Rules 7: chaser speed edge by run minute, if the set has one. */
@@ -573,6 +610,7 @@ export class Route {
       this.pressure = sets.get(set).pressure
     }
     if (this.rules >= 8) this.pilot = sets.get(set).pilot
+    this.brawler = sets.get(set).brawler ?? 0
     this.focus(0)
   }
   /** Adjacent pairs use disjoint groups so a change is guaranteed without storing history. */
@@ -681,7 +719,7 @@ export class Route {
   }
   private fill(j: number, s: Section) {
     const st = this.stageAt(j)
-    populate(this.seed, j, s, this.rules, s.van, this.granny, st?.stage, st?.quiet, this.edge)
+    populate(this.seed, j, s, this.rules, s.van, this.granny, st?.stage, st?.quiet, this.edge, this.brawler)
   }
   /** Absolute index lookup in the live window. */
   at(i: number) {

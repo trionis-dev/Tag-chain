@@ -6,7 +6,7 @@ export type Action = 'L' | 'R' | 'J' | 'S'
 export type Slot = 'cap' | 'outfit' | 'shoes' | 'reaction' | 'dance'
 /** Portable input-only format. Result names the winning role. */
 export interface RunRecording {
-  v: 2 | 3
+  v: 2 | 3 | 4
   setId?: string
   /** Course generator revision the run was played on. Absent means revision 1 (gameplay v2 before varied cash). */
   course?: number
@@ -39,6 +39,8 @@ export interface Events {
     tick: number
   }
   caught: undefined
+  /** Brawler duel of the runner: start, every tick while it runs, and its end (see duel.ts). */
+  duel: { phase: 'start' | 'tick' | 'win' | 'lose'; state: import('./duel').Duel; cost: number }
   runEnded: Role
 }
 /** Per-run synchronous dispatcher. Release with the run. */
@@ -50,6 +52,7 @@ export class Bus {
     stopped: new Set(),
     distanceChanged: new Set(),
     caught: new Set(),
+    duel: new Set(),
     runEnded: new Set(),
   }
   /** Subscribe. Returns a function that unsubscribes. */

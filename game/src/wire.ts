@@ -18,7 +18,7 @@ export function encode(r: RunRecording) {
 }
 /** Decode at the boundary, keeping the in-memory API identical for either revision. */
 export function unpack(r: RunRecording): RunRecording {
-  if (r.v !== 3 || typeof r.inputs !== 'string') return r
+  if (r.v < 3 || typeof r.inputs !== 'string') return r
   const inputs: RunRecording['inputs'] = []
   let tick = 0,
     n = 0,

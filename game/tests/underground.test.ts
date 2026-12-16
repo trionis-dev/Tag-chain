@@ -58,7 +58,7 @@ it('registers three underground variants, each with a place, a tunnel light and 
   }
   // city-1 to city-5 never draw them; city-6, city-7 and city-8 (city-7's data, by stage) draw them with the suggested weights.
   for (const set of sets.all())
-    for (const id of kinds) expect(set.weights[id]).toBe(['city-6', 'city-7', 'city-8'].includes(set.id) ? undergroundWeights[id] : undefined)
+    for (const id of kinds) expect(set.weights[id]).toBe(['city-6', 'city-7', 'city-8', 'city-9'].includes(set.id) ? undergroundWeights[id] : undefined)
   for (const set of ['city-1', 'city-2', 'city-3', 'city-4', 'city-5'])
     for (let seed = 0; seed < 20; seed++) {
       const r = new Route(seed, set)

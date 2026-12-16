@@ -1,7 +1,7 @@
 import { strings, outcome, paid, funds as money, type Lang } from './strings'
 import { content, home } from './content'
 import { config as c } from './config'
-import type { Bus, Role } from './types'
+import type { Action, Bus, Role } from './types'
 import type { Tier } from './look'
 import { current, length, type Route } from './routes'
 import type { Setting, Quality } from './tier'
@@ -116,7 +116,7 @@ const speaker =
  * acts (it dismisses the first-run control hint). Everything here lives in `main` and on the run's bus, so the next
  * screen's innerHTML and the dropped bus release it.
  */
-export function hud(bus: Bus, role: Role) {
+export function hud(bus: Bus, role: Role, send?: (action: Action) => void) {
   const s = strings[lang]
   // First run of this role: the control, then two of the role's real rules (strings.hints), one at a time.
   const tips = hintsDue(localStorage, role) ? [help(), ...s.hints[role]] : []
@@ -125,7 +125,9 @@ export function hud(bus: Bus, role: Role) {
     <b id="time"></b><b id="score"></b></div>
     <div id="funds"><span></span></div>
     <div><span>${role === 'runner' ? s.danger : s.close}</span><meter min="0" max="1"></meter>
-    <span id="gap"></span></div></aside><div id="sign"></div><div id="near" aria-hidden="true"></div><output></output><small>${tips.length ? '' : help()}</small><div id="edge"></div>
+    <span id="gap"></span></div></aside><div id="sign"></div><div id="near" aria-hidden="true"></div><output></output><small>${tips.length ? '' : help()}</small>    <span id="gap"></span></div></aside><div id="sign"></div><div id="near" aria-hidden="true"></div><output></output><small>${tips.length ? '' : help()}</small><div id="edge"></div>
+    <section id="duel" hidden><div id="duelbar"></div><strong id="duelsay"></strong>
+    <div id="duelbuttons"><button type="button" data-a="L">${s.duel.block}</button><button type="button" data-a="R">${s.duel.strike}</button><button type="button" data-a="J">${s.duel.dodge}</button></div></section>
     ${tips.length ? `<div id="hint" role="status" class="swipe">${tips[0]}</div>` : ''}
     <button id="sound" type="button">${speaker}</button>`
   haptics(bus, role)
@@ -242,6 +244,24 @@ export function hud(bus: Bus, role: Role) {
   bus.on('stopped', (grandma) =>
     notify(role === 'chaser' ? (grandma ? s.grandmaBlocks : s.womanBlocks) : grandma ? s.grandma : s.woman),
   )
+  // Brawler duel (placeholder UI): three buttons answer at once on pointer down; the text names the telegraph.
+  const duel = main.querySelector<HTMLElement>('#duel')!
+  const say = main.querySelector<HTMLElement>('#duelsay')!
+  const bar = main.querySelector<HTMLElement>('#duelbar')!
+  for (const b of duel.querySelectorAll<HTMLButtonElement>('button'))
+    b.onpointerdown = (e) => {
+      e.preventDefault()
+      send?.(b.dataset.a as Action)
+    }
+  bus.on('duel', ({ phase, state, cost }) => {
+    duel.hidden = phase === 'win' || phase === 'lose'
+    duel.dataset.phase = state.phase
+    duel.dataset.kind = state.phase === 'wind' ? state.kind : ''
+    say.textContent = state.phase === 'wind' ? s.duel[state.kind] : s.brawler
+    bar.textContent = `${s.duel.you} ${Math.max(0, state.hp)}${s.sep}${s.duel.foe} ${Math.max(0, state.oppHp)}${s.sep}${Math.ceil((c.duel.ticks - state.t) / c.hz)}${s.s}`
+    if (phase === 'win') notify(s.duel.won + s.sep + s.currency + c.bundle * c.duel.win)
+    if (phase === 'lose') notify(s.duel.lost + (cost ? s.sep + s.duel.fine + ' ' + s.currency + cost : ''))
+  })
   bus.on('distanceChanged', (e) => {
     time.textContent = [Math.floor(e.tick / c.hz / 60), Math.floor(e.tick / c.hz) % 60]
       .map((n) => String(n).padStart(2, '0'))

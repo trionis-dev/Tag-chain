@@ -33,6 +33,8 @@ export function steer(a: Actor, role: Role, items: Item[] | Route, tick: number)
  * set's `pilot` table at `tick`); earlier sets keep the flat `autopilotMiss`.
  */
 export function mistake(route: Route, item: Item, tick = 0) {
+  // Nobody on autopilot picks a fight: it has no duel inputs.
+  if (item.obstacle.kind === 'brawler') return false
   const miss = route.rules >= 8 && route.pilot ? edgeAt(route.pilot, tick) : c.autopilotMiss
   return sample(route.seed, Math.round(item.z * 16), 77) < miss
 }
