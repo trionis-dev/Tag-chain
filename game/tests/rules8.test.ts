@@ -2,7 +2,7 @@ import { it, expect } from 'vitest'
 import { Route, sets, edgeAt, pilot8, current } from '../src/routes'
 import { config as c } from '../src/config'
 import { initial, step } from '../src/simulation'
-import { autopilot, mistake } from '../src/bot'
+import { autopilot, mistake, steer } from '../src/bot'
 import { opponent, scriptedRecordings, scriptedWallet } from '../src/recordings'
 import { scriptedRecordings as legacyRecordings } from './classic'
 
@@ -154,4 +154,39 @@ it('rules 8: a touch on a runner with the wallet is a bribe; the chase goes on a
   // Without the wallet the same touch ends the run.
   const broke = { ...s, runner: { ...s.runner, wallet: 0 } }
   expect(step(broke, new Route(5, 'city-8'), { runner: [], chaser: [] }).state.result).toBe('chaser')
+})
+
+it('current set: a chaser who passes the runner without a touch is never left ahead (owner rule: under 3 s, the run resolves)', () => {
+  expect(new Route(0, current).rules).toBeGreaterThanOrEqual(7)
+  const limit = 3 * c.hz
+  // Forced: the chaser 3 m ahead in another lane. No cash: caught on the next tick. Cash: a bribe, and the chaser is behind again.
+  for (const wallet of [0, 1000, 7000]) {
+    const a = { ...initial(wallet), tick: 600 }
+    a.runner = { ...a.runner, z: 60, lane: 1 }
+    a.chaser = { ...a.chaser, z: 63, lane: -1 }
+    const after = step(a, new Route(3, current), { runner: [], chaser: [] }).state
+    if (wallet < a.price) expect(after.result).toBe('chaser')
+    else {
+      expect(after.price).toBeGreaterThan(a.price)
+      expect(after.chaser.z).toBeLessThan(after.runner.z)
+    }
+  }
+  // Played out: a runner who never steers (he hits every row) with cash for many bribes, against a chaser who steers.
+  // The chaser may pass him only inside the 2 s grace after a bribe; the longest time ahead stays under the limit.
+  const bad: string[] = []
+  for (let seed = 0; seed < 40; seed++) {
+    const route = new Route(seed, current)
+    let s = initial(seed % 2 ? 1e9 : 3000)
+    let streak = 0
+    let longest = 0
+    while (!s.result && s.tick < 180 * c.hz) {
+      s = step(s, route, { runner: [], chaser: steer(s.chaser, 'chaser', route, s.tick + 1) }).state
+      streak = s.chaser.z > s.runner.z ? streak + 1 : 0
+      longest = Math.max(longest, streak)
+    }
+    if (longest >= limit) bad.push(`seed ${seed}: ahead for ${longest} ticks`)
+    if (seed % 2 === 0 && s.result !== 'chaser') bad.push(`seed ${seed}: not caught in 180 s (${s.result})`)
+  }
+  expect(bad).toEqual([])
+  expect(c.grace * c.hz).toBeLessThan(limit)
 })
