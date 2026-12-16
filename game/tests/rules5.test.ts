@@ -4,13 +4,12 @@ import { config as c, capTicks } from '../src/config'
 import { pose, type Item } from '../src/world'
 import { actor, advance, caught, initial, step } from '../src/simulation'
 import { steer, autopilot, mistake } from '../src/bot'
-import { CameraDirector } from '../src/camera'
 import { Bus } from '../src/types'
 import { create, opponent, scriptedRecordings, validate } from '../src/recordings'
 import { encode } from '../src/wire'
 import { playback } from '../src/playback'
 import { lookBack } from '../src/skins/poses'
-import { strings, outcome, funds } from '../src/strings'
+import { strings, outcome, funds, paid } from '../src/strings'
 import type { Role } from '../src/types'
 
 /** Every non-cash item of sections 0..n of a route, with the section index. */
@@ -31,11 +30,11 @@ function pass(item: Item, route: Route, role: Role, tick: number) {
   return { hit: a.hit, near }
 }
 
-it('city-5 keeps city-4 law plus rules 5, the old sets keep their rules; new runs use city-6', () => {
-  expect(current).toBe('city-6')
+it('city-5 keeps city-4 law plus rules 5, the old sets keep their rules; new runs use city-8', () => {
+  expect(current).toBe('city-8')
   expect(sets.get('city-5')).toMatchObject({ rules: 5, ambush: 0.3, weights: sets.get('city-4').weights })
   expect([1, 2, 3, 4].map((n) => sets.get('city-' + n).rules ?? 1)).toEqual([1, 1, 3, 4])
-  expect(scriptedRecordings().every((r) => r.setId === 'city-6')).toBe(true)
+  expect(scriptedRecordings().every((r) => r.setId === 'city-8')).toBe(true)
 })
 
 it('an officer slows only the runner on rules 5, both roles on rules 4; vehicles still hit both', () => {
@@ -264,21 +263,29 @@ it('a chaser who took a bribe in a run the runner survived sees a successful run
   expect(next.chaser.taken).toBe(1000)
 })
 
-it('only the runner orbits: no trigger turns the chaser camera', () => {
-  const bus = new Bus(),
-    runner = new CameraDirector(bus, 'runner', false),
-    chaser = new CameraDirector(bus, 'chaser', false)
-  for (const fire of [
-    () => bus.emit('nearMiss', 'chaser'),
-    () => bus.emit('help', true),
-    () => bus.emit('bribe', 1000),
-    () => bus.emit('runEnded', 'chaser'),
-  ]) {
-    fire()
-    expect(chaser.active).toBe(false)
-    expect(chaser.angle).toBe(0)
-  }
-  expect(runner.active).toBe(true)
+it('a wallet above the first price does not cover the doubled one, and the end screen says which bribe was short', () => {
+  const route = new Route(3, 'city-5')
+  // First touch with $2,100: the $1,000 bribe is paid, the next one costs $2,000.
+  const s = initial(2100, 0)
+  s.chaser.z = s.runner.z - 0.5
+  const first = step(s, route, { runner: [], chaser: [] }).state
+  expect([first.result, first.runner.wallet, first.price]).toEqual([null, 1100, 2000])
+  // Second touch after the grace time with $1,100 in the wallet: not covered, the run ends.
+  first.tick = first.immuneUntil
+  first.chaser.z = first.runner.z - 0.5
+  first.chaser.lane = first.runner.lane
+  const second = step(first, route, { runner: [], chaser: [] }).state
+  expect([second.result, second.runner.wallet, second.price]).toEqual(['chaser', 1100, 2000])
+  expect(outcome('uk', 'runner', 'chaser', 1000, { wallet: second.runner.wallet, price: second.price }).line).toBe(
+    'Спіймано — бракує грошей: хабар $2000, у гаманці $1100',
+  )
+  expect(outcome('en', 'runner', 'chaser', 1000, { wallet: 1100, price: 2000 }).line).toBe(
+    'Caught — not enough cash: bribe $2000, in wallet $1100',
+  )
+  // The chaser's end screen keeps the short line; the paid notice names the next price.
+  expect(outcome('uk', 'chaser', 'chaser', 1000, { wallet: 1100, price: 2000 }).line).toBe(strings.uk.tagged)
+  expect(paid('uk', 1000, 2000)).toBe('Хабар сплачено $1000　•　наступний $2000')
+  expect(paid('en', 1000, 2000)).toBe('Bribe paid $1000　•　next $2000')
 })
 
 it('cash is the runner\'s: a chaser passing a bundle in its lane takes nothing, and his HUD shows only bribes', () => {

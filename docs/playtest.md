@@ -20,7 +20,7 @@ How the preview is meant to work: every draft pull request gets its own build at
 
 - **Device:** phone model, browser (or Telegram), Wi-Fi or mobile data.
 - **Quality tier:** which one was used; did it change by itself?
-- **Smoothness:** smooth / small stutter / jerky. When did it stutter (start, bends, tunnel, crowds, orbit)?
+- **Smoothness:** smooth / small stutter / jerky. When did it stutter (start, bends, tunnel, crowds)?
 - **Route types:** Street, Pavement, Crossing, Turn, Courtyard, Park, Underpass. For each one you met: could you tell which one it was within 2 seconds? Write the ones that look the same.
 - **People:** do runner, chaser, officers, grandmothers and women look like people? What looks wrong first (face, hands, feet, clothes, movement)?
 - **Money pacing:** how many bundles per run; could you pay a bribe; did it feel too rich or too poor?

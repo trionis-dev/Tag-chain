@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { day } from './daytime'
 
 const white = new T.DataTexture(new Uint8Array([255, 0, 0, 255]), 1, 1)
 white.needsUpdate = true
@@ -9,6 +10,15 @@ export const shade = {
   reset() {
     this.map.value = white
   },
+}
+
+/** Uniform declarations of `day` for a shader stage. */
+export const dayUniforms = 'uniform vec3 dayFill; uniform vec3 daySun; uniform vec3 dayLamp;\n'
+/** Add the `day` uniforms to a shader. */
+export function dayInto(s: { uniforms: Record<string, T.IUniform> }) {
+  s.uniforms.dayFill = day.fill
+  s.uniforms.daySun = day.sun
+  s.uniforms.dayLamp = day.lamp
 }
 
 /** Write only the direct sunlight fraction into the red receiver target. */
@@ -29,6 +39,7 @@ export function ground(map: T.Texture, paving: boolean, shaded = true) {
   m.name = paving ? 'paving' : 'road'
   m.customProgramCacheKey = () => m.name + shaded
   m.onBeforeCompile = (s) => {
+    dayInto(s)
     s.uniforms.streetMap = shade.map
     s.uniforms.streetBox = shade.box
     s.vertexShader =
@@ -42,6 +53,7 @@ export function ground(map: T.Texture, paving: boolean, shaded = true) {
       )
     s.fragmentShader =
       'varying highp vec2 vStreet; uniform sampler2D streetMap;\n' +
+      dayUniforms +
       s.fragmentShader.replace(
         '#include <map_fragment>',
         `
@@ -122,11 +134,19 @@ export function streetShade(scene: T.Scene) {
   }
 }
 
-export function drySurface(paving: boolean, sampled = false) {
+/**
+ * Floor light: fill and direct light scaled by the time of day. `sun` is the tile's light share: the sun by day, the
+ * lamp pools after sunset (see tiles.ts), when daySun is zero and dayLamp lights them.
+ */
+export function drySurface(paving: boolean, sampled = false, lit = false) {
+  // A floor lit by the scene lights as well (max: normal-mapped road and paving) takes their colour from those lights
+  // and keeps only the sun's strength here, so the time of day is not applied twice.
+  const fill = lit ? '' : '*dayFill',
+    sun = lit ? '*dot(daySun,vec3(.2126,.7152,.0722))' : '*daySun'
   return `    ${paving ? 'float streetPaving=max(1.7,log2(max(length(dFdx(vMapUv)),length(dFdy(vMapUv)))*512.));' : ''}
     ${sampled && !paving ? '' : "diffuseColor*=" + (paving ? 'textureLod(map,vMapUv,streetPaving)' : 'texture2D(map,vMapUv)') + ';'}
-    diffuseColor.rgb*=vec3(.45,.49,.56)+sun*vec3(.34,.25,.15);
-    diffuseColor.rgb+=vec3(.035,.039,.049)+sun*vec3(.105,.078,.05);`
+    diffuseColor.rgb*=vec3(.45,.49,.56)${fill}+sun*(vec3(.34,.25,.15)${sun}+dayLamp${lit ? '*1.6' : ''});
+    diffuseColor.rgb+=vec3(.035,.039,.049)${fill}+sun*(vec3(.105,.078,.05)${sun}+dayLamp*.3);`
 }
 
 export function directShade(s: Parameters<T.Material['onBeforeCompile']>[0]) {

@@ -62,7 +62,12 @@ export async function runSteps(
       out.timedOut = true
       break
     }
-    const report = (f: number) => emit((done + weight * Math.max(0, Math.min(1, f))) / total, step.id)
+    // A step left behind by a timeout goes on in the background; its late progress must not redraw the loading
+    // screen over the menu or the run that has started since.
+    let live = true
+    const report = (f: number) => {
+      if (live) emit((done + weight * Math.max(0, Math.min(1, f))) / total, step.id)
+    }
     let result: unknown
     let error = false
     try {
@@ -71,6 +76,7 @@ export async function runSteps(
       console.warn('Loading step failed', step.id, e)
       error = true
     }
+    live = false
     out.ms[step.id] = Math.round(clock() - began)
     if (result === late && !(step.timeout !== undefined && step.timeout < left)) {
       // The overall deadline, not the step's own timeout, ran out.

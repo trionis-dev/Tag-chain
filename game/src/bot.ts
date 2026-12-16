@@ -1,7 +1,7 @@
 import { config as c } from './config'
 import { blocks, type Actor, type Item, type initial } from './simulation'
 import type { Action, Role } from './types'
-import { Route, sample } from './routes'
+import { Route, sample, edgeAt } from './routes'
 import { pose } from './world'
 /** React within the visible warning interval, moving at most one lane per tick. */
 export function steer(a: Actor, role: Role, items: Item[] | Route, tick: number): Action[] {
@@ -29,12 +29,14 @@ export function steer(a: Actor, role: Role, items: Item[] | Route, tick: number)
 }
 /**
  * Rules 5: whether a runner on autopilot runs into this blocking row on purpose. Seeded per row (from the route
- * seed and the row's position), so a replay makes the same mistakes.
+ * seed and the row's position), so a replay makes the same mistakes. Rules 8: the share grows by run minute (the
+ * set's `pilot` table at `tick`); earlier sets keep the flat `autopilotMiss`.
  */
-export function mistake(route: Route, item: Item) {
+export function mistake(route: Route, item: Item, tick = 0) {
   // Nobody on autopilot picks a fight: it has no duel inputs.
   if (item.obstacle.kind === 'brawler') return false
-  return sample(route.seed, Math.round(item.z * 16), 77) < c.autopilotMiss
+  const miss = route.rules >= 8 && route.pilot ? edgeAt(route.pilot, tick) : c.autopilotMiss
+  return sample(route.seed, Math.round(item.z * 16), 77) < miss
 }
 /**
  * Rules 5: drive an actor whose recording has no more inputs, as a pure function of the state and the route.
@@ -47,7 +49,7 @@ export function autopilot(state: ReturnType<typeof initial>, role: Role, route: 
     tick = state.tick + 1
   if (role === 'runner') {
     const row = route.ahead(a.z, a.lastZ)
-    if (row && row.obstacle.kind !== 'cash' && blocks(row, role, route.rules) && row.z - a.z <= c.botLead && mistake(route, row)) {
+    if (row && row.obstacle.kind !== 'cash' && blocks(row, role, route.rules) && row.z - a.z <= c.botLead && mistake(route, row, tick)) {
       const arrive = Math.max(0, Math.ceil(((row.z - a.z) * c.hz) / c.speed.runner) - 1)
       const p = pose(row, tick + arrive)
       if (p.open || Math.abs(p.lane) > 1 || p.lane === a.lane) return []

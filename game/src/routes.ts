@@ -23,6 +23,11 @@ export interface SegmentType {
    * stairwell and a full cross road in one view exceed the max scene and lite crossing triangle budgets.
    */
   traffic?: boolean
+  /**
+   * Rules 8: a section of a metro run (descent, station, transfer tunnel, ascent). Never drawn on its own: a metro run
+   * is placed as a unit (`Route.metro`), and only its first and last sections (the escalators) carry `stairs`.
+   */
+  metro?: boolean
 }
 /** Frozen v3 definitions. New sets can share unchanged definitions. */
 export const segments = new Registry<SegmentType>()
@@ -49,6 +54,24 @@ segments.register({ id: 'underpass', group: 0, width: 1.8, surface: 0x2a2a32, cr
 segments.register({ id: 'arcade', group: 1, width: 1.9, surface: 0x3a3a40, crowd: 2, cash: 1.4, cars: false, bend: false, stairs: true })
 segments.register({ id: 'underpass-turn', group: 1, width: 1.8, surface: 0x2a2a32, crowd: 1, cash: 1.5, cars: false, bend: true, stairs: true })
 segments.register({ id: 'concourse', group: 0, width: 2.2, surface: 0x34343a, crowd: 2, cash: 1.3, cars: false, bend: false, stairs: true })
+/**
+ * Rules 8 metro run (city-8): a long escalator down, a station hall with platform edges and tracks, one or two transfer
+ * tunnels, and a long escalator up. The escalators carry `stairs` (same slowdown as stairs, 0.55 over 8 m at each end,
+ * simulation unchanged). People, officers and cash by analogy: escalators and tunnel as the underpass, station as the
+ * concourse. No cars.
+ */
+segments.register({ id: 'metro-down', group: 0, width: 2.2, surface: 0x2a2a32, crowd: 1, cash: 1.5, cars: false, bend: false, stairs: true, metro: true })
+segments.register({ id: 'station', group: 0, width: 2.2, surface: 0x34343a, crowd: 2, cash: 1.3, cars: false, bend: false, metro: true })
+segments.register({ id: 'metro-tunnel', group: 0, width: 1.8, surface: 0x2a2a32, crowd: 1, cash: 1.5, cars: false, bend: false, metro: true })
+segments.register({ id: 'metro-up', group: 0, width: 2.2, surface: 0x2a2a32, crowd: 1, cash: 1.5, cars: false, bend: false, stairs: true, metro: true })
+/** Section types of a metro run, in order: descent, station, tunnel (one or two), ascent. */
+export const metroKinds = ['metro-down', 'station', 'metro-tunnel', 'metro-up'] as const
+/**
+ * Rules 8 metro run placement. A section is a candidate start with the stage's `metro` chance (seeded, salt `salt`);
+ * it starts a run if no other candidate lies in the `gap` sections before it (random access, no history, as vans).
+ * A run has `tunnels` transfer tunnels: one, or two with chance `two`.
+ */
+export const metroLaw = { gap: 16, two: 0.5, salt: 811, first: 2 }
 /** Weights of the underground variants in city-6 (same weight as the underpass in city-3..6). */
 export const undergroundWeights: Readonly<Record<string, number>> = { arcade: 2, 'underpass-turn': 2, concourse: 2 }
 /** A released set of segment weights and generation law. */
@@ -70,10 +93,109 @@ export interface RouteSet {
    */
   granny?: number
   /**
-   * Rules 7: chance per section that a street brawler stands in the runner's way between two officer rows
+   * Rules 9: chance per section that a street brawler stands in the runner's way between two officer rows
    * (a duel when the runner touches him, see duel.ts). The chance is part of the set and frozen with it.
    */
   brawler?: number
+  /** Rules 7: stages of the run by section index (see `Stage`). */
+  stages?: readonly Stage[]
+  /** Rules 7: the chaser's speed over the runner's by run minute, `[from minute, metres per second]` ascending. */
+  edge?: readonly (readonly [number, number])[]
+  /**
+   * Rules 7: pressure on an error-free runner. The chaser's edge grows by `rate` metres per second for every minute since
+   * the runner's last hit or bribe (from the run's start before the first), up to `cap` metres per second.
+   */
+  pressure?: { readonly rate: number; readonly cap: number }
+  /**
+   * Rules 8: the autopilot runner's miss rate by run minute, `[from minute, share of blocking rows]` ascending: the share
+   * of blocking rows a runner on autopilot runs into on purpose (`bot.ts` `mistake`). Absent: `config.autopilotMiss`.
+   */
+  pilot?: readonly (readonly [number, number])[]
+}
+/**
+ * Rules 7: one stage of a run, from section `from` on (a runner at full speed passes about 6.1 sections a minute).
+ * Section types drawn in it (the set's weights among them), officer rows per section (a fraction is the seeded
+ * chance of one row more; park two fewer, a crossing keeps 4), chance per gap that a grandmother or a woman steps into the chaser's way (gap 0 at the section start
+ * included), van chance, and cash: the chance of an extra bundle on each half slot between two regular slots.
+ * The first `calm` sections of every stage after the first have one row fewer.
+ */
+export interface Stage {
+  from: number
+  types: readonly string[]
+  rows: number
+  granny: number
+  ambush: number
+  cash: number
+  /** Rules 8: chance that a section starts a metro run (see `metroLaw`); absent or 0: no metro in this stage. */
+  metro?: number
+}
+const base7 = ['street', 'pavement', 'park', 'courtyard', 'turn']
+/** Rules 7 stage table of city-7 (docs/phase2/decision.md). Frozen with the set once released. */
+export const stages7: readonly Stage[] = [
+  { from: 0, types: base7, rows: 3, granny: 0.8, ambush: 0, cash: 0 },
+  { from: 6, types: base7, rows: 4, granny: 0.8, ambush: 0, cash: 0 },
+  { from: 12, types: [...base7, 'crossing', 'underpass'], rows: 4.5, granny: 0.85, ambush: 0, cash: 0 },
+  { from: 31, types: [...base7, 'crossing', 'underpass', 'arcade'], rows: 5, granny: 0.9, ambush: 0.3, cash: 0 },
+  { from: 62, types: [...base7, 'crossing', 'underpass', 'arcade', 'underpass-turn'], rows: 5.5, granny: 0.95, ambush: 0.3, cash: 0 },
+  { from: 92, types: [...base7, 'crossing', 'underpass', 'arcade', 'underpass-turn', 'concourse'], rows: 6, granny: 1, ambush: 0.4, cash: 0.5 },
+  { from: 122, types: [...base7, 'crossing', 'underpass', 'arcade', 'underpass-turn', 'concourse'], rows: 7, granny: 1, ambush: 0.45, cash: 1 },
+]
+/**
+ * Rules 8 stage table of city-8: city-7's stages, plus metro runs from the third stage on (section 12, about 2 minutes
+ * in at full speed), so the first one comes at a median of 2.6 minutes and by minute 5 in 95 % of runs (2,000 seeds) (docs/metro/decision.md, tests/metro.test.ts).
+ */
+export const stages8: readonly Stage[] = stages7.map((s, k) => ({ ...s, metro: k >= 2 ? 0.15 : 0 }))
+/** Rules 7 chaser edge of city-7 by run minute. */
+export const edge7: readonly (readonly [number, number])[] = [
+  [0, 0.015],
+  [3, 0.035],
+  [8, 0.055],
+  [22, 0.06],
+]
+/** Rules 7 pressure of city-7 (see `RouteSet.pressure`). */
+export const pressure7 = { rate: 0.005, cap: 0.02 } as const
+/**
+ * Rules 8 autopilot runner of city-8 by run minute (docs/phase2/decision.md, step 5): few mistakes at the start, so a
+ * chaser has to earn the first touch, then more as the run goes on, so that the run ends with a catch.
+ */
+export const pilot8: readonly (readonly [number, number])[] = [
+  [0, 0.05],
+  [1, 0.1],
+  [2, 0.15],
+  [3, 0.2],
+  [4, 0.25],
+  [5, 0.35],
+]
+/** Sections with one row fewer at the start of every stage after the first. */
+export const calm = 2
+/** Stage number (0-based) of section i in a stage table. */
+export function stageIndex(stages: readonly Stage[], i: number) {
+  let k = 0
+  while (k + 1 < stages.length && i >= stages[k + 1].from) k++
+  return k
+}
+/** Chaser speed over the runner's at a tick (rules 7); also the value of any `[from minute, value]` table at a tick. */
+export function edgeAt(edge: readonly (readonly [number, number])[], tick: number) {
+  let e = 0
+  for (const [minute, v] of edge) if (tick >= minute * 60 * c.hz) e = v
+  return e
+}
+/**
+ * Nominal tick at which a chaser starting at 0 reaches z at the runner's speed plus the edge (no hits, no stairs),
+ * rounded. Rules 7 grandmothers time their step-in from it.
+ */
+export function chaseTick(edge: readonly (readonly [number, number])[], z: number) {
+  let t = 0,
+    at = 0
+  for (let k = 0; k < edge.length; k++) {
+    const v = c.speed.runner + edge[k][1]
+    const end = k + 1 < edge.length ? edge[k + 1][0] * 60 : Infinity
+    const reach = at + v * (end - Math.max(t, edge[k][0] * 60))
+    if (z <= reach) return Math.round((t + (z - at) / v) * c.hz)
+    at = reach
+    t = end
+  }
+  return 0
 }
 /** Versioned distribution. A set's order, weights and generation law must stay fixed. */
 export const sets = new Registry<RouteSet>()
@@ -101,19 +223,62 @@ sets.register({ id: 'city-5', weights: c.route.weights3, rules: 5, ambush: 0.3, 
  */
 sets.register({ id: 'city-6', weights: { ...c.route.weights3, crossing: 4, ...undergroundWeights }, rules: 6, ambush: 0.3, granny: 0.6 })
 /**
- * city-7: the city-6 law plus rules 7: street brawlers (duels). The city-1..6 courses are unchanged. Brawlers never
- * stand in sections with stairs, cross traffic or a van, nor in the first 10 s.
+ * city-7: the city-6 law plus rules 7, a run that changes by the minute (phase 2). The section types, officer rows,
+ * people against the chaser, vans and extra cash come from the stage of the section (`stages7`, by section index),
+ * grandmothers can also stand at a section's start, and the chaser's speed edge grows by run minute (`edge7`).
+ * The weights are city-6's; `ambush` and `granny` are unused (the stage table holds them).
  */
-sets.register({ id: 'city-7', weights: sets.get('city-6').weights, rules: 7, ambush: 0.3, granny: 0.6, brawler: 0.7 })
-/** Set for new runs and the scripted recordings. Replays always use the set stored in the recording. */
-export let current = 'city-6'
+sets.register({
+  id: 'city-7',
+  weights: { ...c.route.weights3, crossing: 4, ...undergroundWeights },
+  rules: 7,
+  ambush: 0.3,
+  granny: 0.6,
+  stages: stages7,
+  edge: edge7,
+  pressure: pressure7,
+})
 /**
- * Preview switch: new runs use city-7 (brawler duels) until the owner releases it. Call before the first run is
+ * city-8 (current, not released): city-7's data (weights, edge, pressure, stage table) plus rules 8, the metro run:
+ * a descent, a station, one or two transfer tunnels and an ascent that stay at the lower level together. Reached for
+ * the owner's playtest through `?debug&set=city-8` (see debug.ts).
+ */
+sets.register({
+  id: 'city-8',
+  weights: { ...c.route.weights3, crossing: 4, ...undergroundWeights },
+  rules: 8,
+  ambush: 0.3,
+  granny: 0.6,
+  stages: stages8,
+  edge: edge7,
+  pressure: pressure7,
+  pilot: pilot8,
+})
+/** Set for new runs and the scripted recordings. Replays always use the set stored in the recording. */
+export let current = 'city-8'
+/**
+ * Preview switch: new runs use city-9 (brawler duels) until the owner releases it. Call before the first run is
  * created (main.ts does, for the `?fight` address). The default set is unchanged, so released play stays as it was.
  */
 export function useFight() {
-  current = 'city-7'
+  current = 'city-9'
 }
+/**
+ * city-9 (preview, not released): city-8's data plus rules 9, street brawlers (duels, see duel.ts). city-1..8 courses
+ * are unchanged. Brawlers never stand in sections with stairs, cross traffic or a van, nor in the first 10 s.
+ */
+sets.register({
+  id: 'city-9',
+  weights: { ...c.route.weights3, crossing: 4, ...undergroundWeights },
+  rules: 9,
+  ambush: 0.3,
+  granny: 0.6,
+  stages: stages8,
+  edge: edge7,
+  pressure: pressure7,
+  pilot: pilot8,
+  brawler: 0.7,
+})
 /** Grandmothers against the chaser (rules 5): timings in ticks and placement in metres. */
 export const granny = {
   /** Never where the chaser can be within the first 10 s of a run. */
@@ -202,13 +367,14 @@ export interface Section {
 }
 /** Nominal (earliest) runner arrival tick at a distance. */
 const arrive = (z: number) => Math.round(((z - c.lead) * c.hz) / c.speed.runner)
-function populate(seed: number, index: number, section: Section, rules: number, van?: Van, chance = 0, fighter = 0) {
+function populate(seed: number, index: number, section: Section, rules: number, van?: Van, chance = 0, st?: Stage, quiet = false, edge?: Route['edge'], fighter = 0) {
   const start = index * length,
     type = section.type
   const random = (k: number) => sample(seed, index, k)
   const items = section.items
   items.length = 0
-  const ramp = Math.min(1, index / 28)
+  // Rules 7: no ramp; the stage sets the rows, and the cash keeps the steady-state chance of city-6.
+  const ramp = st ? 1 : Math.min(1, index / 28)
   // At most one eligible payment slot per 12 s. Later slots can be skipped, never advanced.
   const spacing = (c.speed.runner * 120 * c.bundle) / 1000
   for (let k = Math.max(1, Math.ceil((start - c.lead) / spacing)); c.lead + k * spacing < start + length; k++) {
@@ -219,12 +385,30 @@ function populate(seed: number, index: number, section: Section, rules: number, 
         obstacle: content.obstacles.get('bundle'),
       })
   }
+  // Rules 7: an extra bundle on a half slot (halfway between two regular slots) with the stage's cash chance.
+  if (st && st.cash > 0)
+    for (let k = Math.max(1, Math.ceil((start - c.lead) / spacing - 0.5)); c.lead + (k + 0.5) * spacing < start + length; k++) {
+      const z = c.lead + (k + 0.5) * spacing
+      if (z >= start && sample(seed, k, 701) < st.cash)
+        items.push({ z, lane: Math.floor(sample(seed, k, 702) * 3) - 1, obstacle: content.obstacles.get('bundle') })
+    }
   const cash = items[0]
-  const rows = rules >= 3 && type.id === 'park' ? 3 + Math.floor(1.99 * ramp) : type.cars ? 4 : 5 + Math.floor(2.99 * ramp)
+  const bundles = st ? items.slice() : []
+  const rows = st
+    ? type.id === 'park'
+      ? Math.floor(st.rows) - 2
+      : type.cars
+        ? 4
+        : Math.floor(st.rows) + (random(9) < st.rows % 1 ? 1 : 0) - (quiet ? 1 : 0)
+    : rules >= 3 && type.id === 'park'
+      ? 3 + Math.floor(1.99 * ramp)
+      : type.cars
+        ? 4
+        : 5 + Math.floor(2.99 * ramp)
   const help = Math.floor(random(6) * 4)
   for (let row = 0; row < rows; row++) {
     const z = start + ((row + 0.5) * length) / rows
-    if (z < 24 || (cash && Math.abs(z - cash.z) < 6)) continue
+    if (z < 24 || (cash && Math.abs(z - cash.z) < 6) || bundles.some((b) => Math.abs(z - b.z) < 6)) continue
     const rand = (n: number) => random(50 + row * 100 + n)
     const car = type.cars && row % 2 === 0 && type.id !== 'courtyard'
     const parked = type.id === 'courtyard' && row % 3 === 0
@@ -239,7 +423,7 @@ function populate(seed: number, index: number, section: Section, rules: number, 
         // next lane 0.75 s before the runner would reach him, with the usual lean warning first.
         items.push(item)
         const hz = z + 3.2
-        if (!cash || Math.abs(hz - cash.z) >= 6) {
+        if ((!cash || Math.abs(hz - cash.z) >= 6) && bundles.every((b) => Math.abs(hz - b.z) >= 6)) {
           const out = lane === 0 ? (rand(41) < 0.5 ? -1 : 1) : 0
           const step = Math.round(((hz - c.lead) * c.hz) / c.speed.runner) - 45
           items.push({
@@ -292,13 +476,19 @@ function populate(seed: number, index: number, section: Section, rules: number, 
     }
     items.push(item)
   }
-  if (rules >= 6)
+  if (st)
+    // Rules 7: also gap 0 (the section start, halfway between the previous section's last row and this one's first),
+    // timed from the chaser's nominal pace with the edge.
+    for (let k = 0; k < rows; k++) {
+      if (random(1600 + k) < st.granny) grandmother(random, start + (k * length) / rows, items, 2000 + 100 * k, granny.looks, edge)
+    }
+  else if (rules >= 6)
     for (let k = 1; k < rows; k++) {
       if (random(1600 + k) < chance) grandmother(random, start + (k * length) / rows, items, 2000 + 100 * k, granny.looks)
     }
   else if (rules >= 5 && random(500) < chance)
     grandmother(random, start + ((Math.floor(random(501) * (rows - 1)) + 1) * length) / rows, items, 500, ['scarf', 'beret'])
-  if (rules >= 7 && !van && !type.stairs && !type.traffic && random(2500) < fighter) {
+  if (rules >= 9 && !van && !type.stairs && !type.traffic && random(2500) < fighter) {
     // One brawler halfway between two officer rows, clear of bundles, other rows and the first 10 s.
     const z = start + ((1 + Math.floor(random(2501) * (rows - 1))) * length) / rows
     if (z >= brawl.first && items.every((a) => Math.abs(a.z - z) >= (a.obstacle.kind === 'cash' ? brawl.cash : 4)))
@@ -312,11 +502,11 @@ function populate(seed: number, index: number, section: Section, rules: number, 
  * clear of bundles and of the first 10 s. She waits on the kerb, leans the usual warning time, steps into the
  * nearest lane 1.2 s before the chaser's earliest arrival and then sidesteps like an officer. Only the chaser collides with her.
  */
-function grandmother(random: (k: number) => number, z: number, items: Item[], salt: number, looks: string[]) {
+function grandmother(random: (k: number) => number, z: number, items: Item[], salt: number, looks: string[], edge?: Route['edge']) {
   const r = (k: number) => random(salt + k)
   if (z < granny.first || items.some((a) => Math.abs(a.z - z) < (a.obstacle.kind === 'cash' ? granny.cash : 3))) return
   const side = r(2) < 0.5 ? -1 : 1
-  const arrival = Math.round((z * c.hz) / c.route.chaseSpeed)
+  const arrival = edge ? chaseTick(edge, z) : Math.round((z * c.hz) / c.route.chaseSpeed)
   // From the kerb she steps into the nearest lane (one lane, like every sidestep), then patrols.
   let lane = side
   const moves = [{ tick: Math.max(40, arrival - granny.lead), lane }]
@@ -397,6 +587,14 @@ export class Route {
   private chance
   private granny
   private brawler
+  /** Rules 7: stage table by section index, if the set has one. */
+  readonly stages?: readonly Stage[]
+  /** Rules 7: chaser speed edge by run minute, if the set has one. */
+  readonly edge?: readonly (readonly [number, number])[]
+  /** Rules 7: pressure on an error-free runner, if the set has it. */
+  readonly pressure?: { readonly rate: number; readonly cap: number }
+  /** Rules 8: the autopilot runner's miss rate by run minute, if the set has one. */
+  readonly pilot?: readonly (readonly [number, number])[]
   /** Make no future sections beyond the adjacent window. */
   constructor(
     readonly seed: number,
@@ -406,6 +604,12 @@ export class Route {
     this.rules = sets.get(set).rules ?? 1
     this.chance = sets.get(set).ambush ?? 0
     this.granny = sets.get(set).granny ?? 0
+    if (this.rules >= 7) {
+      this.stages = sets.get(set).stages
+      this.edge = sets.get(set).edge
+      this.pressure = sets.get(set).pressure
+    }
+    if (this.rules >= 8) this.pilot = sets.get(set).pilot
     this.brawler = sets.get(set).brawler ?? 0
     this.focus(0)
   }
@@ -429,6 +633,10 @@ export class Route {
    * crossing; one next to a crossing draws no type with stairs (triangle budgets, see `SegmentType.traffic`).
    */
   private mixed(i: number) {
+    // Rules 8: a metro run is placed as a unit; a section beside one draws as if beside a type with stairs.
+    const m = this.rules >= 8 ? (j: number) => this.metroType(j) : () => undefined
+    const own = m(i)
+    if (own) return own
     const last = Math.floor((c.lead + c.speed.runner * 60 * c.maxMinutes) / length)
     const draw = (j: number, a?: SegmentType, b?: SegmentType) => {
       const bend = this.rules >= 6 && (a?.bend || b?.bend),
@@ -437,6 +645,7 @@ export class Route {
       const candidates = this.weights.filter(([id]) => {
         const t = segments.get(id)
         return (
+          (!this.stages || this.stages[stageIndex(this.stages, j)].types.includes(id)) &&
           id !== a?.id &&
           id !== b?.id &&
           (j !== last || !t.bend) &&
@@ -448,13 +657,40 @@ export class Route {
       let n = sample(this.seed, j) * candidates.reduce((a, [, w]) => a + w, 0)
       return segments.get(candidates.find(([, w]) => (n -= w) < 0)![0])
     }
-    const even = (j: number) => (j <= 0 ? segments.get('street') : draw(j))
+    const even = (j: number) => (j <= 0 ? segments.get('street') : (m(j) ?? (this.rules >= 8 ? draw(j, m(j - 1), m(j + 1)) : draw(j))))
     return i % 2 === 0 ? even(i) : draw(i, even(i - 1), even(i + 1))
+  }
+  /** Rules 8: whether section s is a seeded candidate start of a metro run (stage chance). */
+  private metroCandidate(s: number) {
+    if (!this.stages || s < metroLaw.first) return false
+    const chance = this.stages[stageIndex(this.stages, s)].metro ?? 0
+    return chance > 0 && sample(this.seed, s, metroLaw.salt) < chance
+  }
+  /**
+   * Rules 8: the metro run that covers section i, if any: its first section, i's place in it and its length
+   * (descent, station, one or two tunnels, ascent). From the seed alone, like the van.
+   */
+  metro(i: number): { start: number; k: number; length: number } | undefined {
+    if (this.rules < 8) return
+    for (let s = i; s > i - 5 && s >= metroLaw.first; s--) {
+      if (!this.metroCandidate(s)) continue
+      let alone = true
+      for (let j = s - metroLaw.gap; j < s; j++) if (this.metroCandidate(j)) alone = false
+      if (!alone) continue
+      const n = 4 + (sample(this.seed, s, metroLaw.salt + 1) < metroLaw.two ? 1 : 0)
+      if (i - s < n) return { start: s, k: i - s, length: n }
+    }
+  }
+  private metroType(i: number) {
+    const run = this.metro(i)
+    if (!run) return
+    return segments.get(run.k === 0 ? 'metro-down' : run.k === 1 ? 'station' : run.k === run.length - 1 ? 'metro-up' : 'metro-tunnel')
   }
   /** Section that may draw a van: a turn or crossing past the first sections, with a seeded roll. */
   private candidate(i: number) {
     const id = this.typeAt(i).id
-    return i >= 3 && (id === 'turn' || id === 'crossing') && sample(this.seed, i, 7) < this.chance
+    const chance = this.stages ? this.stages[stageIndex(this.stages, i)].ambush : this.chance
+    return i >= 3 && (id === 'turn' || id === 'crossing') && sample(this.seed, i, 7) < chance
   }
   /**
    * Van ambush of section i (rules 4), from the seed alone: a candidate with no other candidate in the
@@ -475,6 +711,16 @@ export class Route {
       officers: [],
     }
   }
+  /** Stage of section i (rules 7): its row of the stage table and whether it is one of the calm first sections. */
+  stageAt(i: number) {
+    if (!this.stages) return
+    const k = stageIndex(this.stages, i)
+    return { k, stage: this.stages[k], quiet: k > 0 && i - this.stages[k].from < calm }
+  }
+  private fill(j: number, s: Section) {
+    const st = this.stageAt(j)
+    populate(this.seed, j, s, this.rules, s.van, this.granny, st?.stage, st?.quiet, this.edge, this.brawler)
+  }
   /** Absolute index lookup in the live window. */
   at(i: number) {
     return this.slots[(i + 3) % 3]
@@ -491,7 +737,7 @@ export class Route {
       s.type = this.typeAt(j)
       s.turn = s.type.bend ? (sample(this.seed, j, 2) < 0.5 ? -1 : 1) : 0
       s.van = j >= 0 ? this.van(j) : undefined
-      if (j >= 0) populate(this.seed, j, s, this.rules, s.van, this.granny, this.brawler)
+      if (j >= 0) this.fill(j, s)
       else s.items.length = 0
     }
   }
@@ -505,7 +751,7 @@ export class Route {
       let s = this.at(j)
       if (s.index !== j) {
         s = { index: j, type: this.typeAt(j), turn: 0, items: [], van: this.van(j) }
-        populate(this.seed, j, s, this.rules, s.van, this.granny, this.brawler)
+        this.fill(j, s)
       }
       const item = s.items.find((it) => it.z > consumed && it.z >= z - 1e-8)
       if (item) {

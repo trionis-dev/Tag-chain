@@ -1,4 +1,4 @@
-import { strings, outcome, funds as money, type Lang } from './strings'
+import { strings, outcome, paid, funds as money, type Lang } from './strings'
 import { content, home } from './content'
 import { config as c } from './config'
 import type { Action, Bus, Role } from './types'
@@ -7,17 +7,18 @@ import { current, length, type Route } from './routes'
 import type { Setting, Quality } from './tier'
 import { musicOn, setMusic, toggleMusic } from './audio/control'
 import { canVibrate, haptics, hapticsOn, setHaptics } from './haptics'
+import { sfx } from './audio/sfx'
 import { Hints, hintsDue, markHints, resetHints } from './hints'
+import { clock, closeCall, popScale, readBest, recordBest, Row, Streak } from './feedback'
 const main = document.querySelector('main')!
 let lang: Lang = navigator.language.startsWith('uk') ? 'uk' : 'en'
-let reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-/** Read motion preference at run start. */
-export function reduceMotion() {
-  return reduced
-}
 function button(selector: string, fn: () => void) {
   main.querySelector<HTMLButtonElement>(selector)!.onclick = fn
 }
+/** This run's bribes (paid or taken) and near misses of the local role, counted by the HUD for the result screen. */
+const run = { bribes: 0, near: 0 }
+/** Reduced motion: no kick and no floating; text still shows and fades. */
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 function help() {
   const s = strings[lang]
   return matchMedia('(pointer:coarse)').matches ? s.touch : s.help
@@ -74,17 +75,20 @@ export function menu(start: (role: Role) => void, error = false, graphics?: Grap
   const s = strings[lang]
   document.documentElement.lang = lang
   document.title = s.first + ' ' + s.second + s.dot + s.name
+  // Personal bests (set by the result screen), one line under the role buttons once a run has been saved.
+  const bests = (['runner', 'chaser'] as const)
+    .map((role) => [role === 'runner' ? s.runnerRole : s.chaserRole, readBest(localStorage, role)] as const)
+    .filter(([, m]) => m > 0)
+    .map(([name, m]) => `${name} ${m} ${s.m}`)
   main.innerHTML = `
     <header><b><i></i>${content.themes.get(home.theme).name[lang]}</b><button id="lang">${s.language}</button></header>
     <section><h1>${s.first} <em>${s.second}</em></h1>
     <strong>${error ? s.error : s.name}</strong><div id="load" hidden><span></span></div></section>
     <footer><div class="buttons"><button id="runner">${s.runner}</button>
     <button id="chaser">${s.chaser}</button></div>
-    <p>${help()}</p><div class="opts"><label><input type="checkbox" id="reduce" ${reduced ? 'checked' : ''}>${s.reduce}</label>
-    <label><input type="checkbox" id="music" ${musicOn() ? 'checked' : ''}>${s.music}</label>
+    ${bests.length ? `<p class="records">${s.best}: ${bests.join(' &middot; ')}</p>` : ''}<p>${help()}</p><div class="opts"><label><input type="checkbox" id="music" ${musicOn() ? 'checked' : ''}>${s.music}</label>
     ${canVibrate() ? `<label><input type="checkbox" id="haptics" ${hapticsOn() ? 'checked' : ''}>${s.haptics}</label>` : ''}
     <button id="howto" type="button">${s.howto}</button></div>
-    <div id="motion" ${reduced ? '' : 'hidden'}>${s.notice}</div>
     ${graphics ? graphicsControl(graphics) : ''}<p class="ver">v3.1 &middot; ${current}</p></footer>`
   button('#lang', () => {
     lang = lang === 'uk' ? 'en' : 'uk'
@@ -92,10 +96,6 @@ export function menu(start: (role: Role) => void, error = false, graphics?: Grap
   })
   const select = main.querySelector('select')
   if (select && graphics) select.onchange = () => graphics.change(select.value as Setting)
-  main.querySelector<HTMLInputElement>('#reduce')!.onchange = (e) => {
-    reduced = (e.target as HTMLInputElement).checked
-    main.querySelector<HTMLElement>('#motion')!.hidden = !reduced
-  }
   main.querySelector<HTMLInputElement>('#music')!.onchange = (e) => setMusic((e.target as HTMLInputElement).checked)
   const vibration = main.querySelector<HTMLInputElement>('#haptics')
   if (vibration) vibration.onchange = () => setHaptics(vibration.checked)
@@ -108,7 +108,7 @@ export function menu(start: (role: Role) => void, error = false, graphics?: Grap
   })
   for (const role of ['runner', 'chaser'] as const) button('#' + role, () => start(role))
 }
-/** Speaker icon of the sound button: waves while music plays, a cross when it is off (CSS shows one). */
+/** Speaker icon of the sound button (music and effects): waves while sound is on, a cross when it is off (CSS shows one). */
 const speaker =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="cross" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>'
 /**
@@ -123,14 +123,15 @@ export function hud(bus: Bus, role: Role, send?: (action: Action) => void) {
   if (tips.length) markHints(localStorage, role)
   main.innerHTML = `<aside><div><b>${role === 'runner' ? s.runnerRole : s.chaserRole}</b>
     <b id="time"></b><b id="score"></b></div>
-    <div id="funds"></div>
+    <div id="funds"><span></span></div>
     <div><span>${role === 'runner' ? s.danger : s.close}</span><meter min="0" max="1"></meter>
-    <span id="gap"></span></div></aside><div id="sign"></div><output></output><small>${tips.length ? '' : help()}</small><div id="edge"></div>
+    <span id="gap"></span></div></aside><div id="sign"></div><div id="near" aria-hidden="true"></div><output></output><small>${tips.length ? '' : help()}</small>    <span id="gap"></span></div></aside><div id="sign"></div><div id="near" aria-hidden="true"></div><output></output><small>${tips.length ? '' : help()}</small><div id="edge"></div>
     <section id="duel" hidden><div id="duelbar"></div><strong id="duelsay"></strong>
     <div id="duelbuttons"><button type="button" data-a="L">${s.duel.block}</button><button type="button" data-a="R">${s.duel.strike}</button><button type="button" data-a="J">${s.duel.dodge}</button></div></section>
     ${tips.length ? `<div id="hint" role="status" class="swipe">${tips[0]}</div>` : ''}
     <button id="sound" type="button">${speaker}</button>`
   haptics(bus, role)
+  sfx(bus, role)
   const hint = main.querySelector<HTMLElement>('#hint')
   const hints = new Hints(tips.length)
   let shown = 0
@@ -148,7 +149,7 @@ export function hud(bus: Bus, role: Role, send?: (action: Action) => void) {
       hint.style.animation = ''
     }
   }
-  // Music on/off during a run: the same setting as the menu switch. It sits above the canvas, so a tap here never
+  // Sound (music and effects) on/off during a run: the same setting as the menu switch. It sits above the canvas, so a tap here never
   // reaches the swipe handler; it drops focus so keys keep steering.
   const sound = main.querySelector<HTMLButtonElement>('#sound')!
   const show = () => {
@@ -167,19 +168,74 @@ export function hud(bus: Bus, role: Role, send?: (action: Action) => void) {
   const time = main.querySelector('#time')!,
     score = main.querySelector('#score')!,
     gap = main.querySelector('#gap')!
-  const funds = main.querySelector('#funds')!
+  const funds = main.querySelector<HTMLElement>('#funds')!
+  const fundsText = funds.firstElementChild!
+  const near = main.querySelector<HTMLElement>('#near')!
+  const canvas = document.querySelector('canvas')
+  const calm = still()
+  run.bribes = run.near = 0
+  // Feedback (docs/feedback): Web Animations on a few DOM nodes, no layout reads; each animation ends by itself.
+  const pops: HTMLElement[] = []
+  const row = new Row(),
+    streak = new Streak()
+  let wallet = -1,
+    hit = false,
+    actedAt = -Infinity
+  const pop = (amount: number) => {
+    const node = pops.pop() ?? document.createElement('b')
+    node.className = 'pop'
+    node.textContent = '+' + s.currency + amount
+    funds.append(node)
+    const k = popScale(row.next(performance.now()))
+    const from = `scale(${k})`
+    node
+      .animate(
+        calm
+          ? [{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }]
+          : [{ transform: `translateY(4px) ${from}`, opacity: 0.4 }, { transform: `translateY(-4px) ${from}`, opacity: 1, offset: 0.2 }, { transform: `translateY(-14px) ${from}`, opacity: 0 }],
+        { duration: 750, easing: 'ease-out' },
+      )
+      .finished.then(
+        () => {
+          node.remove()
+          if (pops.length < 3) pops.push(node)
+        },
+        () => node.remove(),
+      )
+  }
   const note = main.querySelector('output')!
   const panel = main.querySelector('aside')!
   // Red screen edge: flashes on a hit and, for the runner, grows as the unseen chaser closes in.
   const edge = main.querySelector<HTMLElement>('#edge')!
   let until = 0,
     tick = 0,
-    taken = 0
+    taken = 0,
+    bribed = 0
   function notify(message: string) {
     note.textContent = message
     until = tick + 90
   }
-  bus.on('bribe', (amount) => notify(s.paid + s.sep + s.currency + amount))
+  // The notice waits for the same tick's HUD update, which carries the doubled price of the next bribe.
+  bus.on('bribe', (amount) => {
+    bribed = amount
+    run.bribes++
+    // The money leaving (runner) or arriving (chaser) flashes the wallet readout.
+    funds.animate([{ background: role === 'runner' ? '#ff4553' : '#22a84a' }, { background: '#ff455300' }], { duration: 600, easing: 'ease-out' })
+  })
+  // This role's near miss: a short label at the left, x2, x3 while they keep coming within 4 s.
+  bus.on('nearMiss', (who) => {
+    // Only a late dodge is a close call: the simulation reports every pass beside an obstacle as a near miss.
+    if (who !== role || !closeCall(tick, actedAt)) return
+    run.near++
+    const n = streak.hit(tick)
+    near.textContent = s.closeCall + (n > 1 ? ' x' + n : '')
+    near.animate(
+      calm
+        ? [{ opacity: 1 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }]
+        : [{ transform: 'scale(1.35)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }],
+      { duration: 1100, easing: 'ease-out', fill: 'forwards' },
+    )
+  })
   // The same event reads differently by role: help for the runner, an obstacle for the chaser.
   bus.on('help', (grandma) =>
     notify(role === 'runner' ? (grandma ? s.grandma : s.woman) : grandma ? s.grandmaBlocks : s.womanBlocks),
@@ -212,6 +268,8 @@ export function hud(bus: Bus, role: Role, send?: (action: Action) => void) {
       .join(':')
     score.textContent = Math.floor(e.metres) + s.m
     tick = e.tick
+    if (bribed) notify(paid(lang, bribed, e.price))
+    bribed = 0
     if (hint) showHint(hints.at(tick))
     if (tick > until) note.textContent = ''
     panel.classList.toggle('hit', e.hit)
@@ -219,7 +277,19 @@ export function hud(bus: Bus, role: Role, send?: (action: Action) => void) {
     const near = role === 'runner' ? Math.max(0, Math.min(1, (c.lead * 0.8 - e.gap) / (c.lead * 0.6))) : 0
     edge.style.opacity = e.hit ? '' : (near * 0.85).toFixed(2)
     taken = e.taken
-    funds.textContent = money(lang, role, e)
+    fundsText.textContent = money(lang, role, e)
+    // Start of a hit: a short decaying kick of the 3D view (a CSS transform on the canvas, not the camera).
+    if (e.hit && !hit && canvas && !calm)
+      canvas.animate(
+        [{ transform: 'none' }, { transform: 'translate(-6px,4px)' }, { transform: 'translate(4px,-3px)' }, { transform: 'translate(-2px,1px)' }, { transform: 'none' }],
+        { duration: 160, easing: 'ease-out' },
+      )
+    hit = e.hit
+    // Cash taken: the runner's wallet grew without a bribe.
+    if (role === 'runner' && wallet >= 0 && e.wallet > wallet) pop(e.wallet - wallet)
+    wallet = e.wallet
+    // Green only while a catch is covered: the runner's wallet holds the current bribe.
+    funds.classList.toggle('short', role === 'runner' && e.wallet < e.price)
     meter.value = 1 - Math.min(1, e.gap / (c.lead * 1.5))
     gap.textContent = e.gap.toFixed(1) + s.m
   })
@@ -230,6 +300,7 @@ export function hud(bus: Bus, role: Role, send?: (action: Action) => void) {
     showHint(-1)
   })
   return () => {
+    actedAt = tick
     if (!hint) return
     hints.acted()
     showHint(hints.at(tick))
@@ -247,12 +318,23 @@ export function result(
   back: () => void,
   still = '',
   taken = 0,
+  price = 0,
+  ticks = 0,
 ) {
   const s = strings[lang]
-  const end = outcome(lang, role, winner, taken)
+  const end = outcome(lang, role, winner, taken, price ? { wallet, price } : undefined)
+  // Personal best per role: only a saved run counts (a debug stage start or a failed save is not a record).
+  const best = saved ? recordBest(localStorage, role, metres) : { best: readBest(localStorage, role), beaten: false }
+  const mark = best.beaten
+    ? `<mark class="best">${s.newBest}!</mark>`
+    : best.best
+      ? `<span class="best">${s.best} ${best.best} ${s.m}</span>`
+      : ''
+  const cell = (value: string | number, label: string) => `<div><b>${value}</b>${label}</div>`
   main.innerHTML = `<article><strong>${s.chain} ${depth}</strong>
     <h2>${end.title}</h2><p>${end.line}</p>
-    <b class="metres">${Math.floor(metres)} ${s.m}</b><p>${role === 'runner' ? `${s.wallet} ${s.currency}${wallet}` : `${s.taken} ${s.currency}${taken}`}</p>
+    <b class="metres">${Math.floor(metres)} ${s.m}</b>${mark}<p>${role === 'runner' ? `${s.wallet} ${s.currency}${wallet}` : `${s.taken} ${s.currency}${taken}`}</p>
+    <div class="stats">${cell(clock(ticks, c.hz), s.time)}${cell(run.bribes, role === 'runner' ? s.bribesPaid : s.bribesTaken)}${cell(run.near, s.nearMisses)}</div>
     <div class="buttons"><button id="retry">${s.retry}</button>
     <button id="back">${s.menu}</button></div><p>${saved ? s.saved : s.error}</p></article>`
   const article = main.querySelector('article')!

@@ -33,14 +33,14 @@ Chase clock: the runner stands still, the chaser keeps moving at full speed. Wit
 
 b + i. `duel.ts` is a pure module; `step()` runs it for the runner while `state.duel` exists and applies the result (win: one bundle and 1 s immunity from being caught; lose: one bribe at the current price, never more than the wallet, and a 1 s stagger). Duel answers are the existing actions, so recordings stay inputs-only and the packed wire format is unchanged; a chaser replay is the same `step()` fed with the recorded runner inputs.
 
-Versioning (a deliberate deviation from the first brief, which asked to bump `courseRevision`): brawlers do not touch `generate()` (the old straight course); they live in a new frozen route set `city-7` (rules 7). Courses are versioned by set in this repo, so city-1..6 stay bit-identical and their stored recordings keep replaying, while a recording with duel inputs is version 4 and exists only on a rules 7 set (`validate()` rejects any other pairing). Bumping `courseRevision` would have invalidated every stored city-1..6 recording and every frozen fixture for no gain. New runs use city-7 only on the preview address (`?fight`); `current` stays `city-6` until the owner releases it.
+Versioning (a deliberate deviation from the first brief, which asked to bump `courseRevision`): brawlers do not touch `generate()` (the old straight course); they live in a new frozen route set `city-9` (rules 9). Courses are versioned by set in this repo, so city-1..8 stay bit-identical and their stored recordings keep replaying, while a recording with duel inputs is version 4 and exists only on a rules 9 set (`validate()` rejects any other pairing). Bumping `courseRevision` would have invalidated every stored city-1..8 recording and every frozen fixture for no gain. New runs use city-9 only on the preview address (`?fight`); `current` stays `city-8` until the owner releases it.
 
 ## Rejected
 
 - a: couples duel rules to `advance` and changes the shape of every actor.
 - c: a second clock; replay would need to stitch two streams.
 - ii: changes the packed encoding of all recordings.
-- Bumping `courseRevision`: invalidates frozen city-1..6 fixtures and stored chains for no benefit (see above).
+- Bumping `courseRevision`: invalidates frozen city-1..8 fixtures and stored chains for no benefit (see above).
 
 ## Not decided here (owner)
 

@@ -29,9 +29,13 @@ let wanted: MusicUse = 'menu'
 let piece: Piece | undefined
 const gestures = ['pointerup', 'touchend', 'keydown', 'click'] as const
 
-/** True when music is switched on. */
+/** True when sound (music and effects) is switched on. */
 export function musicOn() {
   return on
+}
+/** The one audio context, once a tap has opened it with sound on (the effects in sfx.ts share it). */
+export function audioContext() {
+  return ctx
 }
 /** Switch music on or off and remember the choice. Called from a tap, so it may also unlock audio. */
 export function setMusic(next: boolean) {

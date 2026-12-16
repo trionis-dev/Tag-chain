@@ -14,7 +14,7 @@
 - [ ] dev server starts
 - [ ] tests pass
 - [ ] runner and chaser playable on first launch
-- [ ] slow-motion 360 effect on all three triggers, cooldown respected
+- [ ] camera follows from behind for the whole run (no orbit, no slow motion)
 - [ ] extension guides in game/README.md work as written
 
 ## Assumptions made by the generator

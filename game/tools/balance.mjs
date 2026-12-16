@@ -8,6 +8,14 @@ const vite = await createServer({
   appType: 'custom',
 })
 try {
+  // `--curve [set]`: the run curve by minute up to the 30-minute cap (load per role, survival, cash), then exit.
+  const curveAt = process.argv.indexOf('--curve')
+  if (curveAt >= 0) {
+    const { current } = await vite.ssrLoadModule('/src/routes.ts')
+    const arg = process.argv[curveAt + 1]
+    await runCurve(vite, arg && !arg.startsWith('-') ? arg : current)
+    process.exit(0)
+  }
   // `--roles [set ...]`: only the role balance (what slows each role, per 1,000 m), then exit.
   const roles = process.argv.indexOf('--roles')
   if (roles >= 0) {
@@ -110,7 +118,8 @@ try {
         throw Error('boundary ' + seed)
       for (const row of s.items) {
         if (row.obstacle.kind === 'cash') {
-          if (row.z - last < 132) throw Error('cash spacing')
+          // Rules 7 adds bundles on half slots (66 m after a regular slot).
+          if (row.z - last < (route.rules >= 7 ? 66 : 132)) throw Error('cash spacing')
           last = row.z
           if (row.z <= c.lead + 40 * 11) cash += c.bundle
         }
@@ -237,4 +246,278 @@ async function roleBalance(vite, set) {
     }
   }
   return out
+}
+
+/**
+ * Run curve of a route set by run-minute, up to the 30-minute cap. Deterministic for a given set (fixed seeds, no
+ * clock, no Math.random). Two passes with the repo's bots at two skills: skilled skips 6 % of rows, casual 20 %
+ * (seeded per row, as in `roleBalance`).
+ * - Load pass (catches off: the runner is immune all run, so every run lasts 30 minutes): both roles steer at the
+ *   same skill. Per minute and role: blocking encounters met by kind (standing in a lane when the role passes
+ *   them), stairs slowdown in seconds, hits, lane changes the bot asked for; for the runner also cash offered
+ *   (every bundle passed, any lane), cash collected and the section-type mix.
+ * - Survival pass (catches and bribes on): matched skill (both bots skip the same share of rows), and each role at
+ *   a skill against the repo's autopilot opponent (what a recording turns into once its inputs end). The runner
+ *   bot steers; the chaser bot is the autopilot chaser (dodge, then the runner's lane) that skips rows like the
+ *   runner, since a chaser that only dodges passes the runner in another lane. Share still running per minute,
+ *   bribe price reached, run length.
+ */
+async function runCurve(vite, set) {
+  const { Route, length, sample, edgeAt, sets } = await vite.ssrLoadModule('/src/routes.ts')
+  const { initial, step, blocks } = await vite.ssrLoadModule('/src/simulation.ts')
+  const { steer, autopilot } = await vite.ssrLoadModule('/src/bot.ts')
+  const { pose } = await vite.ssrLoadModule('/src/world.ts')
+  const { config: c, capTicks } = await vite.ssrLoadModule('/src/config.ts')
+  // `--wallet N`: the runner starts with N dollars carried from earlier runs (wallets persist); default 0.
+  const w = process.argv.indexOf('--wallet')
+  const wallet = w >= 0 ? Number(process.argv[w + 1]) || 0 : 0
+  // `--quick`: 40 seeds, only the runner against the autopilot chaser at four skip shares, no load pass (for tuning).
+  // `--chaser`: 200 seeds, only the chaser bots against the autopilot runner, no load pass (for tuning, under a minute).
+  const chaserOnly = process.argv.includes('--chaser')
+  const quick = process.argv.includes('--quick') || chaserOnly
+  // Rules 8: the autopilot runner starts with the scripted runner recordings' wallet (what a chaser meets on first launch).
+  const { scriptedWallet } = await vite.ssrLoadModule('/src/recordings.ts')
+  const pilotWallet = (sets.get(set).rules ?? 1) >= 8 ? scriptedWallet : wallet
+  // `--try <json>`: tuning only; merged into the set's registered data (for example a pressure or edge) for this run.
+  const tried = process.argv.indexOf('--try')
+  if (tried >= 0) Object.assign(sets.get(set), JSON.parse(process.argv[tried + 1]))
+  const loadSeeds = 40,
+    runSeeds = quick && !chaserOnly ? 40 : 200,
+    minutes = Math.round(capTicks / (60 * c.hz)),
+    perMin = 60 * c.hz
+  // Mirrors the stairs rule in simulation.ts `advance` (0.55 of speed over 8 m at each end).
+  const stairsFactor = 0.55,
+    stairsSpan = 8
+  const skills = { skilled: 0.06, casual: 0.2 }
+  const kinds = ['officer', 'van', 'pedestrian', 'car', 'parked']
+  const kindOf = (item) =>
+    item.from ? 'van' : item.vehicle ? 'car' : item.against ? 'pedestrian' : item.obstacle.id === 'car' ? 'parked' : 'officer'
+  const t0 = performance.now()
+  const roles = ['runner', 'chaser']
+  const salt = { runner: 42, chaser: 43 }
+  const skipper = (route, seed, miss) => (a, role) => {
+    const row = route.ahead(a.z, a.lastZ)
+    return row && sample(seed, Math.floor(row.z), salt[role]) < miss
+  }
+  const onStairs = (route, z) => {
+    const type = route.typeAt(Math.max(0, Math.floor(z / length)))
+    if (!(route.rules >= 6 ? type.stairs : type.id === 'underpass')) return false
+    const local = z % length
+    return local < stairsSpan || local > length - stairsSpan
+  }
+  /** What the actor passed this tick: the row it consumed, if any. */
+  const passed = (route, before, after) => (after.lastZ !== before.lastZ ? route.ahead(before.z, before.lastZ) : undefined)
+
+  // Load pass.
+  const load = {}
+  const mixBands = {}
+  for (const [skill, miss] of quick ? [] : Object.entries(skills)) {
+    const zero = () => Array.from({ length: minutes }, () => Object.fromEntries([...kinds, 'stairs', 'hits', 'lanes'].map((k) => [k, 0])))
+    const acc = { runner: zero(), chaser: zero(), offered: new Array(minutes).fill(0), collected: new Array(minutes).fill(0) }
+    const bands = Array.from({ length: Math.ceil(minutes / 5) }, () => ({}))
+    // Rules 7: blocking met and ticks spent per stage of the section (by role).
+    const nStages = new Route(0, set).stages?.length ?? 0
+    acc.stage = { runner: { ticks: new Array(nStages).fill(0), met: new Array(nStages).fill(0) }, chaser: { ticks: new Array(nStages).fill(0), met: new Array(nStages).fill(0) } }
+    for (let seed = 0; seed < loadSeeds; seed++) {
+      const route = new Route(seed, set)
+      const skip = skipper(route, seed, miss)
+      let s = initial()
+      let got = 0
+      while (!s.result) {
+        const m = Math.floor(s.tick / perMin)
+        const inputs = {}
+        for (const role of roles) {
+          inputs[role] = skip(s[role], role) ? [] : steer(s[role], role, route, s.tick + 1)
+          acc[role][m].lanes += inputs[role].length
+          if (onStairs(route, s[role].z)) acc[role][m].stairs += (1 - stairsFactor) / c.hz
+          const at = route.stageAt?.(Math.max(0, Math.floor(s[role].z / length)))
+          if (at) acc.stage[role].ticks[at.k]++
+        }
+        if (skill === 'skilled') {
+          const id = route.typeAt(Math.max(0, Math.floor(s.runner.z / length))).id
+          const band = bands[Math.floor(m / 5)]
+          band[id] = (band[id] ?? 0) + 1
+        }
+        const before = s
+        s = step({ ...s, immuneUntil: Infinity }, route, inputs).state
+        for (const role of roles) {
+          const a = s[role]
+          if (a.hit === c.hitTicks) acc[role][m].hits++
+          const item = passed(route, before[role], a)
+          if (!item) continue
+          if (item.obstacle.kind === 'cash') {
+            if (role === 'runner') acc.offered[m] += c.bundle
+            continue
+          }
+          if (!blocks(item, role, route.rules)) continue
+          const p = pose(item, s.tick)
+          if (p.open || Math.abs(p.lane) > 1) continue
+          acc[role][m][kindOf(item)]++
+          const at = route.stageAt?.(Math.max(0, Math.floor(item.z / length)))
+          if (at) acc.stage[role].met[at.k]++
+        }
+        acc.collected[m] += s.runner.wallet - got
+        got = s.runner.wallet
+      }
+    }
+    load[skill] = acc
+    if (skill === 'skilled') mixBands.skilled = bands
+  }
+
+  // Survival pass.
+  const pilots = {
+    'runner expert0 v autopilot': { miss: 0, runner: 'bot', chaser: 'pilot' },
+    'runner expert2 v autopilot': { miss: 0.02, runner: 'bot', chaser: 'pilot' },
+    'runner skilled v autopilot': { miss: 0.06, runner: 'bot', chaser: 'pilot' },
+    'runner casual v autopilot': { miss: 0.2, runner: 'bot', chaser: 'pilot' },
+  }
+  const chasers = {
+    'chaser skilled v autopilot': { miss: 0.06, runner: 'pilot', chaser: 'bot' },
+    'chaser casual v autopilot': { miss: 0.2, runner: 'pilot', chaser: 'bot' },
+  }
+  const configs = chaserOnly ? chasers : quick ? pilots : {
+    'runner expert0 v autopilot': pilots['runner expert0 v autopilot'],
+    'runner expert2 v autopilot': pilots['runner expert2 v autopilot'],
+    'both skilled': { miss: 0.06, runner: 'bot', chaser: 'bot' },
+    'both casual': { miss: 0.2, runner: 'bot', chaser: 'bot' },
+    'runner skilled v autopilot': { miss: 0.06, runner: 'bot', chaser: 'pilot' },
+    'runner casual v autopilot': { miss: 0.2, runner: 'bot', chaser: 'pilot' },
+    ...chasers,
+  }
+  const survival = {}
+  for (const [name, cfg] of Object.entries(configs)) {
+    const alive = new Array(minutes).fill(0),
+      price = Array.from({ length: minutes }, () => []),
+      bribes = new Array(minutes).fill(0),
+      lengths = [],
+      perRun = []
+    let paid = 0,
+      taken = 0
+    let full = 0,
+      passed30 = 0
+    for (let seed = 0; seed < runSeeds; seed++) {
+      const route = new Route(seed, set)
+      const skip = skipper(route, seed, cfg.miss)
+      let s = initial(cfg.runner === 'pilot' ? pilotWallet : wallet)
+      const paid0 = paid
+      while (!s.result) {
+        const inputs = {}
+        for (const role of roles)
+          inputs[role] =
+            cfg[role] === 'pilot'
+              ? autopilot(s, role, route)
+              : skip(s[role], role)
+                ? []
+                : role === 'chaser'
+                  ? autopilot(s, role, route) // a chaser at a skill: dodges and moves towards the runner's lane
+                  : steer(s[role], role, route, s.tick + 1)
+        const before = s.price
+        s = step(s, route, inputs).state
+        if (s.price !== before) {
+          bribes[Math.floor((s.tick - 1) / perMin)]++
+          paid++
+        }
+        if (s.tick % perMin === 0 && !s.result) {
+          alive[s.tick / perMin - 1]++
+          price[s.tick / perMin - 1].push(s.price)
+        }
+      }
+      if (s.result === 'runner') {
+        if (s.chaser.z > s.runner.z) passed30++
+        full++
+        alive[minutes - 1]++
+        price[minutes - 1].push(s.price)
+      }
+      lengths.push(s.tick / perMin)
+      perRun.push(paid - paid0)
+      taken += s.chaser.taken
+    }
+    perRun.sort((a, b) => a - b)
+    lengths.sort((a, b) => a - b)
+    const q = (p) => +lengths[Math.min(lengths.length - 1, Math.floor(p * lengths.length))].toFixed(2)
+    survival[name] = {
+      alive,
+      price: price.map((l) => (l.length ? l.sort((a, b) => a - b)[l.length >> 1] : null)),
+      bribes,
+      summary: { p10: q(0.1), median: q(0.5), p90: q(0.9), reach30: +(full / runSeeds).toFixed(3), clean30: +((full - passed30) / runSeeds).toFixed(3), passed30, bribes: +(paid / runSeeds).toFixed(2), bribesMedian: perRun[perRun.length >> 1], noBribe: +(perRun.filter((b) => !b).length / runSeeds).toFixed(3), taken: Math.round(taken / runSeeds) },
+    }
+  }
+
+  // Print.
+  const piloted = Object.values(configs).some((cfg) => cfg.runner === 'pilot')
+  const pad = (v, w = 6) => String(v).padStart(w)
+  const f1 = (v) => (v / loadSeeds).toFixed(1)
+  const blocking = (row) => kinds.reduce((a, k) => a + row[k], 0)
+  console.log(
+    `curve ${set}: ` + (quick ? 'quick, no load pass, ' : `load pass ${loadSeeds} seeds x ${minutes} min (catches off), `) +
+      `survival pass ${runSeeds} seeds (catches on, runner starts with $${wallet}` +
+      (piloted ? `, the autopilot runner with $${pilotWallet})` : ')') + (tried >= 0 ? ', tried ' + process.argv[tried + 1] : ''),
+  )
+  console.log('Bot numbers, not a person. Per run and minute; stairs = seconds lost on stairs; lanes = lane changes the bot asked for.')
+  for (const skill of quick ? [] : Object.keys(skills)) {
+    const acc = load[skill]
+    console.log(`\nLoad, ${skill} (both roles skip ${skills[skill] * 100} % of rows)`)
+    console.log(
+      'min |' + ' runner: off   van   ped   car  park  stair  hits lanes |' + ' chaser: off   van   ped   car  park  stair  hits lanes | R/C block | cash offered  got',
+    )
+    for (let m = 0; m < minutes; m++) {
+      const cols = (r) =>
+        kinds.map((k) => pad(f1(r[k]), 5)).join(' ') + ' ' + pad((r.stairs / loadSeeds).toFixed(2), 6) + ' ' + pad(f1(r.hits), 5) + ' ' + pad(f1(r.lanes), 5)
+      const R = acc.runner[m],
+        C = acc.chaser[m]
+      const ratio = blocking(C) ? (blocking(R) / blocking(C)).toFixed(2) : '-'
+      console.log(
+        `${pad(m + 1, 3)} |        ${cols(R)} |        ${cols(C)} | ${pad(ratio, 9)} | ${pad('$' + Math.round(acc.offered[m] / loadSeeds), 12)} ${pad('$' + Math.round(acc.collected[m] / loadSeeds), 5)}`,
+      )
+    }
+    const sum = (role) => acc[role].reduce((a, r) => a + blocking(r), 0) / loadSeeds / minutes
+    console.log(`mean blocking per minute: runner ${sum('runner').toFixed(1)}, chaser ${sum('chaser').toFixed(1)}, ratio ${(sum('runner') / sum('chaser')).toFixed(2)}`)
+  }
+  if (!quick) {
+    console.log('\nSection mix of the runner by 5-minute band (share of ticks, skilled load pass)')
+    const types = [...new Set(mixBands.skilled.flatMap((b) => Object.keys(b)))]
+    console.log('band   | ' + types.map((t) => pad(t, 14)).join(' '))
+    mixBands.skilled.forEach((b, i) => {
+      const total = Object.values(b).reduce((a, v) => a + v, 0)
+      console.log(`${pad(i * 5 + 1, 2)}-${String(i * 5 + 5).padEnd(3)} | ` + types.map((t) => pad((((b[t] ?? 0) / total) * 100).toFixed(1) + '%', 14)).join(' '))
+    })
+  }
+  const route0 = new Route(0, set)
+  if (route0.stages && !quick) {
+    console.log('\nStages (skilled load pass): blocking met per minute spent in the stage\'s sections, chaser edge at the stage\'s start minute')
+    console.log('stage | sections | runner | chaser | ratio | edge m/s')
+    route0.stages.forEach((st, k) => {
+      const rate = (role) => {
+        const a = load.skilled.stage[role]
+        return a.ticks[k] ? (a.met[k] * perMin) / a.ticks[k] : 0
+      }
+      const r = rate('runner'),
+        ch = rate('chaser')
+      const startMin = st.from / ((c.speed.runner * 60) / length)
+      console.log(`${pad(k + 1, 5)} | ${pad(st.from + '+', 8)} | ${pad(r.toFixed(1))} | ${pad(ch.toFixed(1))} | ${pad((r / ch).toFixed(2))} | ${pad(edgeAt(route0.edge, Math.round(startMin * perMin)))}`)
+    })
+  }
+  const names = Object.keys(configs)
+  console.log(`\nSurvival: share of ${runSeeds} runs still running at the end of each minute (runner free); price = median bribe price among them`)
+  console.log('min | ' + names.map((n) => pad(n, 27)).join(' '))
+  for (let m = 0; m < minutes; m++)
+    console.log(
+      `${pad(m + 1, 3)} | ` +
+        names
+          .map((n) => {
+            const sv = survival[n]
+            return pad(`${((sv.alive[m] / runSeeds) * 100).toFixed(1)}% $${sv.price[m] ?? '-'} b${sv.bribes[m]}`, 27)
+          })
+          .join(' '),
+    )
+  console.log('\nRun length in minutes (p10 / median / p90) and share reaching 30 minutes')
+  for (const n of names) {
+    const { p10, median, p90, reach30, clean30, passed30, bribes, bribesMedian, noBribe, taken } = survival[n].summary
+    console.log(
+      `${n.padEnd(28)} ${pad(p10)} / ${pad(median)} / ${pad(p90)}   reach 30: ${(reach30 * 100).toFixed(1)} %, clean ${(clean30 * 100).toFixed(1)} %, bribes per run ${bribes}` +
+        (passed30 ? ` (${passed30} runs end with the chaser ahead in another lane)` : '') +
+        (configs[n].runner === 'pilot' ? `, median ${bribesMedian}, none ${(noBribe * 100).toFixed(1)} %, taken $${taken} per run; caught before 30: ${((1 - reach30) * 100).toFixed(1)} %` : ''),
+    )
+  }
+  console.log(`\n(${((performance.now() - t0) / 1000).toFixed(0)} s)`)
 }

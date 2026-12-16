@@ -57,8 +57,8 @@ it('city-6 routes and bot matches are deterministic: digest of the preview conte
   expect(digest('city-6')).toBe('61e64e85')
 }, 60000)
 
-it('city-6 is the current set: city-5 law plus rules 6', () => {
-  expect(current).toBe('city-6')
+it('city-6 is city-5 law plus rules 6; new runs moved on to city-8 (phase 2 curve in city-7, metro in city-8)', () => {
+  expect(current).toBe('city-8')
   // The city-5 weights plus the three underground variants, crossing 4 (city-6 content step).
   expect(sets.get('city-6')).toMatchObject({ rules: 6, ambush: 0.3, granny: 0.6, weights: { ...sets.get('city-5').weights, crossing: 4, ...undergroundWeights } })
   expect(sets.get('city-5')).toMatchObject({ rules: 5, granny: 0.34 })

@@ -64,6 +64,8 @@ export function skyDome(sky: (y: number) => T.Color) {
   const mesh = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false, depthWrite: false }))
   mesh.renderOrder = -2
   mesh.frustumCulled = false
+  // Tinted by the time of day (render.ts).
+  mesh.name = 'sky'
   return mesh
 }
 /** Matte-painting skyline: a far layer, the city layer and a cloud strip at both ends of the street, in one draw call. */
@@ -91,5 +93,6 @@ export function skyline(map: T.Texture) {
   )
   mesh.renderOrder = -1
   mesh.frustumCulled = false
+  mesh.name = 'sky'
   return mesh
 }

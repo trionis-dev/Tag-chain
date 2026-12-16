@@ -4,7 +4,7 @@ import { courseRevision, pose } from './world'
 import { steer, autopilot } from './bot'
 import { config as c, capTicks } from './config'
 import { content, defaults, home } from './content'
-import { advance, actor, course, type initial } from './simulation'
+import { advance, actor, course, initial } from './simulation'
 import type { Action, Role, RunRecording, Slot } from './types'
 /** Add a version branch converting older fields before returning the current shape. */
 export function migrate(recording: RunRecording): RunRecording {
@@ -44,8 +44,8 @@ export function validate(data: unknown): RunRecording {
     typeof r.meta?.depth === 'number'
   if (!ok) throw Error('recording')
   // Version 4 holds duel answers among its inputs (L block, R strike, J or S dodge) and exists only on sets with
-  // duels (rules 7); those sets take no other version.
-  if (r.v >= 3 && (r.v === 4) !== ((sets.get(r.setId ?? '').rules ?? 1) >= 7)) throw Error('rules')
+  // duels (rules 9); those sets take no other version.
+  if (r.v >= 3 && (r.v === 4) !== ((sets.get(r.setId ?? '').rules ?? 1) >= 9)) throw Error('rules')
   return r
 }
 /** Resolve the author's city and equipment before starting the clock. */
@@ -62,8 +62,8 @@ export function load(recording: RunRecording) {
 /** Start the next link on the same deterministic course. */
 export function create(role: Role, opponent?: RunRecording, seed = 1): RunRecording {
   return {
-    // Version 4 marks a set with duels (rules 7): its inputs include duel answers.
-    v: sets.get(opponent?.setId ?? current).rules! >= 7 ? 4 : 3,
+    // Version 4 marks a set with duels (rules 9): its inputs include duel answers.
+    v: sets.get(opponent?.setId ?? current).rules! >= 9 ? 4 : 3,
     setId: opponent?.setId ?? current,
     course: courseRevision,
     startWallet: 0,
@@ -96,6 +96,11 @@ export function opponent(recording: RunRecording, route: Route) {
   return (state: ReturnType<typeof initial>) =>
     state.tick < recording.durationTicks ? read(state.tick) : autopilot(state, recording.role, route)
 }
+/**
+ * Rules 8: start wallet of the scripted runner recordings (data of the scripted recordings, docs/phase2/decision.md,
+ * step 5), so that a chaser's first touch is a bribe and the chase goes on at the doubled price.
+ */
+export const scriptedWallet = 1000
 function scripted(role: Role, seed: number, legacy = false) {
   const r = create(role, undefined, seed)
   r.durationTicks = legacy ? 2400 : role === 'chaser' ? capTicks : 3600 + seed * 12
@@ -107,9 +112,20 @@ function scripted(role: Role, seed: number, legacy = false) {
   const items = legacy ? course(seed) : new Route(seed, current)
   const a = actor(role === 'runner' ? c.lead : 0)
   if (seed === 27) r.startWallet = c.bribe
+  // Rules 8: the scripted runner is the autopilot runner from the first tick (his inputs are the autopilot's), so a
+  // chaser on first launch meets the same runner before and after the recording ends, with a start wallet.
+  const pilot = items instanceof Route && items.rules >= 8 && role === 'runner'
+  if (pilot) r.startWallet = Math.max(r.startWallet, scriptedWallet)
   for (let tick = 0; tick < r.durationTicks; tick++) {
     if (items instanceof Route) {
       items.focus(a.z)
+      // The skip below moves without the stairs slowdown; the autopilot's inputs must match the replay tick by tick.
+      if (pilot) {
+        const actions = autopilot({ ...initial(), runner: a, tick }, 'runner', items)
+        for (const action of actions) r.inputs.push([tick, action])
+        advance(a, role, actions, items, () => {}, tick + 1)
+        continue
+      }
       const row = items.ahead(a.z, a.lastZ)
       if (row && row.z - a.z > c.botLead + 1) {
         const speed = (role === 'runner' ? c.speed.runner : c.route.chaseSpeed) / c.hz
@@ -140,8 +156,12 @@ function scripted(role: Role, seed: number, legacy = false) {
 }
 /** The five scripted recordings that make the game playable with an empty store. Any store can fall back to them. */
 export function scriptedRecordings(legacy = false) {
-  return [3, 56, 5, 27, 8].map((seed, i) => scripted(i % 2 ? 'runner' : 'chaser', seed, legacy))
+  // Deterministic, so made once per kind; callers get their own copies.
+  let made = madeRecordings.get(legacy)
+  if (!made) madeRecordings.set(legacy, (made = [3, 56, 5, 27, 8].map((seed, i) => scripted(i % 2 ? 'runner' : 'chaser', seed, legacy))))
+  return structuredClone(made)
 }
+const madeRecordings = new Map<boolean, RunRecording[]>()
 /** Asynchronous boundary shared by local and remote stores. */
 export interface RecordingStore {
   save(recording: RunRecording): Promise<void>

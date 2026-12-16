@@ -106,3 +106,18 @@ Standard MIDI Files played by the built-in Web Audio synth (`src/audio/synth.ts`
 The CC0 files are unchanged originals; the two public-domain piano pieces are cut from their originals with `docs/music/cut-midi.mjs` (notes, program changes, tempo, time and key signatures kept; controllers and text dropped; SHA-256 of the cut files: Grieg `cdb9dd65003ec32c53291b65023d4243da4886cb5f967127cf3f276f3fa61560`, Mozart `25142d66573402119cccc83d8633d194bdc756b29acf86ae91e66b80523cdf70`). Full evidence for the originals (page URLs, quoted licence text, SHA-256) is in `assets-src/music/README.md`. These pieces are third-party works under CC0 or public domain, not project Creative Material. Not shipped yet: `game-over.mid` and `grieg-larvikspolka.mid` from `assets-src/music/`.
 
 To add a piece: put the `.mid` (format 0 or 1; CC0 or another licence the owner accepted) in `src/audio/music/`, register it in `src/content.ts` with an id, its uses and `new URL('./audio/music/<name>.mid', import.meta.url).href`, add a row here with its source URL, author and licence, then run `npm test`, `npm run build` and `npm run budget`. Several pieces for one use take turns. A piece loops at its end of track, so it should end on a bar line; a long piece can be cut to the part it needs and given `loop: { start, end }` (seconds on its own timeline, see `Piece` in `src/registry.ts`): it plays once from 0, then repeats from `start`, and notes still sounding at `end` stop there.
+
+## Home screen install (`public/`)
+
+Copied unchanged to the site root next to `index.html` (fixed names, so `manifest.webmanifest` and `index.html` can name them with relative URLs; see `docs/install/README.md`). Format: PNG, not WebP or AVIF, because iOS reads `apple-touch-icon` only as PNG and PNG is the icon format every install path accepts; the images are outside `assets/`, so the texture budgets do not count them (the whole-site size does). Motif: two interlocked chain links, yellow `#ffdc2f` in front of pale blue `#d0ddff`, with three yellow speed streaks, on navy `#122145`. No brand, logo, emblem or third-party art.
+
+| File | Pixels | Bytes | Source | Content |
+|---|---:|---:|---|---|
+| `manifest.webmanifest` | — | 655 | hand-written | Web app manifest: name, standalone with fullscreen preferred, portrait, colours, relative `start_url`, `scope`, `id`, icons |
+| `icon-192.png` | 192 | 3,653 | P: `tools/make-icons.mjs` | Rounded navy tile on transparent, motif at 80 % |
+| `icon-512.png` | 512 | 12,332 | P: `tools/make-icons.mjs` | As `icon-192.png` |
+| `icon-maskable-512.png` | 512 | 8,321 | P: `tools/make-icons.mjs` | Full-bleed navy, motif at 62 %, inside the 80 % safe circle (purpose `maskable`) |
+| `apple-touch-icon.png` | 180 | 2,715 | P: `tools/make-icons.mjs` | Opaque full-bleed navy (iOS rounds the corners), motif at 74 % |
+| `favicon-48.png` | 48 | 1,014 | P: `tools/make-icons.mjs` | Browser tab icon, motif at 86 % |
+
+P: procedural, drawn from an SVG written in `tools/make-icons.mjs` and rendered with sharp (`node tools/make-icons.mjs`); no metadata is written. Licence: same as this repository (original work). Together 28,690 bytes.

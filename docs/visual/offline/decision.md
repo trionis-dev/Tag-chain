@@ -7,8 +7,9 @@ loading screen on the second visit does not wait for downloads. Main risk: the o
 ## What the build ships (checked in `dist/` after `npm run build`)
 
 Every file the game loads is a Vite content-hashed file under `assets/` (`<name>-<8 character hash>.<ext>`, `assetsInlineLimit: 0`,
-textures, character meshes and music all imported with `?url`). There is no `public/` folder. The only unhashed files are
-`index.html`, `.vite/manifest.json` (never fetched) and the new `sw.js`. Medium visit: 37 cached files; lite: 6 (below).
+textures, character meshes and music all imported with `?url`). The only unhashed files are
+`index.html`, `.vite/manifest.json` (never fetched), the new `sw.js` and, since the install step, the web app manifest and
+icons copied from `public/` (fixed names, so the manifest can name them; network first like any unhashed file). Medium visit: 37 cached files; lite: 6 (below).
 
 ## Options
 
@@ -36,7 +37,7 @@ Caching rule per class (`src/offline.ts` `classify`, worker `src/sw/worker.ts`):
 |---|---|---|
 | Page (`./`, `./index.html`, navigation) | network first, revalidated (`cache: 'no-cache'`, so Pages' max-age 600 cannot hide a deploy); cached copy only if the network fails or takes over 3 s | the page names the build; it must be the newest whenever the network answers |
 | Hashed files `assets/*-<hash>.*` | cache first; stored when fetched and listed in this build | a hash never changes content |
-| Other same-site files (none today) | network first, cache as fallback | unhashed content may change under the same name; never served stale while online |
+| Other same-site files (`manifest.webmanifest` and the icons from `public/`, see `docs/install/README.md`) | network first, cache as fallback; not in the shell, not carried over on activate | unhashed content may change under the same name; never served stale while online |
 | Bypass | non-GET, Range requests, other origins, paths outside the scope, `sw.js`, `.vite/`, pages with `?debug`, `?lookdev`, `?nosw` | the tools measure real network loads; audio is fetched whole (no Range), so Range is left to the network |
 
 Only status 200 same-origin (`basic`) answers are stored: no opaque, partial or error answers. Every `cache.put` swallows quota

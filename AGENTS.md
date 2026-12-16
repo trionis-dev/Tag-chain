@@ -29,7 +29,7 @@ The owner's time and the player's experience are the scarce things. Everything e
 ## 3. Evidence (every report)
 
 - Every claim points to a file, a test or a screenshot. No pointer, no claim.
-- Screenshots are real captures of the running game made by the repo's tools (`game/tools/shots.mjs`, `game/tools/orbit.mjs`). Generated, painted or edited pictures are never evidence and are not committed as screenshots.
+- Screenshots are real captures of the running game made by the repo's tools (`game/tools/shots.mjs`). Generated, painted or edited pictures are never evidence and are not committed as screenshots.
 - Test counts and CI status come from a fresh run on the head commit you report. Quote them as printed (for example "Vitest 50/50, CI green on abc1234").
 - A number belongs to the set, tier and device it was measured on; name them. Never carry a number from one set (say city-1) into a claim about another.
 - A "fix" must change behaviour, and a test or capture must show it. Comments alone fix nothing.
@@ -61,7 +61,7 @@ Never rely on the owner running code locally, installing tools or reading logs t
 - Ask the owner only for decisions that are theirs: licence, money, release, access (and rules or taste when it really matters). Otherwise pick a sensible default, record it under "assumptions" and go on.
 
 **Efficiency**
-- Reuse the existing tools (`game/tools/shots.mjs`, `orbit.mjs`, `balance.mjs`, `budget.mjs`) before writing new scripts. A one-off script stays small and unpolished.
+- Reuse the existing tools (`game/tools/shots.mjs`, `balance.mjs`, `budget.mjs`) before writing new scripts. A one-off script stays small and unpolished.
 - One clean verification run before you report: `npm ci`, `npx tsc --noEmit`, `npm test`, `npm run build`, `npm run budget` (in `game/`). After trivial edits run the narrow check, then one full pass at the end.
 - Time-box exploring. If a sub-task runs long, finish the part that works, list the rest as "not done" and report.
 - Do not poll or sleep in loops; end the turn and let the event wake you.

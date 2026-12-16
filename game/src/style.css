@@ -59,8 +59,8 @@ h2{font-size:min(12vw,90px)}
 section{top:3%}h1{font-size:11vh}section strong{display:none}
 footer{padding:10px}button{padding:8px}p{margin:10px 0 4px}
 }
-#motion {font-size:12px;color:#ffdc2f}
 #funds {font-size:clamp(10px,2.7vw,13px);white-space:normal;text-align:left;text-transform:none;color:#b1ffbb}
+#funds.short {color:#ffd98a}
 aside.hit {background:#9e2135;box-shadow:0 0 32px #ff604f}
 output:not(:empty){position:absolute;top:21%;left:50%;transform:translateX(-50%);background:#102047e8;padding:8px 14px;border-radius:12px;color:#ffe359;width:max-content}
 .reason{font-size:11px;color:#ffdd6b;margin:4px}
@@ -101,3 +101,14 @@ small:empty{display:none}
 #duel[data-kind=high] #duelsay{color:#ff8a5c}#duel[data-kind=low] #duelsay{color:#6cc8ff}#duel[data-kind=heavy] #duelsay{color:#ff4d6a}
 #duelbuttons{display:flex;gap:10px;width:100%}
 #duelbuttons button{flex:1;min-height:64px;font-size:18px;touch-action:none;user-select:none}
+#funds{position:relative;border-radius:6px}
+.pop{position:absolute;right:0;bottom:0;transform-origin:right bottom;font:italic 900 15px Arial,sans-serif;color:#7dff8e;text-shadow:0 2px #101f42;pointer-events:none;opacity:0}
+#near{position:absolute;top:max(27%,calc(21% + 46px));left:max(5%,env(safe-area-inset-left));padding:6px 11px;border-radius:10px;background:#101f42d0;color:#ffdc2f;
+font:italic 900 clamp(14px,4.2vw,19px) Arial,sans-serif;opacity:0;transform-origin:left center;pointer-events:none}
+#near:empty{display:none}
+.best{display:block;font-size:13px;color:#d0ddff;margin-top:4px}
+mark.best{display:inline-block;background:#ffdc2f;color:#101f42;padding:4px 10px;border-radius:8px;text-transform:uppercase;transform:rotate(-3deg)}
+.stats{display:flex;gap:8px;width:min(100%,420px);font-size:11px;color:#d0ddff;font-weight:400}
+.stats div{flex:1;background:#101f42b0;border-radius:10px;padding:6px 4px;line-height:1.2}
+.stats b{display:block;font:italic 900 20px Arial,sans-serif;color:#fff}
+.records{font-size:13px;color:#ffdc2f;margin:10px 0 0}

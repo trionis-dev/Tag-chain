@@ -58,3 +58,71 @@ export function undergroundFixtures(kind: string, index: number): Fixture[] {
   }
   return list
 }
+
+/** Half-width of the metro station's island platform: its edges drop to the tracks (scenery and the train). */
+export const stationEdge = 4.1
+/**
+ * A piece of the train standing at the station platform (metro slice 2), in the section's frame on the side x > 0
+ * (scenery mirrors it to the chosen track): `face` a vertical rectangle along the path at x0, `roof` a slope from
+ * (x0, y0) to (x1, y1) along d0..d1, `end` a rectangle across the path at d0 from x0 to x1, `box` a prop box. y is
+ * metres above the platform; `glow` pieces are lit windows. Scenery only: it stands over a track, outside the platform
+ * and the lanes, and the simulation never sees it. Plain body, one stripe, no lettering, number or emblem.
+ */
+export interface TrainPiece {
+  kind: 'face' | 'roof' | 'end' | 'box'
+  mat: 'body' | 'glow' | 'dark'
+  x0: number
+  x1: number
+  d0: number
+  d1: number
+  y0: number
+  y1: number
+  tint: number
+}
+/** Cars of the train, their length and the gap between two cars. */
+export const train = { cars: 5, car: 19, gap: 1, inner: 4.25, outer: 6.85 }
+/** Triangles of a train piece: a quad is two, a prop box twelve. */
+export const trainTriangles = (plan: TrainPiece[]) => plan.reduce((n, p) => n + (p.kind === 'box' ? 12 : 2), 0)
+/** The standing train, car by car; lite: one box and one band of lit windows per car. */
+export function trainPlan(lite: boolean): TrainPiece[] {
+  const { cars, car, gap, inner: x, outer: o } = train,
+    first = (length - cars * car - (cars - 1) * gap) / 2,
+    list: TrainPiece[] = [],
+    body = 0xb7bec6,
+    add = (kind: TrainPiece['kind'], mat: TrainPiece['mat'], x0: number, x1: number, d0: number, d1: number, y0: number, y1: number, tint: number) =>
+      list.push({ kind, mat, x0, x1, d0, d1, y0, y1, tint })
+  for (let c = 0; c < cars; c++) {
+    const d0 = first + c * (car + gap),
+      d1 = d0 + car
+    if (lite) {
+      add('box', 'body', x, o, d0, d1, -0.55, 2.9, body)
+      add('face', 'glow', x - 0.01, x - 0.01, d0 + 0.6, d1 - 0.6, 1.0, 1.9, 0xe2dcc4)
+      continue
+    }
+    // Body side facing the platform, the roof in two slopes, both ends, the dark running gear below.
+    add('face', 'body', x, x, d0, d1, -0.55, 2.75, body)
+    add('roof', 'body', x, (x + o) / 2, d0, d1, 2.75, 3.0, 0xc9ced4)
+    add('roof', 'body', (x + o) / 2, o, d0, d1, 3.0, 2.75, 0xc9ced4)
+    for (const d of [d0, d1]) add('end', 'body', x, o, d, d, -0.55, 2.75, 0x9aa2aa)
+    add('face', 'dark', x + 0.3, x + 0.3, d0 + 1, d1 - 1, -1.0, -0.55, 0x24262b)
+    // One stripe along the car under the windows (an invented colour, no livery).
+    add('face', 'dark', x - 0.012, x - 0.012, d0, d1, 0.55, 0.7, 0x2f7a6a)
+    // Four doors with two lit panes each, lit windows between them.
+    const doors = [2.3, 7.1, 11.9, 16.7]
+    for (const p of doors) {
+      add('face', 'body', x - 0.008, x - 0.008, d0 + p - 0.65, d0 + p + 0.65, 0.05, 2.15, 0x8f979f)
+      for (const [a, b] of [[-0.5, -0.05], [0.05, 0.5]]) add('face', 'glow', x - 0.016, x - 0.016, d0 + p + a, d0 + p + b, 1.05, 1.9, 0xe2dcc4)
+    }
+    for (const [a, b] of [[0.4, 1.5], [3.1, 6.3], [7.9, 11.1], [12.7, 15.9], [17.5, 18.6]])
+      add('face', 'glow', x - 0.01, x - 0.01, d0 + a, d0 + b, 1.0, 1.95, 0xe6dfc6)
+  }
+  if (!lite) {
+    // Cab windscreens and headlights at both ends of the train.
+    const last = first + cars * car + (cars - 1) * gap
+    for (const [d, e] of [[first, -1], [last, 1]]) {
+      add('end', 'dark', x + 0.2, o - 0.2, d + e * 0.01, d + e * 0.01, 1.1, 2.3, 0x1b1e24)
+      for (const c of [x + 0.45, o - 0.45]) add('end', 'glow', c - 0.14, c + 0.14, d + e * 0.02, d + e * 0.02, 0.35, 0.55, 0xfff4d8)
+    }
+  }
+  return list
+}

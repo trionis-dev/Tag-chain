@@ -22,7 +22,7 @@ export function endurance(view:ReturnType<typeof render>){
         const index = Math.floor(run.runner.z / length)
         if (section !== index || run.result) {
           section = index
-          view.frame(run, 'runner', 0, 0)
+          view.frame(run, 'runner', 0)
           const { geometries, textures, calls, triangles, section: name } = debug.stats
           samples.push({ geometries, textures, calls, triangles, section: name })
         }
@@ -39,8 +39,8 @@ export function endurance(view:ReturnType<typeof render>){
       for (const [, i] of first()) {
         for (const l of [3, 30, 54, 80, 101]) {
           debug.distance = i * length + l
-          view.frame(run, 'runner', 0, 0)
-          view.frame(run, 'runner', 0, 0)
+          view.frame(run, 'runner', 0)
+          view.frame(run, 'runner', 0)
           const { geometries, textures, calls, triangles, section: name } = debug.stats
           samples.push({ geometries, textures, calls, triangles, section: name })
         }

@@ -84,6 +84,25 @@ it('never hangs: a slow optional step is skipped at its timeout, the deadline en
   expect(started).toEqual(['heroes'])
 })
 
+it('a step left behind by a timeout cannot redraw the loading screen later', async () => {
+  quietWarn()
+  const seen: number[] = []
+  let report = (_: number) => {}
+  const slow = (id: string, extra: Partial<Step> = {}): Step => ({ id, weight: 1, ...extra, run: (r) => new Promise(() => (report = r)) })
+  // Its own timeout: the list goes on and ends; the skipped step reports afterwards.
+  await runSteps([slow('music', { optional: true, timeout: 20 }), { id: 'shaders', weight: 1, run: () => {} }], (f) => seen.push(f))
+  const after = seen.length
+  report(0.9)
+  expect(seen.length).toBe(after)
+  // The overall deadline: the same.
+  const out = await runSteps([slow('heroes')], (f) => seen.push(f), 30)
+  expect(out.timedOut).toBe(true)
+  const count = seen.length
+  report(0.5)
+  report(1)
+  expect(seen.length).toBe(count)
+})
+
 it('defaults new players to max where the existing checks accept the device, else lite', () => {
   expect(defaultTier(16, { memory: 8, cores: 8 })).toBe('max')
   expect(defaultTier(16, { memory: 4, cores: 8, coarse: true })).toBe('max')

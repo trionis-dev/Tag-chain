@@ -4,7 +4,7 @@ import { flat as character } from './skins/people'
 import { Route, length } from './routes'
 import { frame as pathFrame, width } from './path'
 import { scenery } from './scenery'
-import { ceilingAt, ground, placeAt } from './places'
+import { ceilingAt, ground, head, placeAt, places, tail } from './places'
 import { config } from './config'
 import { options, pixelCap } from './tier'
 import { lookBack } from './skins/poses'
@@ -15,6 +15,7 @@ import type { Looks } from './photo'
 import type { initial, Item } from './simulation'
 import type { Role } from './types'
 import { heroesFor, streetFor } from './visual/tiers'
+import { day, lookAt, newLook, runDay, weathers } from './visual/daytime'
 import type { Step } from './loading'
 /**
  * A single scene owner for the title screen or a run. The lite tier, or a theme without a photo look,
@@ -123,21 +124,69 @@ export function render(
     traffic = live
     debug.stats.traffic = true
   }
-  // Base light and fog of the tier; each frame scales them by the blended place (tunnel dark, park bright).
-  const lights: [T.Light, number][] = []
+  // Base light and fog of the tier; each frame scales them by the blended place (tunnel dark, park bright) and by
+  // the time of day and weather under open sky (visual/daytime.ts; underground keeps its own light).
+  const lights: [T.Light, number, T.Color, T.Color | null][] = []
   scene.traverse((n) => {
-    if (n instanceof T.Light) lights.push([n, n.intensity])
+    if (n instanceof T.Light) lights.push([n, n.intensity, n.color.clone(), n instanceof T.HemisphereLight ? n.groundColor.clone() : null])
+  })
+  const skies: T.MeshBasicMaterial[] = []
+  scene.traverse((n) => {
+    if (n.name === 'sky' && n instanceof T.Mesh && n.material instanceof T.MeshBasicMaterial) skies.push(n.material)
   })
   const fog = scene.fog instanceof T.Fog ? { near: scene.fog.near, far: scene.fog.far, color: scene.fog.color.clone() } : undefined
   const tint = new T.Color()
-  function atmosphere(z: number) {
+  const run = runDay(route.seed),
+    clear = weathers.get('clear'),
+    look = newLook(),
+    open = new T.Color(),
+    warm = new T.Color(1, 0.7, 0.4).multiplyScalar(0.95),
+    white = new T.Color(1, 1, 1)
+  /** tick null: the title screen, always the afternoon in clear weather. */
+  function atmosphere(z: number, tick: number | null) {
     const place = placeAt(route, z)
-    for (const [light, base] of lights) light.intensity = base * place.light
+    if (tick === null) lookAt(0, clear, look)
+    else lookAt(debug.minute ?? run.start + tick / (config.hz * 60), debug.weather ? weathers.get(debug.weather) : run.weather, look)
+    // Share of open sky over the camera: 1 in the street (courtyard included), 0 in an underground hall.
+    const sky = Math.min(1, place.sky / 0.35)
+    for (const [light, base, color, ground] of lights) {
+      light.intensity = base * place.light
+      // The sun light after sunset is the lamps' warm light (on medium and max only inside the pools of the tiles).
+      // Figures and props keep more fill than the floors (gamma 0.6) so they stand out against the night street.
+      if (ground) open.setRGB(Math.pow(look.fill.r, 0.6), Math.pow(look.fill.g, 0.6), Math.pow(look.fill.b, 0.6))
+      else open.copy(look.sun).add(tint.copy(warm).multiplyScalar(look.lamp * 0.4))
+      open.lerp(white, 1 - sky)
+      light.color.copy(color).multiply(open)
+      if (ground) (light as T.HemisphereLight).groundColor.copy(ground).multiply(open)
+    }
     for (let i = 0; i < heroes.length; i++) heroes[i].light(place.light)
+    day.night = look.night
+    day.fill.value.copy(look.fill)
+    day.sun.value.copy(look.sun)
+    day.lamp.value.copy(warm).multiplyScalar(look.lamp)
+    day.env.value.setRGB(Math.pow(look.fill.r, 0.6), Math.pow(look.fill.g, 0.6), Math.pow(look.fill.b, 0.6)).lerp(white, 1 - sky)
+    // A closed metro hall (station, transfer tunnel; rules 8) never shows the sky, but its long straight view runs past
+    // the camera's far plane: there the sky dome and the lite page background take the hall's dark tint instead.
+    const here = places.get(route.typeAt(Math.max(0, Math.floor(z / length))).id)
+    const closed = tick !== null && !!here.ends && head(here) === tail(here)
+    for (let i = 0; i < skies.length; i++) {
+      if (closed) skies[i].color.setHex(here.tint)
+      else skies[i].color.copy(look.sky)
+    }
     if (fog && scene.fog instanceof T.Fog) {
-      scene.fog.near = fog.near * place.fog[0]
-      scene.fog.far = fog.far * place.fog[1]
-      scene.fog.color.copy(fog.color).lerp(tint.setHex(place.tint), place.mix)
+      scene.fog.far = fog.far * place.fog[1] * (1 + (look.far - 1) * sky)
+      scene.fog.near = Math.min(fog.near * place.fog[0], scene.fog.far * 0.5)
+      open.setRGB(1, 1, 1).lerp(look.fog, sky)
+      scene.fog.color.copy(fog.color).multiply(open).lerp(tint.setHex(place.tint), place.mix)
+    }
+    if (!photo) {
+      // Lite: unlit flat surfaces take a mean of fill, sun and lamps (no pools); the page sky behind the canvas is
+      // covered by the fog colour as the sky darkens (clear alpha 0 in the afternoon: the look of before).
+      open.copy(look.fill).multiplyScalar(0.6).add(tint.copy(look.sun).multiplyScalar(0.4))
+      open.add(tint.copy(warm).multiplyScalar(look.lamp * 0.2))
+      city.tint(tint.setRGB(1, 1, 1).lerp(open, sky))
+      const l = look.sky.r * 0.2126 + look.sky.g * 0.7152 + look.sky.b * 0.0722
+      renderer.setClearColor(scene.fog ? scene.fog.color : look.sky, closed ? 1 : Math.min(0.92, Math.max(0, 1 - l)))
     }
     return place
   }
@@ -180,13 +229,14 @@ export function render(
     camera.position.set(0, 1.27, Math.max(4.65, 2.85 / camera.aspect))
     camera.lookAt(0, 1.18, 0)
     city.rebuild(0)
-    atmosphere(0)
+    atmosphere(0, null)
     built.update(0, 0, time, camera)
     draw()
   }
   /** sub: share of the next simulation tick already elapsed (0..1), used by moving cars only. */
-  function frame(state: ReturnType<typeof initial>, role: Role, angle: number, dt: number, sub = 0) {
-    angle = (debug.angle ?? angle) % (2 * Math.PI)
+  function frame(state: ReturnType<typeof initial>, role: Role, dt: number, sub = 0) {
+    // The game camera always follows from behind; a view angle exists only for the capture and budget tools.
+    const angle = (debug.angle ?? 0) % (2 * Math.PI)
     if (debug.tick !== null) {
       state = { ...state, tick: debug.tick }
       sub = 0
@@ -224,7 +274,7 @@ export function render(
     const x = lane(role)
     // Camera height follows the ground under the player and the place (lower in the tunnel), never above a
     // ceiling over the camera itself.
-    const place = atmosphere(z)
+    const place = atmosphere(z, state.tick)
     const back = z - Math.cos(angle) * radius,
       ahead = z + 3.7 * (1 - Math.min(1, arc * 3))
     const eye = path(x * 0.74 + Math.sin(angle) * radius, back)
@@ -362,7 +412,7 @@ export function render(
         quiet = true
         try {
           for (let i = 0; i < frames && !disposed; i++) {
-            if (run) frame(run.state, run.role, 0, 0, 0)
+            if (run) frame(run.state, run.role, 0, 0)
             else title(0)
             report((i + 1) / frames)
             await yieldFrame()
@@ -405,7 +455,7 @@ export function render(
 
 type Live = { title(time: number): void; frame: Frame; dispose(): void; steps: Steps }
 type Steps = (run?: { state: ReturnType<typeof initial>; role: Role }) => Step[]
-type Frame = (state: ReturnType<typeof initial>, role: Role, angle: number, dt: number, sub?: number) => void
+type Frame = (state: ReturnType<typeof initial>, role: Role, dt: number, sub?: number) => void
 
 /**
  * The handle given to the caller. The result screen keeps the finished run's handle (its retry button closes over
@@ -417,7 +467,7 @@ function handle(canvas: HTMLCanvasElement, scene: Live) {
   return {
     canvas,
     title: (time: number) => live?.title(time),
-    frame: ((state, role, angle, dt, sub) => live?.frame(state, role, angle, dt, sub)) as Frame,
+    frame: ((state, role, dt, sub) => live?.frame(state, role, dt, sub)) as Frame,
     steps: ((run) => live?.steps(run) ?? []) as Steps,
     dispose() {
       const s = live

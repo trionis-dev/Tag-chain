@@ -29,7 +29,7 @@ git diff --name-only origin/main... -- '*.jpg' '*.png' '*.webp' '*.avif' | xargs
 ```
 
 - Open at least 3 new screenshots and compare them with the game (live build, or `npx vite preview` in `game/` after the build). Same HUD, same camera, same characters? A picture that looks nicer than the game is a warning sign.
-- Every screenshot must come from `game/tools/shots.mjs` or `game/tools/orbit.mjs`. Ask how it was made if the report does not say.
+- Every screenshot must come from `game/tools/shots.mjs`. Ask how it was made if the report does not say.
 - Duplicate hashes: each pair needs a reason in the report (for example the result screen is the same in two tiers). Otherwise two shots captured the same state.
 
 ## 3. Diff review

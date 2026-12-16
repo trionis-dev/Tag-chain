@@ -9,10 +9,9 @@ export const strings = {
     chaser: 'Доганяти',
     runnerRole: 'Утікач',
     chaserRole: 'Квач',
-    reduce: 'Менше руху камери',
-    music: 'Музика',
-    mute: 'Вимкнути музику',
-    unmute: 'Увімкнути музику',
+    music: 'Звук',
+    mute: 'Вимкнути звук',
+    unmute: 'Увімкнути звук',
     haptics: 'Вібрація',
     howto: 'Як грати',
     howtoSet: 'Підказки будуть у наступному забігу',
@@ -38,12 +37,14 @@ export const strings = {
     paid: 'Хабар сплачено',
     brawler: 'Бійка!',
     duel: { you: 'Ти', foe: 'Він', block: 'Блок', strike: 'Удар', dodge: 'Ухил', high: 'Верхній!', low: 'Нижній!', heavy: 'Важкий!', won: 'Перемога у бійці', lost: 'Програв бійку', fine: 'Штраф' },
+    next: 'наступний',
+    need: 'хабар',
+    have: 'у гаманці',
     taken: 'Отримано',
     grandma: 'Бабуся допомогла!',
     woman: 'Допомога з тротуару!',
     grandmaBlocks: 'Бабуся заступила дорогу!',
     womanBlocks: 'Перехожа заступила дорогу!',
-    notice: 'Оберт камери вимкнено',
     m: 'м',
     s: 'с',
     chain: 'Ланка',
@@ -76,6 +77,10 @@ export const strings = {
       'underpass-left': 'Перехід ліворуч',
       'underpass-right': 'Перехід праворуч',
       concourse: 'Підземна зала',
+      'metro-down': 'Ескалатор у метро',
+      station: 'Станція',
+      'metro-tunnel': 'Перехід на іншу лінію',
+      'metro-up': 'Ескалатор нагору',
       van: 'Бус!',
     },
     loading: 'Завантаження вулиці',
@@ -89,6 +94,13 @@ export const strings = {
       shaders: 'Підготовка графіки',
     } as Record<string, string>,
     photoFailed: 'фото недоступне',
+    time: 'Час',
+    bribesPaid: 'Хабарів сплачено',
+    bribesTaken: 'Хабарів отримано',
+    nearMisses: 'На волосину',
+    best: 'Рекорд',
+    newBest: 'Новий рекорд',
+    closeCall: 'Близько!',
   },
   en: {
     first: 'TAG',
@@ -99,10 +111,9 @@ export const strings = {
     chaser: 'Chase',
     runnerRole: 'Runner',
     chaserRole: 'Chaser',
-    reduce: 'Reduce camera motion',
-    music: 'Music',
-    mute: 'Mute music',
-    unmute: 'Unmute music',
+    music: 'Sound',
+    mute: 'Mute sound',
+    unmute: 'Unmute sound',
     haptics: 'Vibration',
     howto: 'How to play',
     howtoSet: 'Hints will show in the next run',
@@ -128,12 +139,14 @@ export const strings = {
     paid: 'Bribe paid',
     brawler: 'Brawler!',
     duel: { you: 'You', foe: 'Him', block: 'Block', strike: 'Strike', dodge: 'Dodge', high: 'High!', low: 'Low!', heavy: 'Heavy!', won: 'Won the fight', lost: 'Lost the fight', fine: 'Fine' },
+    next: 'next',
+    need: 'bribe',
+    have: 'in wallet',
     taken: 'Taken',
     grandma: 'Grandma helps!',
     woman: 'A helping hand!',
     grandmaBlocks: 'Grandma blocks the way!',
     womanBlocks: 'A passer-by blocks the way!',
-    notice: 'Camera orbit is off',
     m: 'm',
     s: 's',
     chain: 'Link',
@@ -166,6 +179,10 @@ export const strings = {
       'underpass-left': 'Underpass, left',
       'underpass-right': 'Underpass, right',
       concourse: 'Underground hall',
+      'metro-down': 'Escalator down to the metro',
+      station: 'Station',
+      'metro-tunnel': 'Transfer to another line',
+      'metro-up': 'Escalator up to the street',
       van: 'Van!',
     },
     loading: 'Loading the street',
@@ -179,22 +196,46 @@ export const strings = {
       shaders: 'Preparing graphics',
     } as Record<string, string>,
     photoFailed: 'photo unavailable',
+    time: 'Time',
+    bribesPaid: 'Bribes paid',
+    bribesTaken: 'Bribes taken',
+    nearMisses: 'Near misses',
+    best: 'Best',
+    newBest: 'New best',
+    closeCall: 'Close!',
   },
 }
 /** Supported UI languages. */
 export type Lang = keyof typeof strings
 /**
  * End screen heading and line. The runner who got away is congratulated; a chaser who took at least one bribe in
- * a run the runner survived sees a successful run and the sum taken instead of a loss.
+ * a run the runner survived sees a successful run and the sum taken instead of a loss. A caught runner is told the
+ * bribe he could not cover next to his wallet: the price doubles after every payment, so a wallet above the first
+ * price is not always enough.
  */
-export function outcome(lang: Lang, role: 'runner' | 'chaser', winner: 'runner' | 'chaser', taken: number) {
+export function outcome(
+  lang: Lang,
+  role: 'runner' | 'chaser',
+  winner: 'runner' | 'chaser',
+  taken: number,
+  short?: { wallet: number; price: number },
+) {
   const s = strings[lang]
   if (role === 'chaser' && winner === 'runner' && taken > 0)
     return { title: s.good, line: `${s.earned} ${s.currency}${taken}` }
+  const tagged =
+    role === 'runner' && short
+      ? `${s.tagged}: ${s.need} ${s.currency}${short.price}, ${s.have} ${s.currency}${short.wallet}`
+      : s.tagged
   return {
     title: role === winner ? s.win : s.loss,
-    line: winner === 'chaser' ? s.tagged : role === 'runner' ? s.escaped : s.away,
+    line: winner === 'chaser' ? tagged : role === 'runner' ? s.escaped : s.away,
   }
+}
+/** Notice after a paid bribe: the sum paid and the price of the next one. */
+export function paid(lang: Lang, amount: number, next: number) {
+  const s = strings[lang]
+  return `${s.paid} ${s.currency}${amount}${s.sep}${s.next} ${s.currency}${next}`
 }
 /** HUD money line. The runner sees his wallet and the bribe; the chaser only the bribe and what he has taken. */
 export function funds(lang: Lang, role: 'runner' | 'chaser', e: { wallet: number; price: number; taken: number }) {

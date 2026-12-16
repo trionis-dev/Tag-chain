@@ -24,21 +24,26 @@ function with5(set: string, type: string) {
 it('city-6 adjacency: never two bends in a row (turn, underpass-turn), never two types with stairs in a row, never stairs next to a crossing', () => {
   const before = new Map<string, Set<string>>(),
     after = new Map<string, Set<string>>()
+  // Broken pairs are collected and asserted once: one expect per pair (368,000 calls with a message each) took
+  // about 3 s here and passed the 5 s test limit on a slow CI runner. Same seeds, same pairs, same four rules.
+  const broken: string[] = []
   for (let seed = 0; seed < 500; seed++) {
     const r = new Route(seed, 'city-6')
     for (let i = 1; i < 184; i++) {
       const a = r.typeAt(i - 1),
         b = r.typeAt(i)
-      expect(a.id).not.toBe(b.id)
-      expect(a.bend && b.bend, `seed ${seed} section ${i}: ${a.id} then ${b.id}`).toBeFalsy()
-      expect(a.stairs && b.stairs, `seed ${seed} section ${i}: ${a.id} then ${b.id}`).toBeFalsy()
-      expect((a.stairs && b.traffic) || (a.traffic && b.stairs), `seed ${seed} section ${i}: ${a.id} then ${b.id}`).toBeFalsy()
+      const same = a.id === b.id,
+        bends = a.bend && b.bend,
+        stairs = a.stairs && b.stairs,
+        crossing = (a.stairs && b.traffic) || (a.traffic && b.stairs)
+      if (same || bends || stairs || crossing) broken.push(`seed ${seed} section ${i}: ${a.id} then ${b.id}`)
       if (!before.has(b.id)) before.set(b.id, new Set())
       if (!after.has(a.id)) after.set(a.id, new Set())
       before.get(b.id)!.add(a.id)
       after.get(a.id)!.add(b.id)
     }
   }
+  expect(broken).toEqual([])
   // Every type with stairs is entered from and left to each street-level type but the crossing (triangle
   // budgets); the bent underpass to the four of them that are not a bend.
   const level = ['street', 'pavement', 'turn', 'courtyard', 'park']

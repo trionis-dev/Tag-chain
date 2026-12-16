@@ -1,5 +1,5 @@
 import { config as c, capTicks } from './config'
-import { Route } from './routes'
+import { Route, edgeAt } from './routes'
 import { generate, pose, type Item } from './world'
 import type { Action, Events, Role } from './types'
 import * as fight from './duel'
@@ -26,6 +26,8 @@ export function initial(runner = 0, chaser = 0) {
     duel: undefined as fight.Duel | undefined,
     /** The runner stands staggered until this tick (after a lost duel). */
     staggerUntil: undefined as number | undefined,
+    /** Rules 7: tick of the runner's last hit or bribe (absent: the run's start). Undefined on earlier sets. */
+    free: undefined as number | undefined,
   }
 }
 /** Strict proximity at one tick. */
@@ -43,6 +45,15 @@ export function blocks(item: Item, role: Role, rules: number) {
 }
 /** A brawler starts a duel instead of a setback, but only with the runner (items carry `against: 'runner'`). */
 const brawler = (item: Item) => item.obstacle.kind === 'brawler'
+/**
+ * Rules 7 pressure (metres per second added to the chaser's edge) at a state: the set's rate for every minute since the
+ * runner's last hit or bribe, capped. From simulation state only, so recordings replay it.
+ */
+export function pressureAt(route: Route, state: ReturnType<typeof initial>) {
+  const p = route.pressure
+  if (!p || route.rules < 7) return 0
+  return Math.min(p.cap, (p.rate * (state.tick - (state.free ?? 0))) / (60 * c.hz))
+}
 /** Mutate a private actor copy. Passing a row consumes it even after a setback. */
 export function advance(
   a: Actor,
@@ -51,6 +62,7 @@ export function advance(
   items: Item[] | Route,
   emit: Emit,
   tick: number,
+  pressure = 0,
   meet?: (item: Item) => void,
 ) {
   if (a.knock) a.knock--
@@ -65,6 +77,8 @@ export function advance(
   const road = items instanceof Route
   const target = road ? items.ahead(a.z, a.lastZ) : undefined
   let speed = (road && role === 'chaser' ? c.route.chaseSpeed : c.speed[role])
+  // Rules 7: the chaser's edge over the runner grows by run minute (set data, `edgeAt`).
+  if (road && role === 'chaser' && items.rules >= 7 && items.edge) speed = c.speed.runner + edgeAt(items.edge, tick) + pressure
   if (road) {
     const i = Math.max(0, Math.floor(a.z / c.route.length))
     const type = items.typeAt(i)
@@ -142,7 +156,7 @@ export function step(
       duel = undefined
     } else fightEvents.push({ phase: 'tick', state: duel, cost: 0 })
   } else if (tick > staggerUntil) {
-    advance(runner, 'runner', inputs.runner, items, emit, tick, tick >= immuneUntil ? (item) => (met = item) : undefined)
+    advance(runner, 'runner', inputs.runner, items, emit, tick, 0, tick >= immuneUntil ? (item) => (met = item) : undefined)
     if (met) {
       const routeSeed = items instanceof Route ? items.seed : 0
       duel = fight.start(fight.seedOf(routeSeed, met.z))
@@ -150,10 +164,17 @@ export function step(
     }
   }
   for (const e of fightEvents) emit('duel', e)
-  advance(chaser, 'chaser', inputs.chaser, items, emit, tick)
+  // Rules 7: the chaser gains on a runner who has made no mistake for a while (see `pressureAt`).
+  const seven = items instanceof Route && items.rules >= 7
+  advance(chaser, 'chaser', inputs.chaser, items, emit, tick, seven ? pressureAt(items as Route, state) : 0)
+  let free = state.free
+  if (seven && runner.hit === c.hitTicks) free = tick
   let result: Role | null = null
   const crossed = (state.runner.z - state.chaser.z) * (runner.z - chaser.z) < 0
-  if (tick >= immuneUntil && (caught(runner, chaser) || (crossed && runner.lane === chaser.lane))) {
+  // Rules 7: a runner at or behind the chaser is touched whatever the lanes, so a setback (or a chaser overtaking
+  // in another lane) can no longer leave a faster chaser ahead for the rest of the run.
+  const behind = items instanceof Route && items.rules >= 7 && runner.z <= chaser.z
+  if (tick >= immuneUntil && (caught(runner, chaser) || (crossed && runner.lane === chaser.lane) || behind)) {
     if (runner.wallet >= price) {
       runner.wallet -= price
       chaser.wallet += price
@@ -162,6 +183,7 @@ export function step(
       chaser.z -= c.setback * c.speed.chaser
       emit('bribe', price)
       price *= 2
+      if (seven) free = tick
     } else {
       result = 'chaser'
       emit('caught', undefined)
@@ -180,5 +202,5 @@ export function step(
   })
   if (!result && tick >= Math.min(endTick, capTicks)) result = endTick < capTicks ? endWinner : 'runner'
   if (result) emit('runEnded', result)
-  return { state: { runner, chaser, tick, result, price, immuneUntil, duel, staggerUntil: staggerUntil || undefined }, events }
+  return { state: { runner, chaser, tick, result, price, immuneUntil, free, duel, staggerUntil: staggerUntil || undefined }, events }
 }

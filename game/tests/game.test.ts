@@ -1,6 +1,5 @@
 import { expect, it } from 'vitest'
 import {c,limit,step} from './classic'
-import { CameraDirector } from '../src/camera'
 import { Bus, type Role, type RunRecording } from '../src/types'
 import { create, load, LocalRecordingStore, migrate, reader } from '../src/recordings'
 import { actor, caught, course, initial } from '../src/simulation'
@@ -97,63 +96,18 @@ it('passes the current version through migrate and rejects unknown versions', ()
   expect(() => migrate({ ...r, v: 5 as 2 })).toThrow()
 })
 it('dodges only by lane and delivers near misses', () => {
-  const bus = new Bus(),
-    camera = new CameraDirector(bus, 'runner', false)
+  const bus = new Bus()
+  const misses: string[] = []
+  bus.on('nearMiss', (who) => misses.push(who))
   const items = [{ lane: 0, z: c.lead + 0.1, obstacle: content.obstacles.get('navy') }]
   for (const action of ['J', 'S', 'L', 'R'] as const) {
     const next = step(initial(), items, { runner: [action], chaser: [] })
     next.events.forEach((send) => send(bus.emit.bind(bus)))
     expect(next.state.runner.hit > 0).toBe(action === 'J' || action === 'S')
   }
-  expect(camera.active).toBe(true)
+  expect(misses.length).toBeGreaterThan(0)
+  expect(new Set(misses)).toEqual(new Set(['runner']))
 })
-const triggers = [
-  (bus: Bus) => {
-    bus.emit('nearMiss', 'runner')
-    bus.emit('nearMiss', 'chaser')
-  },
-  (bus: Bus) => bus.emit('help', true),
-  (bus: Bus) => bus.emit('bribe', 1000),
-  (bus: Bus) => bus.emit('help', false),
-]
-it('plays the final orbit for the runner even inside the event cooldown, never for the chaser', () => {
-  for (const role of ['runner', 'chaser'] as const) {
-    const bus = new Bus(),
-      d = new CameraDirector(bus, role, false),
-      off = new CameraDirector(bus, role, true)
-    bus.emit('nearMiss', role === 'runner' ? 'chaser' : 'runner')
-    expect(d.active).toBe(false)
-    bus.emit('bribe', 1000)
-    d.update(2)
-    bus.emit('runEnded', 'runner')
-    expect([d.active, off.active]).toEqual([role === 'runner', false])
-  }
-})
-it.each(triggers.map((trigger, i) => ({ trigger, i })))(
-  'orbit $i eases, cools down and respects settings',
-  ({ trigger }) => {
-    const bus = new Bus(),
-      director = new CameraDirector(bus, 'runner', false)
-    const reduced = new CameraDirector(bus, 'runner', true),
-      chaser = new CameraDirector(bus, 'chaser', false)
-    trigger(bus)
-    expect(director.active).toBe(true)
-    expect(reduced.active).toBe(false)
-    expect(chaser.active).toBe(false)
-    director.update(0.8)
-    expect(director.scale).toBe(0.25)
-    expect(director.angle).toBeCloseTo(Math.PI)
-    director.update(0.79)
-    expect(director.angle).toBeCloseTo(2 * Math.PI)
-    director.update(3.4)
-    trigger(bus)
-    expect(director.active).toBe(false)
-    director.update(0.02)
-    trigger(bus)
-    expect(director.active).toBe(true)
-  },
-)
-
 it('keeps earlier recordings eligible when two runners play before a chaser', async () => {
   const store = local()
   for (const seed of [3, 9]) await store.save(create('runner', undefined, seed))

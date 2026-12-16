@@ -9,7 +9,6 @@
     "test": "vitest run",
     "budget": "node tools/budget.mjs",
     "balance": "node tools/balance.mjs",
-    "orbit": "node tools/orbit.mjs",
     "assets": "node tools/make-assets.mjs",
     "shots": "node tools/shots.mjs",
     "check:images": "node tools/check-images.mjs",

@@ -3,7 +3,7 @@
 //   page (index.html): network first, cached copy only when offline or after `wait` ms; stored only if it loads
 //     this build's entry, so the offline page and the cached files are always one build.
 //   hashed files (assets/*-<hash>.*): cache first, stored when fetched and listed in this build.
-//   other same-site files (none today): network first, cache as fallback.
+//   other same-site files (manifest.webmanifest and the icons from public/): network first, cache as fallback.
 //   bypass: non-GET, Range, other origins, sw.js, ?debug / ?lookdev / ?nosw pages.
 // Update: a new sw.js installs and waits. It takes over (skipWaiting) only when a page running its own build asks,
 // then copies still-listed files from the old caches, deletes them and claims open pages.

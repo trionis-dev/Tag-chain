@@ -28,6 +28,12 @@ export interface Place {
   eye: number
   /** Distance of the side walkers from the path centre, left and right. */
   walk: [number, number]
+  /**
+   * Metro (rules 8): walking surface height at the section's start and end. Different heights: a long escalator over
+   * the whole section (flat landings of `landing` metres at both ends); equal heights: a level floor at that height
+   * under the ceiling from end to end. Absent: `level` at both ends (every earlier type).
+   */
+  ends?: [number, number]
 }
 /** Per-type look. Every segment type of every set has an entry. */
 export const places = new Registry<Place>()
@@ -54,9 +60,10 @@ places.register({
   ceiling: 0,
   sky: 0.35,
   light: 0.84,
-  fog: [0.85, 0.9],
+  // Lighter than the street's at the near end (the yard reads clear to the gate), closed at the far end by the gate house.
+  fog: [1.1, 1.05],
   tint: 0xd9c6ae,
-  mix: 0.2,
+  mix: 0.12,
   eye: 2.9, walk: [7.3, 7.3],
 })
 places.register({
@@ -127,6 +134,84 @@ places.register({
   mix: 0.75,
   eye: 2.6, walk: [5.6, 5.6],
 })
+/** Floor of the metro's lower level (station and transfer tunnels), metres below the street. */
+export const metroFloor = -16
+/** Flat landing at the top and the foot of a metro escalator. */
+export const landing = 2
+/** Long escalator down: from the street to the lower level over the whole section, in a lit tube under a ceiling. */
+places.register({
+  id: 'metro-down',
+  level: 0,
+  floor: metroFloor,
+  ends: [0, metroFloor],
+  walls: [3.9, 3.9],
+  ceiling: 4.4,
+  sky: 0,
+  light: 0.5,
+  fog: [0.4, 0.85],
+  tint: 0x2a2c33,
+  mix: 0.8,
+  eye: 2.5,
+  walk: [3.55, 3.55],
+})
+/** Station hall: an island platform between two tracks under a vault, all at the lower level. */
+places.register({
+  id: 'station',
+  level: metroFloor,
+  floor: metroFloor,
+  ends: [metroFloor, metroFloor],
+  walls: [7.4, 7.4],
+  ceiling: 5.6,
+  sky: 0,
+  light: 0.6,
+  fog: [0.5, 1.0],
+  tint: 0x2a2c33,
+  mix: 0.75,
+  eye: 2.7,
+  walk: [3.6, 3.6],
+})
+/** Transfer tunnel between two lines: a narrow tiled passage with ring frames, at the lower level. */
+places.register({
+  id: 'metro-tunnel',
+  level: metroFloor,
+  floor: metroFloor,
+  ends: [metroFloor, metroFloor],
+  walls: [3.4, 3.4],
+  ceiling: 3.2,
+  sky: 0,
+  light: 0.45,
+  fog: [0.25, 0.6],
+  tint: 0x26272d,
+  mix: 0.85,
+  eye: 2.25,
+  walk: [2.95, 2.95],
+})
+/** Long escalator up: from the lower level back to the street, daylight at the top. */
+places.register({
+  id: 'metro-up',
+  level: 0,
+  floor: metroFloor,
+  ends: [metroFloor, 0],
+  walls: [3.9, 3.9],
+  ceiling: 4.4,
+  sky: 0,
+  light: 0.5,
+  fog: [0.4, 0.85],
+  tint: 0x2a2c33,
+  mix: 0.8,
+  eye: 2.5,
+  walk: [3.55, 3.55],
+})
+/** Walking surface height at the start of a place's section. */
+export const head = (p: Place) => p.ends?.[0] ?? p.level
+/** Walking surface height at the end of a place's section. */
+export const tail = (p: Place) => p.ends?.[1] ?? p.level
+/** Metro ground at local distance l: the escalator's slope between its landings, or the level floor. */
+export function metroGround(p: Place, l: number) {
+  const [a, b] = p.ends!
+  if (a === b) return a
+  return a + (b - a) * Math.min(1, Math.max(0, (l - landing) / (length - 2 * landing)))
+}
 /** Underpass stairs length at each end (the simulation slows both roles over the same 8 m). */
 export const stairs = 8
 /** Steps per flight of underpass stairs. */
@@ -159,18 +244,22 @@ export function ground(route: Route, d: number) {
   const { i, l } = section(d)
   const here = places.get(route.typeAt(i).id),
     before = places.get(route.typeAt(i - 1).id)
-  let y = here.level + (here.floor - here.level) * descent(l)
-  if (l < kerb) y += (before.level - here.level) * (1 - l / kerb)
+  let y = here.ends ? metroGround(here, l) : here.level + (here.floor - here.level) * descent(l)
+  if (l < kerb) y += (tail(before) - head(here)) * (1 - l / kerb)
   return y
 }
-/** Whether a place lies below street level under a ceiling (underpass and its variants). */
-export const underground = (p: Place) => p.ceiling > 0 && p.floor < p.level
+/** Whether a place lies below street level under a ceiling (underpass and its variants, the metro). */
+export const underground = (p: Place) => p.ceiling > 0 && p.floor < Math.max(p.level, 0)
 /** Values of a place at local distance l: an underpass is open air on its stairs and a tunnel in between. */
 function inner(route: Route, i: number, l: number) {
   const p = places.get(route.typeAt(i).id)
   if (!underground(p)) return p
   const street = places.get('street')
-  return lerp(street, p, smooth((Math.min(l, length - l) - 3) / 8))
+  // Open to the street only at an end that rises above the floor (both ends of the underpass; one end of a metro
+  // escalator; neither end of a station or a transfer tunnel).
+  const open = Math.min(head(p) > p.floor ? l : Infinity, tail(p) > p.floor ? length - l : Infinity)
+  if (open === Infinity) return p
+  return lerp(street, p, smooth((open - 3) / 8))
 }
 /** Linear mix of two places (numbers only). */
 export function lerp(a: Place, b: Place, t: number): Place {
@@ -211,5 +300,6 @@ export function placeAt(route: Route, d: number): Place {
 export function ceilingAt(route: Route, d: number) {
   const { i, l } = section(d)
   const p = places.get(route.typeAt(i).id)
+  if (p.ends) return metroGround(p, l) + p.ceiling
   return p.ceiling && l >= stairs && l <= length - stairs ? p.floor + p.ceiling : Infinity
 }

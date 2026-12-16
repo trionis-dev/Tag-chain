@@ -1,0 +1,40 @@
+# node tools/shots.mjs ../docs/metro lite,max metro (SwiftShader, phone 390 x 780 at 2x, build of this branch)
+# Station and tunnel at minutes 0 and 28: same hash = byte-identical capture. Peaks: run camera, five points per section.
+lite run {"set":"city-8","seed":7,"start":13,"length":5,"tick":7076}
+lite approach {"section":"turn","calls":11,"triangles":9752,"textures":4,"programs":8,"luma":107.7,"hash":"be6681edfc30"}
+lite descent-top {"section":"metro-down","calls":10,"triangles":12146,"textures":4,"programs":8,"luma":98.2,"hash":"24760436fe13"}
+lite descent {"section":"metro-down","calls":10,"triangles":11572,"textures":4,"programs":8,"luma":88,"hash":"8c620dc6c61f"}
+lite station {"section":"station","calls":7,"triangles":11956,"textures":4,"programs":8,"luma":133.3,"hash":"ed9d928d819a"}
+lite station-far {"section":"station","calls":9,"triangles":15402,"textures":7,"programs":8,"luma":137,"hash":"505714c15d36"}
+lite tunnel {"section":"metro-tunnel","calls":7,"triangles":11216,"textures":7,"programs":8,"luma":94.6,"hash":"411b0673a1fc"}
+lite ascent {"section":"metro-up","calls":9,"triangles":11250,"textures":7,"programs":8,"luma":90.7,"hash":"736c8d4d6168"}
+lite exit {"section":"metro-up","calls":9,"triangles":10556,"textures":7,"programs":8,"luma":103.3,"hash":"956c32485f2c"}
+lite station-m00 {"section":"station","calls":7,"triangles":11956,"textures":7,"programs":8,"luma":137.1,"hash":"2626cf03f869"}
+lite station-m28 {"section":"station","calls":7,"triangles":11956,"textures":7,"programs":8,"luma":137.1,"hash":"2626cf03f869"}
+lite tunnel-m00 {"section":"metro-tunnel","calls":7,"triangles":11216,"textures":7,"programs":8,"luma":96.7,"hash":"2edd837f552d"}
+lite tunnel-m28 {"section":"metro-tunnel","calls":7,"triangles":11216,"textures":7,"programs":8,"luma":96.7,"hash":"2edd837f552d"}
+lite peak turn {"calls":11,"triangles":11148,"textures":7,"programs":8,"samples":5}
+lite peak metro-down {"calls":10,"triangles":12206,"textures":7,"programs":8,"samples":5}
+lite peak station {"calls":9,"triangles":13020,"textures":7,"programs":8,"samples":5}
+lite peak metro-tunnel {"calls":10,"triangles":12206,"textures":7,"programs":8,"samples":10}
+lite peak metro-up {"calls":10,"triangles":11392,"textures":7,"programs":8,"samples":5}
+lite peak park {"calls":10,"triangles":10398,"textures":7,"programs":8,"samples":5}
+max run {"set":"city-8","seed":7,"start":13,"length":5,"tick":7125}
+max approach {"section":"turn","calls":26,"triangles":53198,"textures":32,"programs":33,"luma":74.9,"hash":"479dbefbd12a"}
+max descent-top {"section":"metro-down","calls":24,"triangles":40808,"textures":32,"programs":33,"luma":83,"hash":"0c22ca9da875"}
+max descent {"section":"metro-down","calls":23,"triangles":39700,"textures":32,"programs":33,"luma":70.4,"hash":"35bbb7414462"}
+max station {"section":"station","calls":21,"triangles":41266,"textures":32,"programs":33,"luma":65.6,"hash":"44dea1fa67f9"}
+max station-far {"section":"station","calls":21,"triangles":59994,"textures":32,"programs":33,"luma":66,"hash":"fe11c90e98ea"}
+max tunnel {"section":"metro-tunnel","calls":18,"triangles":38480,"textures":32,"programs":33,"luma":64.1,"hash":"a557ab7dfe1d"}
+max ascent {"section":"metro-up","calls":24,"triangles":41822,"textures":32,"programs":33,"luma":69.7,"hash":"333b8195ed40"}
+max exit {"section":"metro-up","calls":23,"triangles":37504,"textures":32,"programs":33,"luma":91.7,"hash":"b05b05a18d37"}
+max station-m00 {"section":"station","calls":21,"triangles":41266,"textures":32,"programs":33,"luma":65.6,"hash":"44dea1fa67f9"}
+max station-m28 {"section":"station","calls":21,"triangles":41266,"textures":32,"programs":33,"luma":65.6,"hash":"44dea1fa67f9"}
+max tunnel-m00 {"section":"metro-tunnel","calls":18,"triangles":38480,"textures":32,"programs":33,"luma":64.1,"hash":"a557ab7dfe1d"}
+max tunnel-m28 {"section":"metro-tunnel","calls":18,"triangles":38480,"textures":32,"programs":33,"luma":64.1,"hash":"a557ab7dfe1d"}
+max peak turn {"calls":26,"triangles":78840,"textures":32,"programs":33,"samples":5}
+max peak metro-down {"calls":24,"triangles":41672,"textures":32,"programs":33,"samples":5}
+max peak station {"calls":21,"triangles":42474,"textures":32,"programs":33,"samples":5}
+max peak metro-tunnel {"calls":22,"triangles":40120,"textures":32,"programs":33,"samples":10}
+max peak metro-up {"calls":24,"triangles":42330,"textures":32,"programs":33,"samples":5}
+max peak park {"calls":25,"triangles":73764,"textures":32,"programs":33,"samples":5}
