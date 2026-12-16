@@ -7,7 +7,8 @@ import { Mesher, type UV } from './skins/kit'
 import { lampLens, nightWindows } from './visual/night'
 import { concourseBay, concourseColumns, concourseFirst, shopStart, shopUnit, stairWidth, stationEdge, trainPlan, undergroundFixtures, undergroundKinds, type Fixture } from './visual/underground'
 import { facadeLook, facadePieces, highHaze } from './visual/facade'
-import { facadeKitFor } from './visual/tiers'
+import { facadeKitFor, groundDrawn, groundKitFor } from './visual/tiers'
+import { groundDecals, groundMarks } from './visual/ground'
 import { cullable } from './visual/cull'
 type V = [number, number, number]
 /** Order the lower corners as seen from the street. Increasing U then always points screen-right. */
@@ -152,6 +153,10 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
       scene.add(m)
     }
   for (const m of [props, rods, crowns]) if (m) cullable([m])
+  // Medium and max: marks on the open-air ground (visual/ground.ts), one instanced mesh; lite makes none.
+  const groundKit = groundKitFor(tier, !!photo),
+    marks = groundDrawn(groundKit) ? groundDecals() : undefined
+  if (marks) scene.add(marks.mesh)
   const dummy = new T.Object3D(),
     color = new T.Color()
   let tiles: ReturnType<typeof import('./visual/tiles').streetTiles> | undefined
@@ -241,6 +246,7 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
     props.count = 0
     if (rods) rods.count = 0
     if (crowns) crowns.count = 0
+    marks?.clear()
     const point = (x: number, y: number, d: number): V => {
       const p = path(x, d)
       return [p.x, y, p.z]
@@ -1009,6 +1015,7 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
           }
         }
       }
+      marks?.lay(groundMarks(route.seed, { index: s.index, kind, roads, van: s.van && { side: s.van.side, z: s.van.z } }, groundKit), path)
       // ---------------------------------------------------------------- per type
       if (kind === 'underpass') {
         // Stairs down (ground and camera descend), a tiled tunnel with walls and ceiling close in, tube lights,
@@ -1147,6 +1154,7 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
             // Medium and max: one low block on the left opens the yard to the sun (a patch on the floor behind it).
             const low = !lite && e < 0 && j === 48
             tiles?.roof(e * 8.5, d, 12, low ? 4 : 16)
+            if (low) tiles?.opening(e * 8.5, d, 12, 4, 16)
             if (sheet) {
               // 4 m squares so the photo keeps its proportions: entrances, plaster, ivy and garages below, balconies
               // and panels above, each block a little different in tint.
@@ -1367,6 +1375,7 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
         mat.dispose()
         mat.map?.dispose()
       }
+      marks?.dispose()
       for (const m of [rods, crowns])
         if (m) {
           m.geometry.dispose()

@@ -43,3 +43,40 @@ facadeKits.register({ id: 'max', roofline: true, roof: 0.35, attic: 0.12, band: 
 export function facadeKitFor(tier: Tier, photo: boolean) {
   return facadeKits.get(photo ? tier : 'lite')
 }
+
+/**
+ * Detail on the open-air ground (visual/ground.ts), flat quads in one instanced mesh: no texture, one draw call. Counts
+ * are per 108 m section, shares per candidate place. Lite draws none and keeps its plain floors.
+ */
+export interface GroundKit {
+  id: Tier
+  /** Manhole covers per section (street, turn, crossing; one in a courtyard if any). */
+  manholes: number
+  /** Share of kerb slots (every 18 m each side) with a drain grate. */
+  grates: number
+  /** Asphalt repair patches per section. */
+  patches: number
+  /** Long repair seams and cracks per section. */
+  seams: number
+  /** Oil stains per section (and the dark lane band before a stop line). */
+  stains: number
+  /** Worn, darker band along each kerb. */
+  kerb: boolean
+  /** Share of zebra bars with worn paint; tyre marks through a crossing's junction. */
+  wear: number
+  tyres: boolean
+  /** Shallow puddles per section, dark by day, catching the lamp light after sunset. */
+  puddles: number
+}
+const groundKits = new Registry<GroundKit>()
+groundKits.register({ id: 'lite', manholes: 0, grates: 0, patches: 0, seams: 0, stains: 0, kerb: false, wear: 0, tyres: false, puddles: 0 })
+groundKits.register({ id: 'medium', manholes: 3, grates: 0.5, patches: 4, seams: 0, stains: 0, kerb: true, wear: 0, tyres: false, puddles: 0 })
+groundKits.register({ id: 'max', manholes: 4, grates: 0.75, patches: 8, seams: 8, stains: 6, kerb: true, wear: 0.6, tyres: true, puddles: 6 })
+/** Ground detail of a tier; none without the photo street. */
+export function groundKitFor(tier: Tier, photo: boolean) {
+  return groundKits.get(photo ? tier : 'lite')
+}
+/** Whether a kit draws anything at all (lite: no mesh is made). */
+export function groundDrawn(kit: GroundKit) {
+  return kit.manholes + kit.grates + kit.patches + kit.seams + kit.stains + kit.wear + kit.puddles > 0 || kit.kerb || kit.tyres
+}

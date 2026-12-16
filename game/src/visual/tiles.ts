@@ -198,6 +198,31 @@ export function streetTiles(renderer: T.WebGLRenderer) {
     if (x >= 0) return
     wall(x, d, x, d + span, Math.ceil(height / 4) * 4)
   }
+  /**
+   * Soft edges of the sun let in by a low block (height `low`, from d to d + span on the left at x) between taller
+   * neighbours (`high`): the hard shade lines of the neighbours and of the low block itself turn into a short
+   * penumbra of `soft` metres, so the lit patch reads as sunlight on the ground and not as a rug laid on it.
+   */
+  function opening(x: number, d: number, span: number, low: number, high: number, soft = 2.2) {
+    if (active < 0 || x >= 0) return
+    const slot = slots[active],
+      layer = slot.layers[0],
+      o = slot.index * length
+    const hx = high * sunX,
+      hd = high * sunD,
+      lx = x + low * sunX,
+      ld = low * sunD
+    // Each neighbour's shade line, darkening into the lit side (towards the opening).
+    for (const [a, e] of [
+      [d, 1],
+      [d + span, -1],
+    ]) {
+      const a0 = a - o
+      quad(layer, x, a0, x + hx, a0 + hd, x + hx, a0 + hd + e * soft, x, a0 + e * soft, 0, 0, 1, 1)
+    }
+    // The low block's own shade line, darkening into the lit side (away from the wall).
+    quad(layer, lx, d - o + ld, lx, d + span - o + ld, lx + soft, d + span - o + ld, lx + soft, d - o + ld, 0, 0, 1, 1)
+  }
   /** A building across the path at d, from x0 to x1. */
   function across(x0: number, x1: number, d: number, height: number) {
     wall(x0, d, x1, d, height)
@@ -370,7 +395,7 @@ export function streetTiles(renderer: T.WebGLRenderer) {
     }
     for (const ink of inks) ink.dispose()
   }
-  return { section, roof, across, canopy, pool, streetLamp, patch, advance, warm, attach, dispose, weights }
+  return { section, roof, opening, across, canopy, pool, streetLamp, patch, advance, warm, attach, dispose, weights }
 }
 
 /**
