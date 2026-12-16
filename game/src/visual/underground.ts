@@ -107,14 +107,18 @@ export function trainPlan(lite: boolean): TrainPiece[] {
     add('face', 'dark', x + 0.3, x + 0.3, d0 + 1, d1 - 1, -1.0, -0.55, 0x24262b)
     // One stripe along the car under the windows (an invented colour, no livery).
     add('face', 'dark', x - 0.012, x - 0.012, d0, d1, 0.55, 0.7, 0x2f7a6a)
-    // Four doors with two lit panes each, lit windows between them.
+    // Windows with depth: one dark recess along the car, the lit ceiling of the saloon as a strip in its upper part, and
+    // body-coloured piers splitting each run between two doors. Four doors over it in a regular rhythm, each with a
+    // dark glazed panel and the seam between its two leaves.
+    add('face', 'dark', x - 0.006, x - 0.006, d0 + 0.35, d1 - 0.35, 0.98, 1.98, 0x1c2026)
+    add('face', 'glow', x - 0.009, x - 0.009, d0 + 0.35, d1 - 0.35, 1.62, 1.9, 0xe6dfc6)
+    for (const p of [4.7, 9.5, 14.3]) add('face', 'body', x - 0.012, x - 0.012, d0 + p - 0.13, d0 + p + 0.13, 0.95, 2.0, body)
     const doors = [2.3, 7.1, 11.9, 16.7]
     for (const p of doors) {
-      add('face', 'body', x - 0.008, x - 0.008, d0 + p - 0.65, d0 + p + 0.65, 0.05, 2.15, 0x8f979f)
-      for (const [a, b] of [[-0.5, -0.05], [0.05, 0.5]]) add('face', 'glow', x - 0.016, x - 0.016, d0 + p + a, d0 + p + b, 1.05, 1.9, 0xe2dcc4)
+      add('face', 'body', x - 0.012, x - 0.012, d0 + p - 0.65, d0 + p + 0.65, 0.05, 2.15, 0x8f979f)
+      add('face', 'dark', x - 0.016, x - 0.016, d0 + p - 0.52, d0 + p + 0.52, 1.05, 1.9, 0x262b32)
+      add('face', 'dark', x - 0.02, x - 0.02, d0 + p - 0.02, d0 + p + 0.02, 0.05, 2.15, 0x15171b)
     }
-    for (const [a, b] of [[0.4, 1.5], [3.1, 6.3], [7.9, 11.1], [12.7, 15.9], [17.5, 18.6]])
-      add('face', 'glow', x - 0.01, x - 0.01, d0 + a, d0 + b, 1.0, 1.95, 0xe6dfc6)
   }
   if (!lite) {
     // Cab windscreens and headlights at both ends of the train.
@@ -125,4 +129,37 @@ export function trainPlan(lite: boolean): TrainPiece[] {
     }
   }
   return list
+}
+
+/**
+ * Medium and max: the daylight seen through the way out of an underground place (the stairs up of the underpass and
+ * its variants, the top of the metro escalator up), as the opacity of a bright card standing just past the top.
+ * 1 from inside the hall within `exitView` metres of the top; it fades out over the last `exitFade` metres, before the
+ * runner's eye rises above street level, so the real street takes over; 0 in any other place. `l` is the runner's
+ * distance into the section. View only: the simulation never reads it.
+ */
+export const exitView = { near: 6, fade: 4, far: 62, fadeFar: 28 }
+const smooth = (t: number) => {
+  const x = Math.min(1, Math.max(0, t))
+  return x * x * (3 - 2 * x)
+}
+export function exitLight(kind: string, l: number) {
+  const out = kind === 'underpass' || undergroundKinds.includes(kind) || kind === 'metro-up'
+  if (!out) return 0
+  const left = length - l
+  return smooth((left - exitView.near) / exitView.fade) * (1 - smooth((left - exitView.far) / exitView.fadeFar))
+}
+/**
+ * Brightness of an underground ceiling at (x, d) from its fixtures: 1 under a lamp, easing to `low` between lamps.
+ * Lamps are lines across x at `xs` (or a single point row at x = 0), centred every `period` metres from `phase`, `run`
+ * metres long. Baked into the ceiling's vertex colours (no shader, no texture).
+ */
+export function ceilingGlow(x: number, d: number, xs: number[], phase: number, period: number, run: number, low = 0.58) {
+  let along = (((d - phase) % period) + period) % period
+  if (along > period / 2) along -= period
+  const dd = Math.max(0, Math.abs(along) - run / 2)
+  let dx = Infinity
+  for (const c of xs) dx = Math.min(dx, Math.abs(x - c))
+  const k = Math.exp(-(dd * dd) / 2.2 - (dx * dx) / 3.2)
+  return low + (1 - low) * k
 }

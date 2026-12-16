@@ -182,7 +182,19 @@ export function render(
       scene.fog.near = Math.min(fog.near * place.fog[0], scene.fog.far * 0.5)
       open.setRGB(1, 1, 1).lerp(look.fog, sky)
       scene.fog.color.copy(fog.color).multiply(open).lerp(tint.setHex(place.tint), place.mix)
+      if (photo && sky < 1) {
+        // Medium and max underground: the far end of a hall fades into darkness (its lamps keep shining into it,
+        // scenery.ts), not into a grey wall; the fog starts later so the nearest 40 m read clearer than before.
+        const under = 1 - sky
+        scene.fog.far = Math.min(scene.fog.far * (1 + 0.35 * under), 100)
+        scene.fog.near = Math.min(scene.fog.near * (1 + 0.6 * under), scene.fog.far * 0.5)
+        scene.fog.color.lerp(tint.setRGB(0.012, 0.013, 0.018), 0.8 * under)
+        // A closed metro hall: the sky dome past the far plane takes the same dark.
+        if (closed) for (let i = 0; i < skies.length; i++) skies[i].color.copy(scene.fog.color)
+      }
     }
+    // Medium and max: the daylight through the way out ahead, by time of day (scenery.ts).
+    city.exits(z, tick === null ? null : look)
     if (!photo) {
       // Lite: unlit flat surfaces take a mean of fill, sun and lamps (no pools); the page sky behind the canvas is
       // covered by the fog colour as the sky darkens (clear alpha 0 in the afternoon: the look of before).
