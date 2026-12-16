@@ -150,3 +150,32 @@ export function facadePieces(kit: FacadeKit, look: ReturnType<typeof facadeLook>
   }
   return out
 }
+
+/**
+ * Props above the ground floor are almost all facade pieces (and lamp heads): they take the same half haze as the
+ * photo wall they sit on (scenery.ts `haze`), so far ledges and rooflines do not turn paler than their wall.
+ * Chained after the material's earlier shader hooks; one program, no texture.
+ */
+export function highHaze(m: import('three').Material) {
+  const setup = m.onBeforeCompile.bind(m)
+  const key = m.customProgramCacheKey() + '-high-haze'
+  m.customProgramCacheKey = () => key
+  m.onBeforeCompile = (s, r) => {
+    setup(s, r)
+    const project = '#include <project_vertex>'
+    s.vertexShader =
+      'varying float propHeight;\n' +
+      s.vertexShader.replace(
+        project,
+        project +
+          '\n vec4 propAt=vec4(transformed,1.);\n #ifdef USE_INSTANCING\n propAt=instanceMatrix*propAt;\n #endif\n propHeight=(modelMatrix*propAt).y;',
+      )
+    s.fragmentShader =
+      'varying float propHeight;\n' +
+      s.fragmentShader.replace(
+        '#include <fog_fragment>',
+        '#ifdef USE_FOG\n #ifdef FOG_EXP2\n float hazeK=1.-exp(-fogDensity*fogDensity*vFogDepth*vFogDepth);\n #else\n float hazeK=smoothstep(fogNear,fogFar,vFogDepth);\n #endif\n gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,hazeK*mix(1.,.5,smoothstep(3.4,3.9,propHeight)));\n#endif',
+      )
+  }
+  m.needsUpdate = true
+}

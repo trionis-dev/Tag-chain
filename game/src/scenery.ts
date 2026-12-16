@@ -6,7 +6,7 @@ import type { Tier, StreetLook } from './look'
 import { Mesher, type UV } from './skins/kit'
 import { lampLens, nightWindows } from './visual/night'
 import { concourseBay, concourseColumns, concourseFirst, shopStart, shopUnit, stairWidth, stationEdge, trainPlan, undergroundFixtures, undergroundKinds, type Fixture } from './visual/underground'
-import { facadeLook, facadePieces } from './visual/facade'
+import { facadeLook, facadePieces, highHaze } from './visual/facade'
 import { facadeKitFor } from './visual/tiers'
 import { cullable } from './visual/cull'
 type V = [number, number, number]
@@ -159,6 +159,8 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
     tiles = cache
     // Medium and max: lamp lenses among the props glow after sunset (set on rods too; measured: no program added).
     for (const m of [props.material, rods?.material]) if (m) lampLens(m)
+    // Facade pieces keep up with their half-hazed photo wall (tiers with a facade kit only; lite is untouched).
+    if (kit.roofline) highHaze(props.material)
     tiles.attach(road, 'road')
     tiles.attach(pavement, 'paving')
     tiles.attach(wall, 'wall')
