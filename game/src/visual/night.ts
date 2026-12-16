@@ -101,7 +101,8 @@ export function nightWindows(s: Shader, sheet: keyof typeof cells) {
       opaque,
       `
   #ifdef USE_MAP
-  {${cells[sheet]}
+  // By day the whole block is skipped (a uniform branch): no cost until dusk.
+  if(dayGlow>0.){${cells[sheet]}
     vec3 gx=dFdx(nightView),gy=dFdy(nightView);
     float ux=dFdx(vMapUv.x),uy=dFdy(vMapUv.x);
     bool across=abs(ux)>abs(uy);
@@ -156,7 +157,7 @@ export function lampLens(m: T.Material) {
 export const skylineLights = `
   vec3 skyLights=vec3(0.);
   #ifdef USE_MAP
-  {
+  if(dayGlow>0.){
     float city=step(.25,vMapUv.y)*step(vMapUv.y,.75),far=step(.75,vMapUv.y);
     vec2 cp=vMapUv*(city>.5 ? vec2(320.,400.) : vec2(400.,300.));
     vec2 cf=fract(cp)-.5;
