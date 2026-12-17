@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest'
-import { Route, length, sets, current, granny, carriageways, undergroundWeights } from '../src/routes'
+import { Route, length, sets, granny, carriageways, undergroundWeights } from '../src/routes'
 import { config as c } from '../src/config'
 import { pose, cars, entry, flow, type Item } from '../src/world'
 import { actor, advance, blocks, initial, step } from '../src/simulation'
@@ -57,8 +57,9 @@ it('city-6 routes and bot matches are deterministic: digest of the preview conte
   expect(digest('city-6')).toBe('61e64e85')
 }, 60000)
 
-it('city-6 is city-5 law plus rules 6; new runs moved on to city-8 (phase 2 curve in city-7, metro in city-8)', () => {
-  expect(current).toBe('city-8')
+it('city-6 is city-5 law plus rules 6; the phase 2 curve is city-7 and the metro is city-8', () => {
+  // S12: current moved to city-9. This assertion stays on city-6 (and names city-8 as the metro set).
+  expect(sets.get('city-8').rules).toBe(8)
   // The city-5 weights plus the three underground variants, crossing 4 (city-6 content step).
   expect(sets.get('city-6')).toMatchObject({ rules: 6, ambush: 0.3, granny: 0.6, weights: { ...sets.get('city-5').weights, crossing: 4, ...undergroundWeights } })
   expect(sets.get('city-5')).toMatchObject({ rules: 5, granny: 0.34 })

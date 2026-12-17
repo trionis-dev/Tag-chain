@@ -58,11 +58,12 @@ it('exports scripted recordings and a validator for other stores (F-03c)', async
   expect(bots.map((r) => r.role).sort()).toEqual(['chaser', 'chaser', 'chaser', 'runner', 'runner'])
   const r = create('runner')
   expect(validate(JSON.parse(JSON.stringify(r)))).toEqual(r)
-  for (const bad of [null, { v: 1 }, { ...r, inputs: [[0, 'X']] }, { ...r, role: 'tagger' }, { ...r, v: 4 }])
+  for (const bad of [null, { v: 1 }, { ...r, inputs: [[0, 'X']] }, { ...r, role: 'tagger' }, { ...r, v: 5 }, { ...r, v: 3 }])
     expect(() => validate(bad)).toThrow()
 })
 it('skips unreadable stored records instead of blocking every run (F-09)', async () => {
-  const future = { ...create('runner', undefined, 7), v: 4 }
+  // S12: v4 is the current city's version, so an old-build unknown is v5 (migrate throws, the entry stays).
+  const future = { ...create('runner', undefined, 7), v: 5 }
   const data = new Map([['tag-chain.v3', JSON.stringify([future])]])
   const store = new LocalRecordingStore({ getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) })
   expect((await store.pickOpponent('chaser', 1000)).meta.depth).toBe(0)

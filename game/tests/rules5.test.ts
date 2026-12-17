@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest'
-import { Route, length, sets, current, granny } from '../src/routes'
+import { Route, length, sets, granny } from '../src/routes'
 import { config as c, capTicks } from '../src/config'
 import { pose, type Item } from '../src/world'
 import { actor, advance, caught, initial, step } from '../src/simulation'
@@ -30,11 +30,11 @@ function pass(item: Item, route: Route, role: Role, tick: number) {
   return { hit: a.hit, near }
 }
 
-it('city-5 keeps city-4 law plus rules 5, the old sets keep their rules; new runs use city-8', () => {
-  expect(current).toBe('city-8')
+it('city-5 keeps city-4 law plus rules 5, the old sets keep their rules; city-8 scripted recordings stay on city-8', () => {
+  // S12: current moved to city-9. This assertion stays on city-8.
   expect(sets.get('city-5')).toMatchObject({ rules: 5, ambush: 0.3, weights: sets.get('city-4').weights })
   expect([1, 2, 3, 4].map((n) => sets.get('city-' + n).rules ?? 1)).toEqual([1, 1, 3, 4])
-  expect(scriptedRecordings().every((r) => r.setId === 'city-8')).toBe(true)
+  expect(scriptedRecordings(false, 'city-8').every((r) => r.setId === 'city-8')).toBe(true)
 })
 
 it('an officer slows only the runner on rules 5, both roles on rules 4; vehicles still hit both', () => {
@@ -168,8 +168,9 @@ it('autopilot: the runner runs into 30 % or more of the blocking rows he meets, 
 
 it('a run against a short recording goes on past its last input and ends only by a real catch', () => {
   // The owner's case: a runner recording that ended in a catch at tick 93. A new chaser does not win at 93.
+  // S12: build the recording on city-5 (v3). `create` follows current, which is city-9 (v4).
   const runner = create('runner', undefined, 11)
-  Object.assign(runner, { durationTicks: 93, result: 'chaser', inputs: [[10, 'L']] })
+  Object.assign(runner, { setId: 'city-5', v: 3, durationTicks: 93, result: 'chaser', inputs: [[10, 'L']] })
   const chaserRec = create('chaser', runner)
   const route = new Route(runner.seed, runner.setId!)
   const follow = opponent(runner, route)
@@ -196,8 +197,9 @@ it('a run against a short recording goes on past its last input and ends only by
 it('a rules 5 pair replays from inputs alone to the same result, autopilot part included', () => {
   for (const seed of [3, 56, 8]) {
     // A local chaser (steering bot) against a scripted runner whose inputs end before the catch.
-    const runner = scriptedRecordings().find((r) => r.role === 'runner')!
-    const them = { ...runner, seed, setId: 'city-5', inputs: runner.inputs.filter(([t]) => t < 600), durationTicks: 600 }
+    // S12: the scripted runner is city-8's (v3); current is city-9.
+    const runner = scriptedRecordings(false, 'city-8').find((r) => r.role === 'runner')!
+    const them = { ...runner, seed, setId: 'city-5', v: 3 as const, inputs: runner.inputs.filter(([t]) => t < 600), durationTicks: 600 }
     const route = new Route(seed, 'city-5')
     const local = create('chaser', them)
     const follow = opponent(them, route)
