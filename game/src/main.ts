@@ -339,6 +339,7 @@ function play(recording: RunRecording, opponent: RunRecording, view: ReturnType<
           state.chaser.taken,
           state.price,
           recording.durationTicks,
+          day ? shownStreak(readDaily(localStorage), day).streak : undefined,
         ),
       )
     }

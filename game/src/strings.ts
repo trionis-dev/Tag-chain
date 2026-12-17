@@ -108,6 +108,11 @@ export const strings = {
     daily: 'Забіг дня',
     dailyPick: 'Забіг дня: обери роль',
     dailyStreak: 'серія {n}',
+    // Result card (local PNG). No player name is ever drawn.
+    cardShare: 'Поділитися',
+    cardCombo: 'Найкраще комбо',
+    cardStreak: 'Серія',
+    cardChain: 'Ланцюг: {n}',
   },
   en: {
     first: 'TAG',
@@ -215,6 +220,10 @@ export const strings = {
     daily: 'Daily run',
     dailyPick: 'Daily run: pick a role',
     dailyStreak: 'streak {n}',
+    cardShare: 'Share result',
+    cardCombo: 'Best combo',
+    cardStreak: 'Streak',
+    cardChain: 'Chain depth {n}',
   },
 }
 /** Supported UI languages. */
