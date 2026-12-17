@@ -5,7 +5,7 @@ import { Route, length } from './routes'
 import { frame as pathFrame, width } from './path'
 import { scenery } from './scenery'
 import { ceilingAt, gradeOf, ground, head, placeAt, places, tail } from './places'
-import { config } from './config'
+import { config, inView } from './config'
 import { options, pixelCap } from './tier'
 import { lookBack } from './skins/poses'
 import { debug } from './debug'
@@ -290,7 +290,7 @@ export function render(
       model.root.rotation.y = p.yaw + (r === 'runner' && state.result === 'runner' ? Math.PI * lookBack(after) : 0)
       // Same lane and more than ~5 m behind: the other actor is behind the chase camera, so hide them.
       // 0.25 m hid a chaser in the runner's lane for the whole final approach, including the tag.
-      model.root.visible = r === role || (Math.abs(d - z) < 55 && (angle !== 0 || d > z - 5.2 || a.lane !== player.lane))
+      model.root.visible = r === role || inView(player.z - a.z, a.lane === player.lane, angle)
       if (debug.pose) model.animate(debug.pose, 1.22, debug.pose === 'rise' ? 0.5 : 0.84)
     }
     pfx?.watch(state, models.runner.root.position, models.chaser.root.position, dt)

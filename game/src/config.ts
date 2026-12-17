@@ -38,6 +38,21 @@ export const config = {
 /** Fixed run limit. */
 export const capTicks = config.hz * 60 * config.maxMinutes
 /**
+ * Danger bar from the gap in metres. Full when the chaser is on the runner, empty once the gap reaches 1.5 leads.
+ * The HUD reads this; a catch must not report an empty bar.
+ */
+export function dangerLevel(gap: number) {
+  return 1 - Math.min(1, gap / (config.lead * 1.5))
+}
+/**
+ * Other actor on screen. `behind` is how far they are behind the player (negative when they are ahead).
+ * The chase camera sits about 5.7 m back, so a same-lane actor more than 5.2 m behind it is hidden.
+ * A same-lane catch (about a metre) stays visible. Past 55 m they are hidden in every lane.
+ */
+export function inView(behind: number, sameLane: boolean, angle = 0) {
+  return Math.abs(behind) < 55 && (angle !== 0 || behind < 5.2 || !sameLane)
+}
+/**
  * Rules 9 dash law: one meter per actor (integer energy 0..`max`) and the role's move on input `S` (runner sprint,
  * chaser lunge), close-call combos and the bundle value by combo. Every rule reads only the actor's own state, its
  * own inputs and the route, except the lunge's legality and its no-overtake clamp, which read the runner (rules 9,
