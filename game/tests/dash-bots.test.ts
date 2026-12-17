@@ -112,8 +112,9 @@ it('scripted city-9 recordings validate from the wire and replay identically; sc
   // The scripted runners are the autopilot from the first tick: their recordings end (about 70 s) before a full meter
   // (150 s), so they hold no S; the autopilot that continues a recording sprints (checked below).
   for (const r of made.filter((r) => r.role === 'runner')) expect(r.inputs.some(([, a]) => a === 'S')).toBe(false)
-  // City-8 scripted recordings carry no bot mark (unchanged).
-  for (const r of scriptedRecordings()) expect(r.meta).toEqual({ rating: c.rating, depth: 0 })
+  // City-8 scripted chasers are live bots too (open-loop inputs fall away instead of tagging).
+  for (const r of scriptedRecordings())
+    expect(r.meta).toEqual(r.role === 'chaser' ? { rating: c.rating, depth: 0, bot: true } : { rating: c.rating, depth: 0 })
   let lunges = 0,
     sprints = 0
   for (const chaser of made.filter((r) => r.role === 'chaser')) {

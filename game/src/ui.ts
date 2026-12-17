@@ -1,6 +1,6 @@
 import { strings, outcome, paid, funds as money, type Lang } from './strings'
 import { content, home } from './content'
-import { config as c, type DashLaw } from './config'
+import { config as c, dangerLevel, type DashLaw } from './config'
 import { bundleValue } from './simulation'
 import type { Bus, Role } from './types'
 import type { Tier } from './look'
@@ -313,7 +313,7 @@ export function hud(bus: Bus, role: Role, law?: DashLaw) {
     wallet = e.wallet
     // Green only while a catch is covered: the runner's wallet holds the current bribe.
     funds.classList.toggle('short', role === 'runner' && e.wallet < e.price)
-    meter.value = 1 - Math.min(1, e.gap / (c.lead * 1.5))
+    meter.value = dangerLevel(e.gap)
     gap.textContent = e.gap.toFixed(1) + s.m
     if (e.energy !== undefined) meterShow(e.energy, e.combo ?? 0, !!e.dashing)
   })
