@@ -18,6 +18,7 @@ import type { Role } from './types'
 import { heroesFor, streetFor } from './visual/tiers'
 import { day, lookAt, newLook, runDay, weathers } from './visual/daytime'
 import type { Step } from './loading'
+import { cullScene } from './visual/cull'
 /**
  * A single scene owner for the title screen or a run. The lite tier, or a theme without a photo look,
  * draws the original flat street and characters; medium and max draw the downloaded photo looks.
@@ -37,6 +38,8 @@ export function render(
   document.body.prepend(canvas)
   document.body.classList.toggle('photo', !!photo)
   const scene = new T.Scene()
+  // Instanced subsystems draw only what this render's camera can see (visual/cull.ts).
+  cullScene(scene)
   const camera = new T.PerspectiveCamera(54, 1, 0.05, 110)
   let built: Street
   if (photo) built = photo.build(scene, renderer, theme, [], tier)
@@ -165,6 +168,7 @@ export function render(
     day.fill.value.copy(look.fill)
     day.sun.value.copy(look.sun)
     day.lamp.value.copy(warm).multiplyScalar(look.lamp)
+    day.glow.value = look.glow
     day.env.value.setRGB(Math.pow(look.fill.r, 0.6), Math.pow(look.fill.g, 0.6), Math.pow(look.fill.b, 0.6)).lerp(white, 1 - sky)
     // A closed metro hall (station, transfer tunnel; rules 8) never shows the sky, but its long straight view runs past
     // the camera's far plane: there the sky dome and the lite page background take the hall's dark tint instead.
@@ -179,7 +183,19 @@ export function render(
       scene.fog.near = Math.min(fog.near * place.fog[0], scene.fog.far * 0.5)
       open.setRGB(1, 1, 1).lerp(look.fog, sky)
       scene.fog.color.copy(fog.color).multiply(open).lerp(tint.setHex(place.tint), place.mix)
+      if (photo && sky < 1) {
+        // Medium and max underground: the far end of a hall fades into darkness (its lamps keep shining into it,
+        // scenery.ts), not into a grey wall; the fog starts later so the nearest 40 m read clearer than before.
+        const under = 1 - sky
+        scene.fog.far = Math.min(scene.fog.far * (1 + 0.35 * under), 100)
+        scene.fog.near = Math.min(scene.fog.near * (1 + 0.6 * under), scene.fog.far * 0.5)
+        scene.fog.color.lerp(tint.setRGB(0.012, 0.013, 0.018), 0.8 * under)
+        // A closed metro hall: the sky dome past the far plane takes the same dark.
+        if (closed) for (let i = 0; i < skies.length; i++) skies[i].color.copy(scene.fog.color)
+      }
     }
+    // Medium and max: the daylight through the way out ahead, by time of day (scenery.ts).
+    city.exits(z, tick === null ? null : look)
     if (!photo) {
       // Lite: unlit flat surfaces take a mean of fill, sun and lamps (no pools); the page sky behind the canvas is
       // covered by the fog colour as the sky darkens (clear alpha 0 in the afternoon: the look of before).

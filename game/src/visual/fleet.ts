@@ -3,6 +3,7 @@ import { Registry } from '../registry'
 import { sample } from '../routes'
 import { footprint, sedan, underShadow, van, vanDoor, vanDoorPanel, vehicleMaterial, type Vehicle } from './vehicles'
 import type { streetTiles } from './tiles'
+import { cullable } from './cull'
 
 type Profile = {
   id: string
@@ -205,6 +206,7 @@ export function batch(shape: Vehicle, tier: Photo, truck: boolean, texture: T.Te
   function room() {
     return capacity - main.count
   }
+  cullable(meshes)
   return { group, begin, put, end, room, capacity }
 }
 /** Build off camera. The scene owns the batches and releases them with the rest of the cast. */

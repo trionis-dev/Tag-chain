@@ -215,8 +215,8 @@ export class Mesher {
   private t: number[] = []
   private c: number[] = []
   private i: number[] = []
-  /** Quad from bottom-left, bottom-right, top-right, top-left as seen from its front. Shade is per corner. */
-  quad(a: V3, b: V3, c: V3, d: V3, r: UV, tint = 0xffffff, shade: number[] = [1, 1, 1, 1]) {
+  /** Quad from bottom-left, bottom-right, top-right, top-left as seen from its front. Shade is per corner (a value, or one per channel). */
+  quad(a: V3, b: V3, c: V3, d: V3, r: UV, tint = 0xffffff, shade: readonly (number | readonly [number, number, number])[] = [1, 1, 1, 1]) {
     const base = this.p.length / 3
     const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
       e2 = [d[0] - a[0], d[1] - a[1], d[2] - a[2]]
@@ -229,7 +229,9 @@ export class Mesher {
       this.p.push(...v)
       this.n.push(nx / l, ny / l, nz / l)
       this.t.push(k === 0 || k === 3 ? r[0] : r[2], k < 2 ? r[1] : r[3])
-      this.c.push(col.r * shade[k], col.g * shade[k], col.b * shade[k])
+      const f = shade[k]
+      if (typeof f === 'number') this.c.push(col.r * f, col.g * f, col.b * f)
+      else this.c.push(col.r * f[0], col.g * f[1], col.b * f[2])
     })
     this.i.push(base, base + 1, base + 2, base, base + 2, base + 3)
   }
