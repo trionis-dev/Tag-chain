@@ -33,6 +33,12 @@ export interface Item {
    */
   flow?: { key: number; dir: number }
   road?: number
+  /**
+   * Rules 9 lucky trail (city-9 only): one of five cash bundles in a row. `sign` is the first of them; the arrow
+   * is drawn `trailLaw.ahead` metres before it and is not itself an encounter.
+   */
+  trail?: boolean
+  sign?: boolean
 }
 /**
  * Rules 6 cross traffic, ticks. Time is cut into slots; each slot holds at most one car (sometimes none, never

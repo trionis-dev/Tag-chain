@@ -12,7 +12,7 @@ import {batch,atlasMaterial,bundleGeometry,faceOf,looks,type Cell,type SecondShe
 import { camoRect, trouserRect } from './visual/cloth'
 import { patchColors, pixelSquares } from './pixel'
 import { ground, placeAt } from './places'
-import { ambush, sample, type Van } from './routes'
+import { ambush, sample, trailLaw, type Van } from './routes'
 import { crossHalf, crossRoads, kerbCars, pavementRoad, type Kerb } from './scenery'
 type Pedestrians = ReturnType<typeof import('./visual/pedestrians').pedestrians>
 type Point = { x: number; z: number }
@@ -41,7 +41,7 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
   // Lite heads are plain shaded spheres a few pixels tall on a phone: 7 x 6 segments (70 triangles, was 252)
   // keep the lite pavement peak under its triangle budget now that the opponent stays in view.
   const heads=batch(scene,photo?skull(14,10):skull(7,6),headMat,48)
-  const money = batch(scene, bundleGeometry(), new T.MeshBasicMaterial({ map: map ?? null }), 8)
+  const money = batch(scene, bundleGeometry(), new T.MeshBasicMaterial({ map: map ?? null }), 16)
   // Rules 9 pickups: one unlit diamond per token, its colour and proportions per kind (no texture; 8 triangles each).
   const tokens = batch(scene, new T.OctahedronGeometry(0.5, 0), new T.MeshBasicMaterial(), 8)
   // Lite cars (and every tier's cars until the fleet has loaded): one shared low-poly body, one draw call.
@@ -564,6 +564,16 @@ export function crowd(scene: T.Scene, route:Route, photo: boolean, map?: T.Textu
           const y = 0.86 + 0.13 * Math.sin(time * 4)
           money.put(x, y, -item.z, 0.97, 0.27, 0.54, map ? 0xffffff : item.obstacle.color, 'plain', 0, 0.68)
           if (!map) add(x, y, -item.z, 0.16, 0.29, 0.57, cream, 'plain', 0, 0.68)
+        }
+        // Lucky trail: a yellow arrow 25 m before the first bundle, pointing down the lane. Two boxes, no new draw.
+        if (item.sign) {
+          const az = item.z - trailLaw.ahead
+          const ad = az - z
+          if (ad > -7 && ad < reach) {
+            const ax = item.lane * width(route, az)
+            add(ax, 1.35, -az, 0.16, 0.18, 1.1, 0xffdc2f)
+            add(ax, 1.35, -(az + 0.9), 0.55, 0.18, 0.45, 0xffdc2f)
+          }
         }
         continue
       }

@@ -364,6 +364,31 @@ export interface Van {
 }
 /** Metres per segment. */
 export const length = c.route.length
+/**
+ * Lucky trail (S13, city-9 only): from stage 2, a seeded chance per section of five runner bundles 6 m apart and a
+ * yellow arrow 25 m before the first. Salts 920-922 sit above pickup salts 900-904 and row salts (rows stay <= 8).
+ */
+export const trailLaw = {
+  salt: 920,
+  count: 5,
+  gap: 6,
+  /** Arrow distance before the first bundle. */
+  ahead: 25,
+  /** Chance by stage index. None before stage 2; 0.04, 0.05, then 0.06. */
+  chance: [0, 0, 0.04, 0.05, 0.06, 0.06, 0.06],
+} as const
+/**
+ * First bundle of a lucky trail in this section, or none. The five stay inside the section and never share a z
+ * with `taken` (F5). Pure: the same arguments always give the same spot.
+ */
+export function trailSpot(seed: number, index: number, stage: number, start: number, taken: readonly number[]) {
+  const chance = trailLaw.chance[Math.min(stage, trailLaw.chance.length - 1)] ?? 0
+  if (!(chance > 0) || !(sample(seed, index, trailLaw.salt) < chance)) return
+  const span = trailLaw.gap * (trailLaw.count - 1)
+  const z0 = start + sample(seed, index, trailLaw.salt + 2) * (length - span)
+  for (let n = 0; n < trailLaw.count; n++) if (taken.some((t) => Math.abs(t - (z0 + n * trailLaw.gap)) < 1e-4)) return
+  return { z: z0, lane: Math.floor(sample(seed, index, trailLaw.salt + 1) * 3) - 1 }
+}
 /** Counter-based random access allows replaying sections in either direction. */
 export function sample(seed: number, index: number, salt = 0) {
   let a = seed ^ Math.imul(index + 1, 0x9e3779b9) ^ Math.imul(salt + 1, 0x85ebca6b)
@@ -382,7 +407,7 @@ export interface Section {
 }
 /** Nominal (earliest) runner arrival tick at a distance. */
 const arrive = (z: number) => Math.round(((z - c.lead) * c.hz) / c.speed.runner)
-function populate(seed: number, index: number, section: Section, rules: number, van?: Van, chance = 0, st?: Stage, quiet = false, edge?: Route['edge']) {
+function populate(seed: number, index: number, section: Section, rules: number, van?: Van, chance = 0, st?: Stage, quiet = false, edge?: Route['edge'], stageK = 0) {
   const start = index * length,
     type = section.type
   const random = (k: number) => sample(seed, index, k)
@@ -505,6 +530,19 @@ function populate(seed: number, index: number, section: Section, rules: number, 
     grandmother(random, start + ((Math.floor(random(501) * (rows - 1)) + 1) * length) / rows, items, 500, ['scarf', 'beret'])
   if (st && rules >= 9) pickups(seed, start, items, st, spacing)
   if (van) stage(seed, index, items, van, ambushFor(rules))
+  // After every other encounter, so a trail never moves a row, a person, a pickup or a van post. A shared z skips it.
+  if (rules >= 9 && st) {
+    const spot = trailSpot(seed, index, stageK, start, items.map((a) => a.z))
+    if (spot)
+      for (let n = 0; n < trailLaw.count; n++)
+        items.push({
+          z: spot.z + n * trailLaw.gap,
+          lane: spot.lane,
+          obstacle: content.obstacles.get('bundle'),
+          trail: true,
+          sign: n === 0,
+        })
+  }
   items.sort((a, b) => a.z - b.z)
 }
 /** Rules 9: metres from a half slot to its pickups (F5: never on the half slot's own bundle) and the clear stretch round one. */
@@ -757,7 +795,7 @@ export class Route {
   }
   private fill(j: number, s: Section) {
     const st = this.stageAt(j)
-    populate(this.seed, j, s, this.rules, s.van, this.granny, st?.stage, st?.quiet, this.edge)
+    populate(this.seed, j, s, this.rules, s.van, this.granny, st?.stage, st?.quiet, this.edge, st?.k ?? 0)
   }
   /** Absolute index lookup in the live window. */
   at(i: number) {

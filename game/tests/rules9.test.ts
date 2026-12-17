@@ -507,8 +507,9 @@ it('a recorded city-9 pair with sprints, lunges and combos replays identically (
 }, 60000)
 
 it('city-9 digest is pinned (re-pinned on purpose while city-9 is unreleased: S5 and S8 change it); its routes are city-8\'s', () => {
-  // Rules 9 changes no route item: the first 40 sections of 10 seeds are city-8's, except that the people against the
-  // chaser time their steps from city-9's higher edge (`edge9`, S5).
+  // Rules 9 changes no route item except pickups (filtered above) and the lucky trail (also filtered): the first 40
+  // sections of 10 seeds are city-8's, except that the people against the chaser time their steps from city-9's
+  // higher edge (`edge9`, S5). The digest below is re-pinned because the trail's cash changes unreleased city-9 runs.
   const timing = (items: Item[], edge: typeof edge9) =>
     items.map((it) => {
       if (it.against !== 'chaser') return it
@@ -523,7 +524,7 @@ it('city-9 digest is pinned (re-pinned on purpose while city-9 is unreleased: S5
       a.focus(i * length)
       b.focus(i * length)
       people += b.at(i).items.filter((it) => it.against === 'chaser').length
-      expect(JSON.stringify([b.at(i).van, timing(b.at(i).items.filter((it) => it.obstacle.kind !== 'power'), edge9)])).toBe(JSON.stringify([a.at(i).van, timing(a.at(i).items, a.edge!)]))
+      expect(JSON.stringify([b.at(i).van, timing(b.at(i).items.filter((it) => it.obstacle.kind !== 'power' && !it.trail), edge9)])).toBe(JSON.stringify([a.at(i).van, timing(a.at(i).items, a.edge!)]))
     }
   }
   expect(people).toBeGreaterThan(0)
@@ -535,7 +536,7 @@ it('city-9 digest is pinned (re-pinned on purpose while city-9 is unreleased: S5
     const run = live(seed, 4 * 60 * c.hz)
     eat(JSON.stringify([run.state, run.runner.inputs, run.chaser.inputs]))
   }
-  expect((h >>> 0).toString(16)).toBe('4562f62a')
+  expect((h >>> 0).toString(16)).toBe('b846004c')
 }, 60000)
 
 it('city-9 fixture: the stored pair (sprints, lunges, combo cash) replays to its pinned end', () => {
@@ -549,7 +550,8 @@ it('city-9 fixture: the stored pair (sprints, lunges, combo cash) replays to its
 // ---- S4 review: F2 with every possible sprint, F4 property, recovery cut short, law shape ----
 
 it('F2: a runner made by advance() alone, pressing S on every meter that holds a sprint, replays unchanged against a lunging, bribed chaser (local role runner and chaser)', () => {
-  for (const seed of [3, 11]) {
+  // Seed 3 no longer lunges inside four minutes: trail cash (S13) changes that line. 6 and 11 still lunge and pay.
+  for (const seed of [6, 11]) {
     // Generation as scripted generation makes it: no chaser, no `other`.
     const gen = new Route(seed, 'city-9'),
       a = actor(c.lead),
