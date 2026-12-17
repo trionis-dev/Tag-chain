@@ -611,7 +611,13 @@ export class Route {
     turn: 0,
     items: [],
   }))
-  private distant?: { consumed: number; from: number; item: Item }
+  private distant?: { consumed: number; from: number; item: Item; index: number }
+  /**
+   * Sections built for a lookup outside the live window. A sequential scan only needs the section under the query
+   * and the next one, so two slots are enough; older ones are dropped and the memory stays bounded.
+   */
+  private held: [Section | undefined, Section | undefined] = [undefined, undefined]
+  private heldAt = 0
   private center = -99
   private weights
   /** Generation and collision law of the set (1 when the set names none). */
@@ -779,21 +785,47 @@ export class Route {
       else s.items.length = 0
     }
   }
-  /** Outside the window, evaluate a distant actor's next encounter without retaining its section. */
+  /** Section j from the live window, or a retained build when the window is elsewhere. */
+  private heldSection(j: number) {
+    const live = this.at(j)
+    if (live.index === j) return live
+    const a = this.held[0]
+    if (a && a.index === j) return a
+    const b = this.held[1]
+    if (b && b.index === j) return b
+    const s: Section = { index: j, type: this.typeAt(j), turn: 0, items: [], van: this.van(j) }
+    this.fill(j, s)
+    if (this.heldAt === 0) this.held[0] = s
+    else this.held[1] = s
+    this.heldAt ^= 1
+    return s
+  }
+  /** Next encounter at or past z that lies beyond `consumed`. Distant sections are built once and reused. */
   ahead(z: number, consumed: number) {
     const cached = this.distant
+    // Same `consumed` as the cached encounter: the historical answer, including when z has moved on but not past it.
     if (cached && cached.consumed === consumed && z >= cached.from && z <= cached.item.z) return cached.item
+    // `consumed` advanced but still has not passed that encounter, and the search still starts in its section
+    // (so no earlier item has entered the window). Skip the rebuild. A section now in the live window is read
+    // from there instead, so the returned object stays the one the window holds.
+    if (
+      cached &&
+      consumed > cached.consumed &&
+      consumed < cached.item.z &&
+      z >= cached.from &&
+      z <= cached.item.z &&
+      this.at(cached.index).index !== cached.index &&
+      Math.max(0, Math.floor(Math.max(cached.from, cached.consumed) / length)) ===
+        Math.max(0, Math.floor(Math.max(z, consumed) / length))
+    )
+      return cached.item
     const from = Math.max(z, consumed)
     const i = Math.max(0, Math.floor(from / length))
     for (let j = i; j <= i + 1; j++) {
-      let s = this.at(j)
-      if (s.index !== j) {
-        s = { index: j, type: this.typeAt(j), turn: 0, items: [], van: this.van(j) }
-        this.fill(j, s)
-      }
+      const s = this.heldSection(j)
       const item = s.items.find((it) => it.z > consumed && it.z >= z - 1e-8)
       if (item) {
-        if (s !== this.at(j)) this.distant = { consumed, from: z, item }
+        if (s !== this.at(j)) this.distant = { consumed, from: z, item, index: j }
         return item
       }
     }
