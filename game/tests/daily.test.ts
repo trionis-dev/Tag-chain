@@ -28,7 +28,7 @@ it('the day is the local calendar day, around midnight and across daylight savin
   expect(seedOf(dayOf(new Date(2026, 9, 25, 0, 30)))).toBe(seedOf(dayOf(new Date(2026, 9, 25, 23, 30))))
 })
 
-it('streak: next day adds one, same day counts once, a gap resets to 1, best is kept, a day back changes nothing', () => {
+it('streak: next day adds one, one missed day continues, same day counts once, best is kept, a day back changes nothing', () => {
   let s = nextStreak({ last: '', streak: 0, best: 0 }, '2026-03-28')
   expect(s).toEqual({ last: '2026-03-28', streak: 1, best: 1 })
   s = nextStreak(s, '2026-03-28')
@@ -38,11 +38,59 @@ it('streak: next day adds one, same day counts once, a gap resets to 1, best is 
   expect(s).toEqual({ last: '2026-03-31', streak: 4, best: 4 })
   s = nextStreak(s, '2026-04-01')
   expect(s.streak).toBe(5)
+  // 2026-04-03 is exactly two calendar days after 2026-04-01 (one missed day). The old rule restarted at 1 and kept
+  // best 5; one miss is now forgiven, so the streak continues and adds 1, the same as the next day, and best follows.
   s = nextStreak(s, '2026-04-03')
-  expect(s).toEqual({ last: '2026-04-03', streak: 1, best: 5 })
+  expect(s).toEqual({ last: '2026-04-03', streak: 6, best: 6 })
   expect(nextStreak(s, '2026-04-02')).toBe(s)
-  expect(shownStreak(s, '2026-04-04')).toEqual({ streak: 1, best: 5 })
-  expect(shownStreak(s, '2026-04-05')).toEqual({ streak: 0, best: 5 })
+  expect(shownStreak(s, '2026-04-04')).toEqual({ streak: 6, best: 6 })
+  // 2026-04-05 is two days after the last finish. The old rule showed 0 here; the menu streak stays alive through
+  // two days ago. The zero case (three or more days later) is covered by the forgiveness regression below.
+  expect(shownStreak(s, '2026-04-05')).toEqual({ streak: 6, best: 6 })
+})
+
+it('one missed day is forgiven; two or more missed days restart; the menu streak stays alive through two days ago', () => {
+  const base = { last: '2026-04-01', streak: 5, best: 5 }
+  // The next day and exactly two calendar days later (one missed day) both add 1.
+  expect(nextStreak(base, '2026-04-02')).toEqual({ last: '2026-04-02', streak: 6, best: 6 })
+  expect(nextStreak(base, '2026-04-03')).toEqual({ last: '2026-04-03', streak: 6, best: 6 })
+  // Two missed days, and any longer gap, restart at 1. A higher best is kept; a forgiven run does not lower it.
+  const high = { last: '2026-04-01', streak: 5, best: 9 }
+  expect(nextStreak(high, '2026-04-03')).toEqual({ last: '2026-04-03', streak: 6, best: 9 })
+  expect(nextStreak(high, '2026-04-04')).toEqual({ last: '2026-04-04', streak: 1, best: 9 })
+  expect(nextStreak(high, '2026-04-10')).toEqual({ last: '2026-04-10', streak: 1, best: 9 })
+  // Same day and an earlier day change nothing (same object). A first finish, and a bad last day, still start at 1.
+  expect(nextStreak(base, '2026-04-01')).toBe(base)
+  expect(nextStreak(base, '2026-03-31')).toBe(base)
+  expect(nextStreak({ last: '', streak: 0, best: 0 }, '2026-04-01')).toEqual({ last: '2026-04-01', streak: 1, best: 1 })
+  expect(nextStreak({ last: 'nope', streak: 4, best: 4 }, '2026-04-03')).toEqual({ last: '2026-04-03', streak: 1, best: 4 })
+  // Menu: alive today, yesterday and two days ago; 0 after that. Best stays. A day before last still shows the streak.
+  expect(shownStreak(base, '2026-03-30')).toEqual({ streak: 5, best: 5 })
+  expect(shownStreak(base, '2026-04-01')).toEqual({ streak: 5, best: 5 })
+  expect(shownStreak(base, '2026-04-02')).toEqual({ streak: 5, best: 5 })
+  expect(shownStreak(base, '2026-04-03')).toEqual({ streak: 5, best: 5 })
+  expect(shownStreak(base, '2026-04-04')).toEqual({ streak: 0, best: 5 })
+  expect(shownStreak(base, '2026-05-01')).toEqual({ streak: 0, best: 5 })
+  expect(shownStreak({ last: '', streak: 0, best: 3 }, '2026-04-01')).toEqual({ streak: 0, best: 3 })
+  // Month end, year end, the March daylight-saving weekend, and a leap day: calendar days, not clock hours.
+  expect(nextStreak({ last: '2026-01-30', streak: 2, best: 2 }, '2026-02-01')).toEqual({ last: '2026-02-01', streak: 3, best: 3 })
+  expect(nextStreak({ last: '2026-01-30', streak: 2, best: 2 }, '2026-02-02')).toEqual({ last: '2026-02-02', streak: 1, best: 2 })
+  expect(nextStreak({ last: '2026-12-31', streak: 4, best: 4 }, '2027-01-02')).toEqual({ last: '2027-01-02', streak: 5, best: 5 })
+  expect(nextStreak({ last: '2026-12-31', streak: 4, best: 4 }, '2027-01-03')).toEqual({ last: '2027-01-03', streak: 1, best: 4 })
+  expect(nextStreak({ last: '2026-03-28', streak: 3, best: 3 }, '2026-03-30')).toEqual({ last: '2026-03-30', streak: 4, best: 4 })
+  expect(nextStreak({ last: '2026-03-28', streak: 3, best: 3 }, '2026-03-31')).toEqual({ last: '2026-03-31', streak: 1, best: 3 })
+  expect(nextStreak({ last: '2024-02-28', streak: 1, best: 1 }, '2024-03-01')).toEqual({ last: '2024-03-01', streak: 2, best: 2 })
+  expect(nextStreak({ last: '2024-02-28', streak: 1, best: 1 }, '2024-03-02')).toEqual({ last: '2024-03-02', streak: 1, best: 1 })
+  // Storage still writes the forgiven streak; the same day does not count twice; two misses restart and keep best.
+  const data = new Map<string, string>()
+  const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) }
+  markDaily(storage, '2026-04-01')
+  markDaily(storage, '2026-04-03')
+  expect(readDaily(storage)).toEqual({ last: '2026-04-03', streak: 2, best: 2 })
+  markDaily(storage, '2026-04-03')
+  expect(readDaily(storage)).toEqual({ last: '2026-04-03', streak: 2, best: 2 })
+  markDaily(storage, '2026-04-06')
+  expect(readDaily(storage)).toEqual({ last: '2026-04-06', streak: 1, best: 2 })
 })
 
 it('streak storage: round trip, corrupt data and throwing storage are tolerated', () => {

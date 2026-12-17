@@ -23,7 +23,7 @@ function days(a: string, b: string) {
   const ms = (d: string) => (/^\d{4}-\d\d-\d\d$/.test(d) ? Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8)) : NaN)
   return Math.round((ms(b) - ms(a)) / 864e5)
 }
-/** Last local day a daily run finished, days in a row up to it, and the longest run of days. */
+/** Last local day a daily run finished, the current run up to it (one missed day forgiven), and the longest run. */
 export interface Streak {
   last: string
   streak: number
@@ -43,19 +43,20 @@ export function readDaily(storage: Pick<Storage, 'getItem'> | undefined): Streak
   }
 }
 /**
- * Pure: the streak after a daily run finished on `day`. The next day adds one, the same day counts once, a gap starts
- * again at 1; a day before `last` (clock or time zone moved back) changes nothing. Best is kept.
+ * Pure: the streak after a daily run finished on `day`. The next day adds one, and so does a finish exactly two
+ * calendar days later (one missed day is forgiven). The same day counts once, two or more missed days start again at
+ * 1; a day before `last` (clock or time zone moved back) changes nothing. Best is kept.
  */
 export function nextStreak(s: Streak, day: string): Streak {
   const d = days(s.last, day)
   if (d === 0 || d < 0) return s
-  const streak = d === 1 ? s.streak + 1 : 1
+  const streak = d === 1 || d === 2 ? s.streak + 1 : 1
   return { last: day, streak, best: Math.max(s.best, streak) }
 }
-/** The streak as shown on `day`: still alive today or yesterday, else 0 (best stays). */
+/** The streak as shown on `day`: still alive today, yesterday or two days ago, else 0 (best stays). */
 export function shownStreak(s: Streak, day: string) {
   const d = days(s.last, day)
-  return { streak: d <= 1 ? s.streak : 0, best: s.best }
+  return { streak: d <= 2 ? s.streak : 0, best: s.best }
 }
 /** Record a finished daily run; storage failures are ignored (the run and the menu go on). */
 export function markDaily(storage: Store | undefined, day: string): Streak {
