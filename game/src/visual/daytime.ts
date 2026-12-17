@@ -19,6 +19,8 @@ export const day = {
   sun: { value: new T.Color(1, 1, 1) },
   lamp: { value: new T.Color(0, 0, 0) },
   env: { value: new T.Color(1, 1, 1) },
+  /** Road film, 0 dry to 1 wet. Released sets stay at 0 (`wetFor`). */
+  wet: { value: 0 },
   /** After sunset the sun tiles hold the lamp pools instead of the shade (tiles.ts). */
   night: false,
 }
@@ -161,6 +163,23 @@ export function lookAt(clock: number, weather: Weather, out: Look) {
   out.lamp = a.lamp + (b.lamp - a.lamp) * t
   out.night = clock >= sunset
   return out
+}
+/**
+ * Wetness of an open road, 0 dry to 1 filmed. Clear weather before the lamps is exactly 0 (today's road). Overcast
+ * reads as rain; haze is a light film; the night film follows the lamp fade, so it does not pop when `night` flips.
+ * No sky (underground, or a closed hall) stays dry. The simulation never reads this.
+ */
+export function roadWet(look: Look, sky: number) {
+  if (sky <= 0) return 0
+  const rain = look.weather === 'overcast' ? 0.7 : look.weather === 'haze' ? 0.15 : 0
+  return Math.min(1, Math.max(rain, look.lamp * 0.5) * Math.min(1, sky))
+}
+/**
+ * Value written to `day.wet`. Rules below 9 are the sets that ship, city-1 through city-8 (current included): they
+ * stay at 0 so a released road matches today. City-9 is unreleased, so rain and night may film its road.
+ */
+export function wetFor(rules: number, look: Look, sky: number) {
+  return rules >= 9 ? roadWet(look, sky) : 0
 }
 /** The look of a run at a tick; `minute` and `weather` override the run's own (debug captures). */
 export function dayLook(seed: number, tick: number, out: Look, minute: number | null = null, weather: string | null = null) {

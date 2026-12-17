@@ -5,7 +5,7 @@ import { length } from '../routes'
 import { config } from '../config'
 import { head, places, stairs, tail } from '../places'
 import { mood } from './light'
-import { dayUniforms, directShade, drySurface, facadeFill, facadeKey } from './street'
+import { dayUniforms, directShade, drySurface, facadeFill, facadeKey, wetFloor, wetGloss } from './street'
 import { day } from './daytime'
 
 /**
@@ -76,7 +76,7 @@ export function streetTiles(renderer: T.WebGLRenderer) {
   const modes = new T.Vector3()
   uniforms.tileWeight = { value: weights }
   uniforms.tileMode = { value: modes }
-  Object.assign(uniforms, { dayFill: day.fill, daySun: day.sun, dayLamp: day.lamp, dayEnv: day.env })
+  Object.assign(uniforms, { dayFill: day.fill, daySun: day.sun, dayLamp: day.lamp, dayEnv: day.env, wet: day.wet })
   // A sun tile is baked one of two ways: by day the shade of buildings and trees (shade layer), after sunset the
   // street lamp pools (night: a dark base and the pools). Both read zero light at sunset, when the switch is made.
   const capacity = [1500, 12, 2400]
@@ -331,6 +331,8 @@ export function streetTiles(renderer: T.WebGLRenderer) {
       const map = '#include <map_fragment>'
       // Lit by the scene lights too (max road and paving): those lights already carry the time of day.
       const lit = !(m instanceof T.MeshBasicMaterial)
+      // Road film is the street floors only. Lite never attaches tiles. Walls, props and place sheets stay dry.
+      const floor = kind === 'road' || kind === 'paving'
       const facadeLight = `
           float facing=tile.z>0. ? ${-mood.sun.x} : 0.;
           float key=facing*${facadeKey}*mix(sun,1.,smoothstep(0.,5.,streetPoint.z));
@@ -347,10 +349,12 @@ export function streetTiles(renderer: T.WebGLRenderer) {
           }`
             : `
           ${kind === 'paving' ? 'diffuseColor=original;' : ''}
-          ${drySurface(kind === 'paving', true, lit)}`
-      s.fragmentShader = varying + lookup + s.fragmentShader.replace(map, `
+          ${drySurface(kind === 'paving', true, lit)}
+          ${wetFloor(lit)}`
+      s.fragmentShader = varying + lookup + (floor ? 'uniform float wet;\n' : '') + s.fragmentShader.replace(map, `
         vec4 tile=streetLight(streetPoint);
         float sun=tile.x;
+        ${floor ? 'float wetHere=wet*(tile.w>.5?0.:1.);' : ''}
         vec4 original=diffuseColor;
         ${map}
         vec4 fallback=diffuseColor;
@@ -359,6 +363,8 @@ export function streetTiles(renderer: T.WebGLRenderer) {
         else {${own}
         }
         diffuseColor=mix(fallback,diffuseColor,tile.y);`)
+      // Max: smoother phong highlight and a small sky fresnel. Medium stays in the unlit floor above.
+      if (floor && lit) s.fragmentShader = wetGloss(s.fragmentShader)
     }
     m.needsUpdate = true
   }
