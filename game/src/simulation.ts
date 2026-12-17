@@ -1,6 +1,7 @@
 import { config as c, capTicks, type DashLaw } from './config'
 import { Route, edgeAt } from './routes'
-import { generate, pose, type Item } from './world'
+import { width } from './path'
+import { generate, pose, carCovers, type Item } from './world'
 import type { Action, Events, Role } from './types'
 /** Course encounters shared by both roles. */
 export type { Item } from './world'
@@ -203,8 +204,13 @@ export function advance(
     }
     if (!blocks(item, role, road ? items.rules : 1)) continue
     const { lane, open } = pose(item, tick)
-    if (open) continue
-    if (lane === a.lane) {
+    // pose keeps one lane (the centre, rounded). A rules 6 crossing car is carLength metres across the path,
+    // longer than the gap from a lane boundary to the next lane's centre, so that next lane is inside the body
+    // too. The exit sample (centre exactly 1.5 lanes out) is open in pose and still covers the outer lane.
+    // Earlier sets keep the rounded lane: their released replays stay byte-for-byte the same.
+    const covered = item.flow !== undefined && carCovers(item, tick, a.lane, road ? width(items, item.z) : c.lane)
+    if (open && !covered) continue
+    if (lane === a.lane || covered) {
       if (law && tick <= (a.shieldUntil ?? 0)) {
         // Rules 9: the shield takes the hit once and is gone.
         a.shieldUntil = 0

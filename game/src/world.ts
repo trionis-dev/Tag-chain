@@ -102,6 +102,37 @@ export function cars(item: Item, tick: number, out: Float64Array, reach: number)
   return count
 }
 const one = new Float64Array(8)
+const centreBuf = new Float64Array(8)
+/**
+ * Solid length of a blocking car along the car, in metres (the width across it is 1.42). Crossing cars drive
+ * across the path, so this length lies across the lanes. Drawn cars are centred on the box; anything past it
+ * is overhang and is not solid.
+ */
+export const carLength = 2.52
+/**
+ * Lane position (world lanes, positive across the path) of a crossing car's centre this tick, or NaN when a
+ * rules 6 carriageway has no car within 1.5 lanes of the middle. Includes the exit sample at 1.5 lanes, which
+ * `pose` reports as clear. Earlier-set cross traffic (a `traffic` phase, no `flow`) is reported too, but only
+ * rules 6 cars use it as a solid body; released replays keep the rounded lane.
+ */
+export function crossingCentre(item: Item, tick: number) {
+  if (item.flow) {
+    const n = cars(item, tick, centreBuf, 1.5)
+    let u = NaN
+    for (let i = 0; i < n; i++) if (Math.abs(centreBuf[2 * i]) <= 1.5) u = centreBuf[2 * i]
+    return u === u ? u * item.flow.dir : NaN
+  }
+  if (item.traffic !== undefined) {
+    const t = (((tick - item.traffic) % 210) + 210) % 210
+    return ((item.dir ?? 1) * (t - 75)) / 36
+  }
+  return NaN
+}
+/** Whether the centre of `lane` lies inside the crossing car (`carLength` across the path). */
+export function carCovers(item: Item, tick: number, lane: number, laneWidth: number) {
+  const u = crossingCentre(item, tick)
+  return u === u && Math.abs(u - lane) * laneWidth <= carLength / 2 + 1e-9
+}
 /** Lane, warning direction and remaining time of a pavement intervention. */
 export function pose(item: Item, tick: number) {
   if (item.flow) {

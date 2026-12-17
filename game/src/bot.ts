@@ -2,7 +2,8 @@ import { config as c } from './config'
 import { blocks, type Actor, type Item, type initial } from './simulation'
 import type { Action, Role } from './types'
 import { Route, sample, edgeAt } from './routes'
-import { pose } from './world'
+import { pose, carCovers } from './world'
+import { width } from './path'
 /** Whether an item is one to take for this role: a bundle (runner) or a rules 9 pickup of the role. */
 export function wanted(item: Item, role: Role) {
   return item.obstacle.kind === 'cash' ? role === 'runner' : item.obstacle.kind === 'power' && item.obstacle.for === role
@@ -22,12 +23,18 @@ export function steer(a: Actor, role: Role, items: Item[] | Route, tick: number)
     return [lane > a.lane ? 'R' : 'L']
   }
   if (item.vehicle) {
-    const future = pose(
-      item,
-      tick + Math.max(0, Math.ceil(((item.z - a.z) * c.hz) / (role === 'chaser' ? c.route.chaseSpeed : c.speed.runner)) - 1),
-    )
-    if (!future.open && future.lane === a.lane) return [a.lane === 1 ? 'L' : 'R']
-    return []
+    const speed = role === 'chaser' ? c.route.chaseSpeed : c.speed[role]
+    const arrive = tick + Math.max(0, Math.ceil(((item.z - a.z) * c.hz) / speed) - 1)
+    const future = pose(item, arrive)
+    const w = items instanceof Route ? width(items, item.z) : c.lane
+    // The rounded lane, or any lane whose centre is inside the car's body (see carCovers).
+    const blocksLane = (lane: number) => (item.flow !== undefined && carCovers(item, arrive, lane, w)) || (!future.open && future.lane === lane)
+    if (!blocksLane(a.lane)) return []
+    // Same step as before when that lane is free: from 1 toward 0, otherwise toward +1.
+    const oldDest = a.lane === 1 ? 0 : a.lane + 1
+    const dest = !blocksLane(oldDest) ? oldDest : ([-1, 0, 1].find((n) => n !== a.lane && !blocksLane(n)) ?? a.lane)
+    if (dest === a.lane) return []
+    return [dest > a.lane ? 'R' : 'L']
   }
   if (open) return []
   const blocked = [lane, lane + lean]
@@ -75,7 +82,7 @@ function drive(state: ReturnType<typeof initial>, role: Role, route: Route): Act
   if (next && next.obstacle.kind === 'power' && wanted(next, role) && next.lane === a.lane && next.z - a.z <= c.botLead) return []
   if (next && next.obstacle.kind !== 'cash' && blocks(next, role, route.rules) && next.z - a.z < 3 * c.botLead) {
     const p = pose(next, tick)
-    if (!p.open && (p.lane === target || p.lane + p.lean === target)) return []
+    if ((!p.open && (p.lane === target || p.lane + p.lean === target)) || (next.flow !== undefined && carCovers(next, tick, target, width(route, next.z)))) return []
   }
   return [target > a.lane ? 'R' : 'L']
 }
@@ -91,8 +98,10 @@ function blocked(a: Actor, role: Role, route: Route, tick: number, span: number,
   for (let row = route.ahead(a.z, consumed); row && row.z - a.z <= span; row = route.ahead(row.z, consumed)) {
     consumed = row.z
     if (row.obstacle.kind === 'cash' || !blocks(row, role, route.rules)) continue
-    const p = pose(row, tick + Math.max(0, Math.ceil(((row.z - a.z) * c.hz) / speed) - 1))
+    const at = tick + Math.max(0, Math.ceil(((row.z - a.z) * c.hz) / speed) - 1)
+    const p = pose(row, at)
     if (!p.open && (p.lane === a.lane || p.lane + p.lean === a.lane)) return true
+    if (row.flow !== undefined && carCovers(row, at, a.lane, width(route, row.z))) return true
   }
   return false
 }

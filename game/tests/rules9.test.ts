@@ -535,7 +535,9 @@ it('city-9 digest is pinned (re-pinned on purpose while city-9 is unreleased: S5
     const run = live(seed, 4 * 60 * c.hz)
     eat(JSON.stringify([run.state, run.runner.inputs, run.chaser.inputs]))
   }
-  expect((h >>> 0).toString(16)).toBe('4562f62a')
+  // Re-pinned when crossing cars became a solid body (a centre on a lane boundary blocks both lanes): bot inputs on
+  // city-9 change where a rounded lane used to let a runner through the car. Routes themselves are unchanged.
+  expect((h >>> 0).toString(16)).toBe('ace4d3cb')
 }, 60000)
 
 it('city-9 fixture: the stored pair (sprints, lunges, combo cash) replays to its pinned end', () => {
