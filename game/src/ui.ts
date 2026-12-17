@@ -11,13 +11,14 @@ import { canVibrate, haptics, hapticsOn, setHaptics } from './haptics'
 import { sfx } from './audio/sfx'
 import { Hints, hintsDue, markHints, resetHints } from './hints'
 import { clock, closeCall, popScale, readBest, recordBest, Row, Streak } from './feedback'
+import { bestCombo, cardFile, cardRows, downloadCard, offerCard, type CardFacts } from './card'
 const main = document.querySelector('main')!
 let lang: Lang = navigator.language.startsWith('uk') ? 'uk' : 'en'
 function button(selector: string, fn: () => void) {
   main.querySelector<HTMLButtonElement>(selector)!.onclick = fn
 }
-/** This run's bribes (paid or taken) and near misses of the local role, counted by the HUD for the result screen. */
-const run = { bribes: 0, near: 0 }
+/** This run's bribes (paid or taken), near misses and best close-call combo, counted by the HUD for the result screen. */
+const run = { bribes: 0, near: 0, combo: 0 }
 /** Reduced motion: no kick and no floating; text still shows and fades. */
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 function help() {
@@ -181,7 +182,7 @@ export function hud(bus: Bus, role: Role, law?: DashLaw) {
   const near = main.querySelector<HTMLElement>('#near')!
   const canvas = document.querySelector('canvas')
   const calm = still()
-  run.bribes = run.near = 0
+  run.bribes = run.near = run.combo = 0
   // Feedback (docs/feedback): Web Animations on a few DOM nodes, no layout reads; each animation ends by itself.
   const pops: HTMLElement[] = []
   const row = new Row(),
@@ -274,6 +275,7 @@ export function hud(bus: Bus, role: Role, law?: DashLaw) {
     if (next === combo) return
     if (next > combo) flash(next)
     combo = next
+    run.combo = bestCombo(run.combo, next)
     const ratio = bundleValue(next, law) / law.values[0]
     mult.textContent = role === 'runner' && ratio > 1 ? s.combo.replace('{n}', ratio.toLocaleString(lang)) : ''
   }
@@ -344,6 +346,8 @@ export function result(
   taken = 0,
   price = 0,
   ticks = 0,
+  /** Daily-run streak after this run. Omit on an ordinary run: the card then has no streak row. */
+  streak?: number,
 ) {
   const s = strings[lang]
   const end = outcome(lang, role, winner, taken, price ? { wallet, price } : undefined)
@@ -360,11 +364,40 @@ export function result(
     <b class="metres">${Math.floor(metres)} ${s.m}</b>${mark}<p>${role === 'runner' ? `${s.wallet} ${s.currency}${wallet}` : `${s.taken} ${s.currency}${taken}`}</p>
     <div class="stats">${cell(clock(ticks, c.hz), s.time)}${cell(run.bribes, role === 'runner' ? s.bribesPaid : s.bribesTaken)}${cell(run.near, s.nearMisses)}</div>
     <div class="buttons"><button id="retry">${s.retry}</button>
-    <button id="back">${s.menu}</button></div><p>${saved ? s.saved : s.error}</p></article>`
+    <button id="back">${s.menu}</button></div>
+    <button id="share" type="button">${s.cardShare}</button><p>${saved ? s.saved : s.error}</p></article>`
   const article = main.querySelector('article')!
   if (still) article.style.backgroundImage = `linear-gradient(#101f4299, #101f42e6 62%), url("${still}")`
   button('#retry', retry)
   button('#back', back)
+  const share = main.querySelector<HTMLButtonElement>('#share')!
+  share.onclick = () => {
+    const facts: CardFacts = {
+      role,
+      lang,
+      metres,
+      ticks,
+      hz: c.hz,
+      bribes: run.bribes,
+      combo: run.combo,
+      depth,
+      ...(streak === undefined ? {} : { streak }),
+    }
+    share.disabled = true
+    const canvas = document.createElement('canvas')
+    const host = navigator as Navigator & { canShare?: (data: { files: File[] }) => boolean }
+    cardFile(canvas, facts)
+      .then((file) => offerCard(file, host, downloadCard, cardRows(facts).title))
+      .then(
+        () => {
+          share.disabled = false
+        },
+        () => {
+          share.disabled = false
+          share.textContent = s.error
+        },
+      )
+  }
   // Enter or Space starts the next run straight away on a keyboard.
   main.querySelector<HTMLButtonElement>('#retry')!.focus({ preventScroll: true })
 }
