@@ -5,6 +5,7 @@ import * as T from 'three'
 import { content } from './content'
 import { config as c } from './config'
 import { pose, cars, flow, type Item } from './world'
+import { ambush, sample, worksLaw, type Van } from './routes'
 import { liteCarGeometry, liteCarMaterial, liteSizes } from './visual/litecar'
 import type { Obstacle } from './registry'
 
@@ -12,7 +13,6 @@ import {batch,atlasMaterial,bundleGeometry,faceOf,looks,type Cell,type SecondShe
 import { camoRect, trouserRect } from './visual/cloth'
 import { patchColors, pixelSquares } from './pixel'
 import { ground, placeAt } from './places'
-import { ambush, sample, type Van } from './routes'
 import { crossHalf, crossRoads, kerbCars, pavementRoad, type Kerb } from './scenery'
 type Pedestrians = ReturnType<typeof import('./visual/pedestrians').pedestrians>
 type Point = { x: number; z: number }
@@ -512,7 +512,8 @@ export function crowd(scene: T.Scene, route:Route, photo: boolean, map?: T.Textu
     for (let pass = 0; pass < 2; pass++)
       for (let j = 0; j < items.length; j++) {
         const item = items[j]
-        if (!item.flow && item.traffic === undefined) continue
+        // A scooter reuses the traffic pose but is drawn as boxes below, not as a car (no brand, no car batch).
+        if ((!item.flow && item.traffic === undefined) || item.obstacle.kind === 'scooter') continue
         const dz = item.z - z
         if (dz < -7 || dz > 80) continue
         const w = width(route, item.z)
@@ -533,9 +534,33 @@ export function crowd(scene: T.Scene, route:Route, photo: boolean, map?: T.Textu
         dz = item.z - z
       // Van officers are drawn as long as their van is (vanReach), not cut by their post's distance: their posts
       // lie 8 to 43 m past the van, so the post rule (reach) hid the whole run-out on lite and medium.
-      if (dz < -7 || dz > (item.vehicle ? 80 : item.from ? vanReach : reach)) continue
+      // Roadworks cones stay visible from 40 m on every tier (lite reach is 31).
+      const limit = item.obstacle.kind === 'works' ? Math.max(reach, worksLaw.seen) : item.vehicle ? 80 : item.from ? vanReach : reach
+      if (dz < -7 || dz > limit) continue
       const w = width(route, item.z)
-      if (item.flow || item.traffic !== undefined) continue // drawn above
+      if (item.flow || (item.traffic !== undefined && item.obstacle.kind !== 'scooter')) continue // cars drawn above
+      if (item.obstacle.kind === 'scooter') {
+        // Deck, stem and two wheels along the crossing. The pose is the simulation's, including outside the lanes.
+        const { lane, slide } = pose(item, tick + sub)
+        const x = (lane + slide) * w
+        const dir = item.dir ?? 1
+        const paint = item.obstacle.color
+        add(x, 0.22, -item.z, 1.1, 0.07, 0.28, paint)
+        add(x + dir * 0.42, 0.55, -item.z, 0.06, 0.62, 0.06, 0xc8ccd0)
+        add(x - dir * 0.38, 0.12, -item.z, 0.16, 0.18, 0.08, 0x1a1a1a)
+        add(x + dir * 0.38, 0.12, -item.z, 0.16, 0.18, 0.08, 0x1a1a1a)
+        continue
+      }
+      if (item.obstacle.kind === 'works') {
+        const x0 = item.lane * w,
+          x1 = (item.lane + (item.wide ?? 2) - 1) * w
+        add((x0 + x1) / 2, 0.45, -item.z, Math.abs(x1 - x0) + 0.7, 0.16, 0.28, item.obstacle.color)
+        for (const lx of [x0, x1]) {
+          add(lx, 0.38, -item.z, 0.28, 0.7, 0.28, 0xffb000)
+          add(lx, 0.82, -item.z, 0.12, 0.16, 0.12, 0xfff3c4)
+        }
+        continue
+      }
       const { lane, lean, slide, age, open } = pose(item, tick)
       const x = (lane + slide) * w
       if (item.vehicle || item.obstacle.id === 'car') {

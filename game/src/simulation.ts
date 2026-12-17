@@ -1,6 +1,6 @@
 import { config as c, capTicks, type DashLaw } from './config'
 import { Route, edgeAt } from './routes'
-import { generate, pose, type Item } from './world'
+import { generate, lanesOf, pose, type Item } from './world'
 import type { Action, Events, Role } from './types'
 /** Course encounters shared by both roles. */
 export type { Item } from './world'
@@ -202,9 +202,14 @@ export function advance(
       continue
     }
     if (!blocks(item, role, road ? items.rules : 1)) continue
-    const { lane, open } = pose(item, tick)
-    if (open) continue
-    if (lane === a.lane) {
+    const posed = pose(item, tick)
+    if (posed.open) continue
+    // Wide barriers (rules 9 roadworks) block every lane of `lanesOf`. Anything else is the single posed lane,
+    // so released sets collide exactly as before. F7 also reads this lane in bot.ts (steer, drive, blocked),
+    // crowd.ts (the view) and recordings.ts (the scripted seed-56 row, still the posed lane). feedback.ts
+    // closeCall is only a tick window; the near-miss event below is what it times.
+    const lanes = item.wide && item.wide > 1 ? lanesOf(item, tick) : [posed.lane]
+    if (lanes.includes(a.lane)) {
       if (law && tick <= (a.shieldUntil ?? 0)) {
         // Rules 9: the shield takes the hit once and is gone.
         a.shieldUntil = 0
@@ -214,10 +219,10 @@ export function advance(
       }
       a.z -= c.penalty
       a.hit = c.hitTicks
-      a.knock = item.vehicle ? 57 : 19
+      a.knock = item.knock ?? (item.vehicle ? 57 : 19)
       // Rules 9: a hit ends a sprint or lunge (with no recovery) and the combo.
       if (law) a.dashT = a.dashRec = a.combo = 0
-    } else if (Math.abs(lane - a.lane) === 1) {
+    } else if (lanes.some((lane) => Math.abs(lane - a.lane) === 1)) {
       emit('nearMiss', role)
       // Rules 9: a close call, a near miss shortly after the actor's own lane change, raises the combo and the meter.
       if (law && tick - (a.moved ?? -1000) <= law.close) {

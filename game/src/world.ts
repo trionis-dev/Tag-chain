@@ -33,6 +33,21 @@ export interface Item {
    */
   flow?: { key: number; dir: number }
   road?: number
+  /**
+   * Rules 9 roadworks: lanes blocked, from the placed `lane` stepping toward +1. Only ever 2, and only from lane
+   * -1 or 0, so one lane of the three stays outside the barrier. Absent: the posed lane alone (every released set).
+   */
+  wide?: number
+  /**
+   * Rules 9 scooter: how many times a car's cross-traffic cycle this crossing runs (2 is twice as fast). Absent: 1,
+   * the car cycle, byte for byte.
+   */
+  pace?: number
+  /**
+   * Rules 9: knock-down ticks on a hit. Absent: 57 for a vehicle and 19 otherwise (`advance`). A scooter sets 19 so
+   * it is not a car's 57 even though it crosses like traffic.
+   */
+  knock?: number
 }
 /**
  * Rules 6 cross traffic, ticks. Time is cut into slots; each slot holds at most one car (sometimes none, never
@@ -115,13 +130,19 @@ export function pose(item: Item, tick: number) {
     return { lane: dir * lane, lean: dir * (u - lane >= -0.25 ? 1 : 0), slide: dir * (u - lane), age: -Infinity, open: false }
   }
   if (item.traffic !== undefined) {
-    const t = (((tick - item.traffic) % 210) + 210) % 210
-    const x = (t - 75) / 36
+    // Pace 1 is the historical car cycle (period 210, one lane per 36 ticks). A faster pace shortens both by the
+    // same factor, so a scooter at pace 2 crosses a lane in 18 ticks. The pace-1 path is the old arithmetic.
+    const pace = item.pace ?? 1
+    const period = pace === 1 ? 210 : 210 / pace
+    const step = pace === 1 ? 36 : 36 / pace
+    const mid = pace === 1 ? 75 : 75 / pace
+    const t = (((tick - item.traffic) % period) + period) % period
+    const x = (t - mid) / step
     const lane = Math.floor(x + 0.5)
     const dir = item.dir ?? 1
     return {
       lane: dir * lane,
-      lean: dir * (t % 36 >= 0 && x - lane >= -0.25 ? 1 : 0),
+      lean: dir * (t % step >= 0 && x - lane >= -0.25 ? 1 : 0),
       slide: dir * (x - lane),
       age: -Infinity,
       open: Math.abs(lane) > 1,
@@ -153,6 +174,20 @@ export function pose(item: Item, tick: number) {
   }
   const age = tick - (item.strike ?? Infinity)
   return { lane, lean, slide, age, open: age >= 0 && age < c.stun * c.hz }
+}
+/**
+ * Lanes an item blocks at this tick. A rules 9 barrier (`wide` > 1) blocks `wide` lanes from its placed lane toward
+ * +1, and nothing while its pose is open. Every other item is only its posed lane: the warning lean is not a second
+ * blocked lane here (callers that dodge the lean still read `pose`).
+ */
+export function lanesOf(item: Item, tick: number) {
+  const p = pose(item, tick)
+  if (p.open) return []
+  const n = item.wide ?? 1
+  if (n <= 1) return [p.lane]
+  const lanes: number[] = []
+  for (let i = 0; i < n; i++) lanes.push(item.lane + i)
+  return lanes
 }
 /** Course revision. Bump whenever generate() changes, so stored recordings made on another course are skipped. */
 export const courseRevision = 2
