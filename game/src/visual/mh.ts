@@ -67,9 +67,10 @@ export function decode(buffer: ArrayBuffer) {
 /**
  * Surface shading of the baked heroes: roughness from the alpha of the normal atlas, ambient occlusion of indirect
  * light from the alpha of the colour atlas (opaque parts only), cloth sheen where the surface is rough. Files
- * without these channels (the crowd) keep a uniform roughness.
+ * without these channels (the crowd) keep a uniform roughness. `rim` (max heroes only) adds a fresnel rim times
+ * `rimColour`, the hemisphere sky colour; medium leaves this shader and its program key as they are.
  */
-function surface(m: T.MeshStandardMaterial, baked: boolean, occlusion: boolean, pattern?: number[][]) {
+function surface(m: T.MeshStandardMaterial, baked: boolean, occlusion: boolean, pattern?: number[][], rim = false) {
   if (!baked) return m
   m.roughness = 1
   const print = pattern && pattern.length === 2 ? camo() : null
@@ -95,24 +96,53 @@ function surface(m: T.MeshStandardMaterial, baked: boolean, occlusion: boolean, 
         }`,
       )
     }
-    s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * texture2D( normalMap, vNormalMapUv ).a;')
-    s.fragmentShader = s.fragmentShader.replace(
-      '#include <lights_physical_fragment>',
-      '#include <lights_physical_fragment>\n#ifdef USE_SHEEN\nmaterial.sheenColor *= smoothstep( 0.74, 0.88, roughnessFactor );\n#endif',
-    )
-    if (occlusion)
-      s.fragmentShader = s.fragmentShader.replace(
-        '#include <aomap_fragment>',
-        `float occ = texture2D( map, vMapUv ).a;
+    s.fragmentShader = patchSurface(s.fragmentShader, s.uniforms, rim, occlusion)
+  }
+  m.customProgramCacheKey = () => humanProgramKey(occlusion, !!print, rim)
+  return m
+}
+/**
+ * Hemisphere sky colour of the max hero rim. `render` copies the live hemisphere sky into it each frame (day and
+ * night). The default is the photo rig's sky fill, so the first frame matches before that copy.
+ */
+export const rimColour = new T.Color(0xe2e4ea)
+/**
+ * Program cache key of a baked human surface. With `rim` false this is the key the material had before the rim
+ * (medium, and every non-hero). The rim adds `-rim` so the max hero does not reuse that program.
+ */
+export function humanProgramKey(occlusion: boolean, print: boolean, rim: boolean) {
+  return 'tc-human-' + occlusion + (print ? '-print' : '') + (rim ? '-rim' : '')
+}
+/**
+ * Roughness from the normal-map alpha, cloth sheen, optional ambient occlusion, and (max heroes) a fresnel rim
+ * times `rimColour`. No new texture: the rim is a few ALU on the existing shader. `rim` false leaves the string
+ * the medium material compiles today.
+ */
+export function patchSurface(fragment: string, uniforms: { rimColour?: { value: T.Color } }, rim: boolean, occlusion: boolean) {
+  let out = fragment.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * texture2D( normalMap, vNormalMapUv ).a;')
+  out = out.replace(
+    '#include <lights_physical_fragment>',
+    '#include <lights_physical_fragment>\n#ifdef USE_SHEEN\nmaterial.sheenColor *= smoothstep( 0.74, 0.88, roughnessFactor );\n#endif',
+  )
+  if (occlusion)
+    out = out.replace(
+      '#include <aomap_fragment>',
+      `float occ = texture2D( map, vMapUv ).a;
         reflectedLight.indirectDiffuse *= occ;
         reflectedLight.indirectSpecular *= occ * occ;
         #ifdef USE_SHEEN
         sheenSpecularIndirect *= occ;
         #endif`,
-      )
-  }
-  m.customProgramCacheKey = () => 'tc-human-' + occlusion + (print ? '-print' : '')
-  return m
+    )
+  if (!rim) return out
+  uniforms.rimColour = { value: rimColour }
+  return (
+    'uniform vec3 rimColour;\n' +
+    out.replace(
+      '#include <opaque_fragment>',
+      'outgoingLight += 0.45 * pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), 4.0) * rimColour;\n#include <opaque_fragment>',
+    )
+  )
 }
 
 /** Pixel-pattern tile: side in pattern pixels (one pixel is about 4.5 mm of cloth, two texels). */
@@ -266,7 +296,7 @@ export function source(name: HumanName, tier: Tier) {
   return f
 }
 
-export async function loadHuman(name: HumanName, anisotropy = 4, tier: Tier = 'medium') {
+export async function loadHuman(name: HumanName, anisotropy = 4, tier: Tier = 'medium', rim = false) {
   const [buffer, colour, normals] = await source(name, tier)
   // Decoded for this figure only (closed after upload); dispose() below frees them with the figure.
   const [map, normalMap] = await Promise.all([fromBlob(colour, true), fromBlob(normals, false)])
@@ -291,6 +321,7 @@ export async function loadHuman(name: HumanName, anisotropy = 4, tier: Tier = 'm
     baked,
     true,
     d.header.pattern,
+    rim,
   )
   const hair = coverage(new T.MeshStandardMaterial({ map, roughness: 0.62, metalness: 0, alphaTest: 0.5, side: T.FrontSide }))
   // Stock normal maps at full strength read as noise on a phone screen; the baked ones are made for it.

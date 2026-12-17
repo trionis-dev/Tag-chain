@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { humanFiles, source } from './mh'
+import { humanFiles, humanProgramKey, patchSurface, rimColour, source } from './mh'
 import { prefetchHeroes } from './hero'
 
 afterEach(() => {
@@ -62,4 +62,26 @@ it('prefetch starts the files of the given tier only; lite and no tier start not
   prefetchHeroes('medium')
   await Promise.resolve()
   expect(images).toEqual([expect.stringMatching(/\/mh-chaser-1k\.webp/), expect.stringMatching(/\/mh-chaser_n-512\.webp/)])
+})
+
+it('max hero rim is a fresnel times the hemisphere sky colour; medium keeps today\'s shader and program key', () => {
+  const chunk = '#include <roughnessmap_fragment>\n#include <lights_physical_fragment>\n#include <aomap_fragment>\n#include <opaque_fragment>'
+  const medium = patchSurface(chunk, {}, false, true)
+  const uniforms: { rimColour?: { value: typeof rimColour } } = {}
+  const max = patchSurface(chunk, uniforms, true, true)
+  // Roughness still comes from the normal-map alpha already loaded. No new sampler.
+  const rough = 'float roughnessFactor = roughness * texture2D( normalMap, vNormalMapUv ).a;'
+  expect(medium).toContain(rough)
+  expect(max).toContain(rough)
+  expect(medium).not.toContain('rimColour')
+  expect(medium).not.toContain('uniform vec3')
+  expect(max).toContain('uniform vec3 rimColour;')
+  expect(max).toContain('outgoingLight += 0.45 * pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), 4.0) * rimColour;')
+  expect(uniforms.rimColour?.value).toBe(rimColour)
+  // The medium key is the one compiled before the rim. The rim does not share that program.
+  expect(humanProgramKey(true, false, false)).toBe('tc-human-true')
+  expect(humanProgramKey(true, true, false)).toBe('tc-human-true-print')
+  expect(humanProgramKey(false, false, false)).toBe('tc-human-false')
+  expect(humanProgramKey(true, false, true)).toBe('tc-human-true-rim')
+  expect(rimColour.getHex()).toBe(0xe2e4ea)
 })
