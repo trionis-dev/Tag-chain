@@ -16,7 +16,7 @@ import { endRun } from './skins/kit'
 import type { initial, Item } from './simulation'
 import type { Role } from './types'
 import { heroesFor, streetFor } from './visual/tiers'
-import { day, lookAt, newLook, runDay, weathers } from './visual/daytime'
+import { day, lookAt, newLook, runDay, weathers, wetFor } from './visual/daytime'
 import type { Step } from './loading'
 import type { Particles } from './visual/particles'
 import { speedFx } from './visual/speedfx'
@@ -177,6 +177,8 @@ export function render(
     day.sun.value.copy(look.sun)
     day.lamp.value.copy(warm).multiplyScalar(look.lamp)
     day.env.value.setRGB(Math.pow(look.fill.r, 0.6), Math.pow(look.fill.g, 0.6), Math.pow(look.fill.b, 0.6)).lerp(white, 1 - sky)
+    // Road film follows the open sky. Rules below 9 (everything that ships, including current) stay at 0.
+    day.wet.value = wetFor(route.rules, look, sky)
     // A closed metro hall (station, transfer tunnel; rules 8) never shows the sky, but its long straight view runs past
     // the camera's far plane: there the sky dome and the lite page background take the hall's dark tint instead.
     const here = places.get(route.typeAt(Math.max(0, Math.floor(z / length))).id)

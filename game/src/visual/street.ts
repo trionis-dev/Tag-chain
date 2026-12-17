@@ -149,6 +149,56 @@ export function drySurface(paving: boolean, sampled = false, lit = false) {
     diffuseColor.rgb+=vec3(.035,.039,.049)${fill}+sun*(vec3(.105,.078,.05)${sun}+dayLamp*.3);`
 }
 
+// Wet asphalt, kept off this string when the uniform is 0: `mix` with 1 and adds times `wetHere` are the dry colour.
+// Darken toward a cooler albedo (not a black road). Medium has no roughness, so a small sheen stands in for it.
+const wetDark = [0.55, 0.58, 0.64]
+const wetSheenK = [0.04, 0.045, 0.05]
+/** Phong highlight tightness at full wet. Higher is smoother. 1 leaves today's shininess. */
+const wetShine = 2.2
+/** Phong specular strength at full wet. The material's specular colour is already dark, so this stays modest. */
+const wetSpec = 1.45
+/** Sky fresnel added into indirect specular at full wet. Small on purpose: an over-shiny road is the risk. */
+const wetEnv = 0.14
+const outgoingLight =
+  'vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + reflectedLight.directSpecular + reflectedLight.indirectSpecular + totalEmissiveRadiance;'
+
+/**
+ * Albedo darken after `drySurface`, and on an unlit floor a sheen that stands in for roughness. `wetHere` 0 (the
+ * uniform at 0, or a tunnel) leaves the dry colour. Lit floors skip the sheen: phong carries the highlight.
+ */
+export function wetFloor(lit: boolean) {
+  const albedo = `diffuseColor.rgb*=mix(vec3(1.),vec3(${wetDark.join(',')}),wetHere);`
+  return lit ? albedo : albedo + `\n    diffuseColor.rgb+=wetHere*vec3(${wetSheenK.join(',')})*(.35+sun);`
+}
+/**
+ * Max road and paving only. Smoother highlight and a fresnel of `dayEnv`, both identity at wet 0. No new map.
+ * `wetHere` is declared next to the tile sample, so a tunnel (tile.w above a half) stays dry.
+ */
+export function wetGloss(fragment: string) {
+  return (
+    'uniform vec3 dayEnv;\n' +
+    fragment
+      .replace(
+        '#include <lights_phong_fragment>',
+        `#include <lights_phong_fragment>
+    material.specularShininess*=mix(1.,${wetShine},wetHere);
+    material.specularStrength*=mix(1.,${wetSpec},wetHere);`,
+      )
+      .replace(
+        outgoingLight,
+        `reflectedLight.indirectSpecular+=wetHere*${wetEnv}*dayEnv*pow(1.-saturate(dot(geometryNormal,geometryViewDir)),4.);
+    ${outgoingLight}`,
+      )
+  )
+}
+/**
+ * The albedo and medium sheen as a colour, the same arithmetic as `wetFloor`. Wet 0 returns `rgb` unchanged.
+ * `lit` skips the sheen, as the max shader does.
+ */
+export function applyRoadWet(rgb: readonly [number, number, number], sun: number, wet: number, lit = false): [number, number, number] {
+  return rgb.map((c, i) => c * (1 + (wetDark[i] - 1) * wet) + (lit ? 0 : wet * wetSheenK[i] * (0.35 + sun))) as [number, number, number]
+}
+
 export function directShade(s: Parameters<T.Material['onBeforeCompile']>[0]) {
   s.fragmentShader =
     'varying float sunAccess;\n' +
