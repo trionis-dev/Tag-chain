@@ -100,6 +100,9 @@ export function prefetchHeroes(tier?: Tier) {
 /** Load both heroes for a tier. */
 
 export async function loadHeroes(tier: Tier, blob: T.Texture, env: T.Texture | null, speeds: Record<Role, number>) {
-  const [runner, chaser] = await Promise.all([loadHuman(heroFile.runner, 4, tier), loadHuman(heroFile.chaser, 4, tier)])
+  const [runner, chaser] = await Promise.all([
+    loadHuman(heroFile.runner, 4, tier, tier === 'max'),
+    loadHuman(heroFile.chaser, 4, tier, tier === 'max'),
+  ])
   return { runner: heroModel(runner, 'runner', blob, env, speeds.runner), chaser: heroModel(chaser, 'chaser', blob, env, speeds.chaser) }
 }

@@ -20,6 +20,7 @@ import { day, lookAt, newLook, runDay, weathers } from './visual/daytime'
 import type { Step } from './loading'
 import type { Particles } from './visual/particles'
 import { speedFx } from './visual/speedfx'
+import { rimColour } from './visual/mh'
 /**
  * A single scene owner for the title screen or a run. The lite tier, or a theme without a photo look,
  * draws the original flat street and characters; medium and max draw the downloaded photo looks.
@@ -166,6 +167,8 @@ export function render(
       open.lerp(white, 1 - sky)
       light.color.copy(color).multiply(open)
       if (ground) (light as T.HemisphereLight).groundColor.copy(ground).multiply(open)
+      // G5: the max hero rim is this sky colour (fresnel in the hero shader). Medium has no rim uniform.
+      if (ground && tier === 'max') rimColour.copy(light.color)
     }
     for (let i = 0; i < heroes.length; i++) heroes[i].light(place.light)
     day.night = look.night
