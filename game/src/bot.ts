@@ -2,7 +2,7 @@ import { config as c } from './config'
 import { blocks, type Actor, type Item, type initial } from './simulation'
 import type { Action, Role } from './types'
 import { Route, sample, edgeAt } from './routes'
-import { pose } from './world'
+import { pose, lanesOf } from './world'
 /** Whether an item is one to take for this role: a bundle (runner) or a rules 9 pickup of the role. */
 export function wanted(item: Item, role: Role) {
   return item.obstacle.kind === 'cash' ? role === 'runner' : item.obstacle.kind === 'power' && item.obstacle.for === role
@@ -21,7 +21,8 @@ export function steer(a: Actor, role: Role, items: Item[] | Route, tick: number)
     if (!wanted(item, role) || lane === a.lane) return []
     return [lane > a.lane ? 'R' : 'L']
   }
-  if (item.vehicle) {
+  // A scooter crosses like a car (future pose, one lane) but is not `vehicle`, so a hit is a stumble not a car knock.
+  if (item.vehicle || item.obstacle.kind === 'scooter') {
     const future = pose(
       item,
       tick + Math.max(0, Math.ceil(((item.z - a.z) * c.hz) / (role === 'chaser' ? c.route.chaseSpeed : c.speed.runner)) - 1),
@@ -30,7 +31,8 @@ export function steer(a: Actor, role: Role, items: Item[] | Route, tick: number)
     return []
   }
   if (open) return []
-  const blocked = [lane, lane + lean]
+  // F7: a wide barrier blocks every lane it covers. Every other row keeps the posed lane and its lean.
+  const blocked = item.wide && item.wide > 1 ? lanesOf(item, tick) : [lane, lane + lean]
   if (!blocked.includes(a.lane) || (a.lane !== lane && item.z - a.z <= (2 * c.speed[role]) / c.hz)) return []
   const safe = [0, -1, 1].find((n) => !blocked.includes(n))!
   return [safe > a.lane ? 'R' : 'L']
@@ -74,10 +76,16 @@ function drive(state: ReturnType<typeof initial>, role: Role, route: Route): Act
   // Rules 9: a chaser in the lane of his pickup stays there until he has it.
   if (next && next.obstacle.kind === 'power' && wanted(next, role) && next.lane === a.lane && next.z - a.z <= c.botLead) return []
   if (next && next.obstacle.kind !== 'cash' && blocks(next, role, route.rules) && next.z - a.z < 3 * c.botLead) {
-    const p = pose(next, tick)
-    if (!p.open && (p.lane === target || p.lane + p.lean === target)) return []
+    if (occupies(next, tick, target)) return []
   }
   return [target > a.lane ? 'R' : 'L']
+}
+/** Whether `lane` is blocked by this row at `tick`. Wide uses `lanesOf`; every other row keeps the posed lane and its lean. */
+function occupies(item: Item, tick: number, lane: number) {
+  const p = pose(item, tick)
+  if (p.open) return false
+  if (item.wide && item.wide > 1) return lanesOf(item, tick).includes(lane)
+  return p.lane === lane || p.lane + p.lean === lane
 }
 /** Rules 9 bots: metres ahead of the runner kept free of blocking rows in his lane before a sprint. */
 export const sprintClear = 30
@@ -91,8 +99,7 @@ function blocked(a: Actor, role: Role, route: Route, tick: number, span: number,
   for (let row = route.ahead(a.z, consumed); row && row.z - a.z <= span; row = route.ahead(row.z, consumed)) {
     consumed = row.z
     if (row.obstacle.kind === 'cash' || !blocks(row, role, route.rules)) continue
-    const p = pose(row, tick + Math.max(0, Math.ceil(((row.z - a.z) * c.hz) / speed) - 1))
-    if (!p.open && (p.lane === a.lane || p.lane + p.lean === a.lane)) return true
+    if (occupies(row, tick + Math.max(0, Math.ceil(((row.z - a.z) * c.hz) / speed) - 1), a.lane)) return true
   }
   return false
 }

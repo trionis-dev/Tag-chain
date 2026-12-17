@@ -54,6 +54,9 @@ content.obstacles.register({ id: 'bundle', kind: 'cash', color: 0x72be75 })
 content.obstacles.register({ id: 'shield', kind: 'power', for: 'runner', color: 0x3fa9ff })
 content.obstacles.register({ id: 'magnet', kind: 'power', for: 'runner', color: 0xff4a3d })
 content.obstacles.register({ id: 'radio', kind: 'power', for: 'chaser', color: 0xffc928 })
+// Rules 9 hazards (city-9): a generic electric kick scooter (no brand) and a roadworks barrier. One colour each.
+content.obstacles.register({ id: 'scooter', kind: 'scooter', color: 0x3c4250 })
+content.obstacles.register({ id: 'roadworks', kind: 'works', color: 0xe8a317 })
 content.themes.register({
   id: 'kyiv-day',
   cityId: 'kyiv',

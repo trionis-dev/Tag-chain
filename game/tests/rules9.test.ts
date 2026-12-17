@@ -506,9 +506,10 @@ it('a recorded city-9 pair with sprints, lunges and combos replays identically (
   expect(total.combo).toBeGreaterThan(0)
 }, 60000)
 
-it('city-9 digest is pinned (re-pinned on purpose while city-9 is unreleased: S5 and S8 change it); its routes are city-8\'s', () => {
-  // Rules 9 changes no route item: the first 40 sections of 10 seeds are city-8's, except that the people against the
-  // chaser time their steps from city-9's higher edge (`edge9`, S5).
+it('city-9 digest is pinned (re-pinned on purpose while city-9 is unreleased: S5, S8 and S13 hazards change it); its routes are city-8\'s', () => {
+  // Rules 9 adds pickups and (S13) scooters and roadworks. The first 40 sections of 10 seeds match city-8 once
+  // those are filtered out, except that people against the chaser time their steps from city-9's higher edge
+  // (`edge9`, S5).
   const timing = (items: Item[], edge: typeof edge9) =>
     items.map((it) => {
       if (it.against !== 'chaser') return it
@@ -516,6 +517,7 @@ it('city-9 digest is pinned (re-pinned on purpose while city-9 is unreleased: S5
       const { moves: _m, repeat: _r, ...rest } = it
       return rest
     })
+  const same = (it: Item) => it.obstacle.kind !== 'power' && it.obstacle.kind !== 'scooter' && it.obstacle.kind !== 'works'
   let people = 0
   for (let seed = 0; seed < 10; seed++) {
     const [a, b] = [new Route(seed, 'city-8'), new Route(seed, 'city-9')]
@@ -523,7 +525,7 @@ it('city-9 digest is pinned (re-pinned on purpose while city-9 is unreleased: S5
       a.focus(i * length)
       b.focus(i * length)
       people += b.at(i).items.filter((it) => it.against === 'chaser').length
-      expect(JSON.stringify([b.at(i).van, timing(b.at(i).items.filter((it) => it.obstacle.kind !== 'power'), edge9)])).toBe(JSON.stringify([a.at(i).van, timing(a.at(i).items, a.edge!)]))
+      expect(JSON.stringify([b.at(i).van, timing(b.at(i).items.filter(same), edge9)])).toBe(JSON.stringify([a.at(i).van, timing(a.at(i).items, a.edge!)]))
     }
   }
   expect(people).toBeGreaterThan(0)
@@ -535,7 +537,9 @@ it('city-9 digest is pinned (re-pinned on purpose while city-9 is unreleased: S5
     const run = live(seed, 4 * 60 * c.hz)
     eat(JSON.stringify([run.state, run.runner.inputs, run.chaser.inputs]))
   }
-  expect((h >>> 0).toString(16)).toBe('4562f62a')
+  // Re-pinned: S13 scooters and roadworks change unreleased city-9 autopilot runs (the recorded city-9 fixture
+  // still ends on its previous state). Matchmaking and the dash law are unchanged.
+  expect((h >>> 0).toString(16)).toBe('e9e6355c')
 }, 60000)
 
 it('city-9 fixture: the stored pair (sprints, lunges, combo cash) replays to its pinned end', () => {

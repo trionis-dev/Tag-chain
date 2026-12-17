@@ -4,7 +4,7 @@ import { config as c, dangerLevel, type DashLaw } from './config'
 import { bundleValue } from './simulation'
 import type { Bus, Role } from './types'
 import type { Tier } from './look'
-import { current, length, type Route } from './routes'
+import { current, length, worksLaw, type Route } from './routes'
 import type { Setting, Quality } from './tier'
 import { musicOn, setMusic, toggleMusic } from './audio/control'
 import { canVibrate, haptics, hapticsOn, setHaptics } from './haptics'
@@ -413,6 +413,18 @@ export function sign(route: Route, z: number, tick = 0) {
   const labels: Record<string, string> = strings[lang].signs
   // A van that has stopped ahead (doors still shut or just opening) outranks the place sign.
   const van = [route.at(i), next].find((s) => s.van && s.van.z > z && tick >= s.van.stop && tick < s.van.open + 60)
-  node.textContent = van ? labels.van : (i + 1) * length - z < 24 ? (labels[name] ?? '') : ''
+  if (van) {
+    node.textContent = labels.van
+    return
+  }
+  // Rules 9: a roadworks barrier within its cone distance, then a scooter crossing, outrank the place name.
+  const ahead = [route.at(i), next].flatMap((s) => s.items)
+  const works = ahead.find((it) => it.obstacle.kind === 'works' && it.z > z && it.z - z <= worksLaw.seen)
+  if (works) {
+    node.textContent = strings[lang].roadworks
+    return
+  }
+  const scooter = ahead.find((it) => it.obstacle.kind === 'scooter' && it.z > z && it.z - z <= 25)
+  node.textContent = scooter ? strings[lang].scooter : (i + 1) * length - z < 24 ? (labels[name] ?? '') : ''
 }
 

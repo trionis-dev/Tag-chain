@@ -42,7 +42,7 @@ export interface MapTheme {
 /** Shared world definitions for both graphics tiers. */
 export interface Obstacle {
  id:string
- kind:'officer'|'pedestrian'|'cash'|'car'|'runner'|'power'
+ kind:'officer'|'pedestrian'|'cash'|'car'|'runner'|'power'|'scooter'|'works'
  color:number
  /** Rules 9 pickups (kind `power`): the role that takes it; the other role passes it. Never blocks anyone. */
  for?:Role

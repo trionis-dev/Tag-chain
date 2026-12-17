@@ -277,7 +277,8 @@ sets.register({
  * its dash law (`dash9`) and a higher chaser edge (`edge9`): a meter per actor, input `S` (wire code 3, recording v4)
  * sprints the runner or lunges the chaser, close calls build a combo that raises the bundle value (see `advance`).
  * Own copies of city-8's tables, so tuning city-9 never touches city-8. Its stage table (`stages9`) adds the
- * pickups (shield, magnet, radio; `pickup9`, see `pickups`). New runs and scripted recordings stay on `current`.
+ * pickups (shield, magnet, radio; `pickup9`, see `pickups`) and two hazards (`scooterLaw`, `worksLaw`): a kick
+ * scooter crossing like traffic, and a two-lane roadworks barrier. New runs and scripted recordings stay on `current`.
  */
 sets.register({
   id: 'city-9',
@@ -530,6 +531,108 @@ function pickups(seed: number, start: number, items: Item[], st: Stage, spacing:
   }
 }
 /**
+ * Rules 9 scooter (city-9): one electric kick scooter per section from stage 2, salt 930, never on stairs or metro.
+ * It crosses like earlier-set traffic at `pace` 2 (knock 19, not a car's 57). Dropped when its z is already taken
+ * or a non-bundle stands within `pickupLaw.clear` metres (F5: pickups and rows stay put).
+ */
+export const scooterLaw = {
+  salt: 930,
+  pace: 2,
+  knock: 19,
+  chance: [0, 0, 0.15, 0.2, 0.25, 0.25, 0.25],
+} as const
+/**
+ * Where a rules 9 scooter crosses this section, or nothing. `underground` is a type with stairs or metro.
+ * `taken` is every z already in the section; `busy` is the non-bundle ones (the 3 m clear stretch).
+ */
+export function scooterSpot(seed: number, index: number, stage: number, underground: boolean, taken: readonly number[], busy: readonly number[]) {
+  const chance = scooterLaw.chance[Math.min(stage, scooterLaw.chance.length - 1)] ?? 0
+  if (!(chance > 0) || underground || !(sample(seed, index, scooterLaw.salt) < chance)) return
+  const z = index * length + sample(seed, index, scooterLaw.salt + 1) * length
+  if (taken.some((t) => Math.abs(t - z) < 1e-4) || busy.some((t) => Math.abs(t - z) < pickupLaw.clear)) return
+  const arrival = Math.round(((z - c.lead) * c.hz) / c.speed.runner)
+  const period = 210 / scooterLaw.pace
+  return {
+    z,
+    traffic: arrival - Math.floor(sample(seed, index, scooterLaw.salt + 2) * period),
+    dir: (sample(seed, index, scooterLaw.salt + 3) < 0.5 ? -1 : 1) as -1 | 1,
+  }
+}
+/**
+ * Rules 9 roadworks (city-9): a static barrier `wide` lanes wide (the placed lane and the next toward +1), salt 940,
+ * from stage 1. Cones are drawn from `seen` metres. `apart` is how close the next wide row may come before it has
+ * to leave the open lane free. Chances run 0.1 to 0.2. Never within one section of a van or a metro end.
+ */
+export const worksLaw = {
+  salt: 940,
+  wide: 2,
+  seen: 40,
+  apart: 15,
+  chance: [0, 0.1, 0.12, 0.14, 0.16, 0.18, 0.2],
+} as const
+/** True when section i or either neighbour is a van or the last section of a metro run (`isEnd` reports that). */
+export function hazardBlocked(isEnd: (i: number) => boolean, i: number) {
+  return isEnd(i - 1) || isEnd(i) || isEnd(i + 1)
+}
+/**
+ * The roadworks barrier a section would hold, before z clearance and the 15 m yield. Lane is only -1 or 0, so
+ * `wide` 2 never covers every lane by itself (the open lane is 1 or -1). `blocked`: see `hazardBlocked`.
+ */
+export function worksCandidate(seed: number, index: number, stage: number, blocked: boolean) {
+  const chance = worksLaw.chance[Math.min(stage, worksLaw.chance.length - 1)] ?? 0
+  if (!(chance > 0) || blocked || !(sample(seed, index, worksLaw.salt) < chance)) return
+  return {
+    z: index * length + sample(seed, index, worksLaw.salt + 2) * length,
+    lane: (sample(seed, index, worksLaw.salt + 1) < 0.5 ? -1 : 0) as -1 | 0,
+  }
+}
+/** Open lane of a roadworks barrier placed at `lane` (the one lane of the three it does not block). */
+export function worksOpen(lane: -1 | 0) {
+  return lane === -1 ? 1 : -1
+}
+/**
+ * Earlier roadworks candidates in the neighbouring sections (the later row is the one that yields). A neighbour
+ * that `hazardBlocked` rejects is not a candidate: it is never placed, so it closes no lane.
+ */
+export function worksNeighbors(
+  seed: number,
+  index: number,
+  stageAt: (i: number) => number,
+  isEnd: (i: number) => boolean,
+) {
+  const out: { z: number; lane: -1 | 0; index: number }[] = []
+  for (const i of [index - 1, index + 1]) {
+    if (i < 0) continue
+    const cand = worksCandidate(seed, i, stageAt(i), hazardBlocked(isEnd, i))
+    if (cand) out.push({ ...cand, index: i })
+  }
+  return out
+}
+/**
+ * Rules 9 roadworks that stay in the section. Dropped on a taken z or within `pickupLaw.clear` of a non-bundle,
+ * and dropped when an earlier wide row within `worksLaw.apart` metres already covers this barrier's open lane
+ * (the later row yields, so a lane stays reachable about 15 m further on).
+ */
+export function worksSpot(
+  seed: number,
+  index: number,
+  stage: number,
+  blocked: boolean,
+  taken: readonly number[],
+  busy: readonly number[],
+  neighbors: readonly { z: number; lane: number; index: number }[],
+) {
+  const cand = worksCandidate(seed, index, stage, blocked)
+  if (!cand || taken.some((t) => Math.abs(t - cand.z) < 1e-4) || busy.some((t) => Math.abs(t - cand.z) < pickupLaw.clear)) return
+  const open = worksOpen(cand.lane)
+  for (const other of neighbors) {
+    const earlier = other.index < index || (other.index === index && other.z < cand.z)
+    if (!earlier || Math.abs(other.z - cand.z) > worksLaw.apart) continue
+    if (other.lane === open || other.lane + 1 === open) return
+  }
+  return { z: cand.z, lane: cand.lane, wide: worksLaw.wide, open }
+}
+/**
  * Rules 5: one grandmother against the chaser, halfway between two officer rows (never in an officer's row),
  * clear of bundles and of the first 10 s. She waits on the kerb, leans the usual warning time, steps into the
  * nearest lane 1.2 s before the chaser's earliest arrival and then sidesteps like an officer. Only the chaser collides with her.
@@ -758,6 +861,42 @@ export class Route {
   private fill(j: number, s: Section) {
     const st = this.stageAt(j)
     populate(this.seed, j, s, this.rules, s.van, this.granny, st?.stage, st?.quiet, this.edge)
+    if (this.rules < 9 || !st || j < 0) return
+    this.hazards(j, s, st.k)
+  }
+  /**
+   * Rules 9 hazards of one section, after every other encounter (rows, people, bundles, pickups, the van), so a
+   * clash skips the hazard and never moves what city-8 already placed. Scooter, then roadworks.
+   */
+  private hazards(j: number, s: Section, stage: number) {
+    const taken = () => s.items.map((it) => it.z)
+    const busy = () => s.items.filter((it) => it.obstacle.kind !== 'cash').map((it) => it.z)
+    const scooter = scooterSpot(this.seed, j, stage, !!(s.type.stairs || s.type.metro), taken(), busy())
+    if (scooter)
+      s.items.push({
+        z: scooter.z,
+        lane: 0,
+        traffic: scooter.traffic,
+        dir: scooter.dir,
+        pace: scooterLaw.pace,
+        knock: scooterLaw.knock,
+        obstacle: content.obstacles.get('scooter'),
+      })
+    const end = (i: number) => {
+      if (i < 0) return false
+      if (this.van(i)) return true
+      const run = this.metro(i)
+      return !!run && run.k === run.length - 1
+    }
+    const works = worksSpot(this.seed, j, stage, hazardBlocked(end, j), taken(), busy(), worksNeighbors(this.seed, j, (i) => this.stageAt(i)?.k ?? 0, end))
+    if (works)
+      s.items.push({
+        z: works.z,
+        lane: works.lane,
+        wide: works.wide,
+        obstacle: content.obstacles.get('roadworks'),
+      })
+    if (scooter || works) s.items.sort((a, b) => a.z - b.z)
   }
   /** Absolute index lookup in the live window. */
   at(i: number) {

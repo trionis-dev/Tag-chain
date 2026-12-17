@@ -113,6 +113,8 @@ export const strings = {
     cardCombo: 'Найкраще комбо',
     cardStreak: 'Серія',
     cardChain: 'Ланцюг: {n}',
+    scooter: 'Самокат',
+    roadworks: 'Ремонт дороги',
   },
   en: {
     first: 'TAG',
@@ -224,6 +226,8 @@ export const strings = {
     cardCombo: 'Best combo',
     cardStreak: 'Streak',
     cardChain: 'Chain depth {n}',
+    scooter: 'Scooter',
+    roadworks: 'Roadworks',
   },
 }
 /** Supported UI languages. */
