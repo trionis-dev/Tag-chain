@@ -184,6 +184,19 @@ export const pilot8: readonly (readonly [number, number])[] = [
   [4, 0.25],
   [5, 0.35],
 ]
+/**
+ * Rules 9 autopilot runner of city-9 by run minute. S12 balance (`balance.mjs --curve city-9`, 200 seeds): pilot8
+ * raised a little so the skilled chaser still catches inside 2.5-5 min once lunges stop finishing most touches.
+ * Own table: city-8's `pilot8` stays frozen.
+ */
+export const pilot9: readonly (readonly [number, number])[] = [
+  [0, 0.07],
+  [1, 0.12],
+  [2, 0.18],
+  [3, 0.24],
+  [4, 0.3],
+  [5, 0.38],
+]
 /** Sections with one row fewer at the start of every stage after the first. */
 export const calm = 2
 /** Stage number (0-based) of section i in a stage table. */
@@ -257,7 +270,7 @@ sets.register({
   pressure: pressure7,
 })
 /**
- * city-8 (current, not released): city-7's data (weights, edge, pressure, stage table) plus rules 8, the metro run:
+ * city-8 (released, frozen): city-7's data (weights, edge, pressure, stage table) plus rules 8, the metro run:
  * a descent, a station, one or two transfer tunnels and an ascent that stay at the lower level together. Reached for
  * the owner's playtest through `?debug&set=city-8` (see debug.ts).
  */
@@ -273,11 +286,11 @@ sets.register({
   pilot: pilot8,
 })
 /**
- * city-9 (not released, not current): city-8's data (weights, pressure, stage table, autopilot table) plus rules 9,
- * its dash law (`dash9`) and a higher chaser edge (`edge9`): a meter per actor, input `S` (wire code 3, recording v4)
- * sprints the runner or lunges the chaser, close calls build a combo that raises the bundle value (see `advance`).
- * Own copies of city-8's tables, so tuning city-9 never touches city-8. Its stage table (`stages9`) adds the
- * pickups (shield, magnet, radio; `pickup9`, see `pickups`). New runs and scripted recordings stay on `current`.
+ * city-9 (current): city-8's data (weights, pressure, stage table) plus rules 9, its dash law (`dash9`), its chaser
+ * edge (`edge9`) and its autopilot table (`pilot9`). A meter per actor, input `S` (wire code 3, recording v4) sprints
+ * the runner or lunges the chaser, close calls build a combo that raises the bundle value (see `advance`).
+ * Own copies of city-8's tables, so city-8 stays frozen. Its stage table (`stages9`) adds the pickups (shield, magnet,
+ * radio; `pickup9`). S12 switched `current` here after the S5 balance targets were met.
  */
 sets.register({
   id: 'city-9',
@@ -288,14 +301,14 @@ sets.register({
   stages: stages9,
   edge: edge9,
   pressure: { ...pressure7 },
-  pilot: pilot8.map(([m, v]) => [m, v] as const),
+  pilot: pilot9,
   dash: dash9,
   pickups: pickup9,
 })
 // A set carries a dash law exactly from rules 9 (`advance` reads it only there).
 for (const s of sets.all()) if (((s.rules ?? 1) >= 9) !== (s.dash !== undefined)) throw Error(s.id)
 /** Set for new runs and the scripted recordings. Replays always use the set stored in the recording. */
-export const current = 'city-8'
+export const current = 'city-9'
 /** Grandmothers against the chaser (rules 5): timings in ticks and placement in metres. */
 export const granny = {
   /** Never where the chaser can be within the first 10 s of a run. */

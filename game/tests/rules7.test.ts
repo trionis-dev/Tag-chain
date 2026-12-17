@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest'
-import { Route, length, sets, current, granny, sample, stages7, edge7, edgeAt, chaseTick, calm, undergroundWeights, pressure7 } from '../src/routes'
+import { Route, length, sets, granny, sample, stages7, edge7, edgeAt, chaseTick, calm, undergroundWeights, pressure7 } from '../src/routes'
 import { config as c, capTicks } from '../src/config'
 import { pose } from '../src/world'
 import { actor, advance, blocks, initial, step, pressureAt } from '../src/simulation'
@@ -32,10 +32,10 @@ function digest(set: string) {
 }
 const stageOf = (i: number) => stages7.reduce((k, st, n) => (i >= st.from ? n : k), 0)
 
-it('city-7 (released; new runs use city-8): the city-6 weights, rules 7, the stage table and the chaser edge', () => {
-  expect(current).toBe('city-8')
+it('city-7 (released): the city-6 weights, rules 7, the stage table and the chaser edge; city-8 scripted recordings stay on city-8', () => {
+  // S12: current moved to city-9. This assertion stays on city-7 and city-8.
   expect(sets.get('city-7')).toMatchObject({ rules: 7, weights: { ...sets.get('city-5').weights, crossing: 4, ...undergroundWeights }, stages: stages7, edge: edge7 })
-  expect(scriptedRecordings().every((r) => r.setId === 'city-8')).toBe(true)
+  expect(scriptedRecordings(false, 'city-8').every((r) => r.setId === 'city-8')).toBe(true)
   // Earlier sets have no stages and no edge, so they take the same code paths as before.
   for (const n of [1, 2, 3, 4, 5, 6]) {
     const r = new Route(1, 'city-' + n)

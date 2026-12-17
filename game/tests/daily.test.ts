@@ -94,14 +94,20 @@ it('a daily run against the daily opponent ends within the cap (player side on t
   }
 }, 60000)
 
-it('a stored daily (city-9) recording is kept and listed but never matched while the current set is city-8', async () => {
+it('a stored city-8 chain is kept and listed but skipped by matching once current is city-9; a city-9 daily recording matches', async () => {
   const data = new Map<string, string>()
   const store = new LocalRecordingStore({ getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) })
-  const r = create('runner', dailyOpponent('chaser', seedOf(days[1])))
-  r.durationTicks = 600
-  await store.save(r)
-  expect((await store.list())[0]).toEqual(r)
-  for (let i = 0; i < 4; i++) expect(await store.pickOpponent('chaser', r.meta.rating)).toMatchObject({ setId: 'city-8' })
+  const old = create('runner')
+  Object.assign(old, { setId: 'city-8', v: 3, durationTicks: 600, result: 'chaser' })
+  await store.save(old)
+  const daily = create('runner', dailyOpponent('chaser', seedOf(days[1])))
+  daily.durationTicks = 600
+  await store.save(daily)
+  const listed = await store.list()
+  expect(listed).toContainEqual(old)
+  expect(listed).toContainEqual(daily)
+  for (let i = 0; i < 4; i++) expect((await store.pickOpponent('chaser', daily.meta.rating)).setId).not.toBe('city-8')
+  expect(await store.pickOpponent('chaser', daily.meta.rating)).toMatchObject({ setId: 'city-9', seed: daily.seed })
 })
 
 it('daily strings exist in both languages', () => {

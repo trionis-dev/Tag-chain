@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest'
-import { Route, sets, edgeAt, pilot8, current } from '../src/routes'
+import { Route, sets, edgeAt, pilot8 } from '../src/routes'
 import { config as c } from '../src/config'
 import { initial, step } from '../src/simulation'
 import { autopilot, mistake } from '../src/bot'
@@ -25,7 +25,8 @@ function pilotDigest(set: string, seeds = 8, ticks = 4 * 60 * c.hz) {
 }
 
 it('city-8 carries the rules 8 autopilot table; earlier sets and routes have none', () => {
-  expect(current).toBe('city-8')
+  // S12: current moved to city-9. This assertion stays on city-8.
+  expect(sets.get('city-8').id).toBe('city-8')
   expect(sets.get('city-8').pilot).toBe(pilot8)
   expect(new Route(1, 'city-8').pilot).toBe(pilot8)
   for (const n of [1, 2, 3, 4, 5, 6, 7]) {
@@ -102,14 +103,15 @@ it('rules 8 autopilot runner: few mistakes at the start, the flat share from min
 })
 
 it('scripted runners on city-8 start with the wallet and are the autopilot runner from the first tick; legacy ones unchanged', () => {
-  const runners = scriptedRecordings().filter((r) => r.role === 'runner')
+  // S12: current is city-9. This assertion stays on city-8.
+  const runners = scriptedRecordings(false, 'city-8').filter((r) => r.role === 'runner')
   expect(runners.map((r) => [r.seed, r.setId, r.startWallet])).toEqual([
     [56, 'city-8', scriptedWallet],
     [27, 'city-8', scriptedWallet],
   ])
   expect(scriptedWallet).toBe(c.bribe)
   // Chasers keep their wallet; the released legacy recordings keep theirs.
-  expect(scriptedRecordings().filter((r) => r.role === 'chaser').every((r) => r.startWallet === 0)).toBe(true)
+  expect(scriptedRecordings(false, 'city-8').filter((r) => r.role === 'chaser').every((r) => r.startWallet === 0)).toBe(true)
   expect(legacyRecordings().map((r) => r.startWallet)).toEqual([0, 0, 0, c.bribe, 0])
   for (const r of runners) {
     expect(r.durationTicks).toBeGreaterThan(2400)

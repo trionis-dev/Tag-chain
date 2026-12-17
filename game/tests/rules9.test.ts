@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest'
-import { Route, sets, current, length, chaseTick, granny } from '../src/routes'
+import { Route, sets, current, length, chaseTick, granny, pilot9 } from '../src/routes'
 import { create, validate, migrate, versionFor, scriptedRecordings, opponent, LocalRecordingStore } from '../src/recordings'
 import { encode, unpack, alphabet } from '../src/wire'
 import { playback } from '../src/playback'
@@ -33,13 +33,15 @@ function finished(role: RunRecording['role'], setId: string, inputs: [number, Ac
   return r
 }
 
-it('city-9 is city-8 data plus rules 9, the dash law and its own edge; new runs stay on city-8', () => {
-  expect(current).toBe('city-8')
+it('city-9 is city-8 data plus rules 9, the dash law, its own edge and autopilot; new runs use city-9', () => {
+  expect(current).toBe('city-9')
   const { id: _a, rules: r8, ...eight } = sets.get('city-8')
   const { id: _b, rules: r9, dash, edge, pickups: _p, ...nine } = sets.get('city-9')
   expect([r8, r9]).toEqual([8, 9])
-  expect({ ...nine, edge: eight.edge, stages: nine.stages!.map(({ power: _w, radio: _r, ...st }) => st) }).toEqual(eight)
+  // S12 tuned city-9's edge and autopilot; the rest of the route data stays city-8's (pickups aside).
+  expect({ ...nine, edge: eight.edge, pilot: eight.pilot, stages: nine.stages!.map(({ power: _w, radio: _r, ...st }) => st) }).toEqual(eight)
   expect(edge).toBe(edge9)
+  expect(nine.pilot).toBe(pilot9)
   // Own copies (S5): tuning city-9's tables never changes city-8's objects.
   for (const k of ['weights', 'stages', 'pressure', 'pilot'] as const) expect(nine[k]).not.toBe(eight[k])
   expect(dash).toBe(dash9)
@@ -72,8 +74,8 @@ it('version matrix: v3 on rules <= 8, v4 on rules 9, v2 standalone, v5 nowhere',
   for (const v of [1, 5, 6]) expect(() => migrate({ ...legacy, v: v as 4 })).toThrow()
   // Unknown set ids stay rejected for v3 and v4 alike.
   for (const v of [3, 4] as const) expect(() => validate({ ...finished('runner', 'city-9'), v, setId: 'city-99' })).toThrow()
-  // Default creation stays v3 on the current set.
-  expect(create('chaser')).toMatchObject({ v: 3, setId: 'city-8' })
+  // Default creation stays v4 on the current set.
+  expect(create('chaser')).toMatchObject({ v: 4, setId: 'city-9' })
 })
 
 it('the store skips v5, v4 on city-8 and v3 on city-9 without deleting them, and lists v3 and v4', async () => {
@@ -93,8 +95,30 @@ it('the store skips v5, v4 on city-8 and v3 on city-9 without deleting them, and
   // A further save appends behind the unreadable entries instead of replacing them.
   await store.save(v3)
   expect(JSON.parse(data.get('tag-chain.v3')!).slice(0, 3)).toEqual([v5, ...wrong])
-  // Matchmaking stays on the current set: the city-9 recording is not offered yet.
-  expect(await store.pickOpponent('chaser', 1000)).toMatchObject({ setId: 'city-8', v: 3 })
+  // Matchmaking stays on the current set (city-9): a stored city-8 chain is kept and skipped.
+  expect(await store.pickOpponent('chaser', 1000)).toMatchObject({ setId: 'city-9', v: 4 })
+})
+
+it('an old cached build skips v4 entries (its migrate throws, the entry stays) while this build accepts v4', () => {
+  // The build that shipped city-8 only: migrate accepts 2 and 3 and throws on anything else, and the store skips
+  // what migrate throws without deleting it (recordings.ts saved()).
+  const migrateOld = (r: { v: number }) => {
+    if (r.v === 2 || r.v === 3) return r
+    throw Error(String(r.v))
+  }
+  const stored = [{ v: 4, keep: 'city-9' }, { v: 3, keep: 'city-8' }, { v: 5, keep: 'future' }]
+  const read: { v: number }[] = []
+  const skipped: { v: number }[] = []
+  for (const entry of stored) {
+    try {
+      read.push(migrateOld(entry))
+    } catch {
+      skipped.push(entry)
+    }
+  }
+  expect(read.map((r) => r.v)).toEqual([3])
+  expect(skipped).toEqual(stored.filter((r) => r.v !== 3))
+  expect(migrate(finished('runner', 'city-9')).v).toBe(4)
 })
 
 it('wire round-trip v4: S is code 3, same bytes as v3 for the other actions', () => {
@@ -171,10 +195,11 @@ it('fixtures city-1 to city-4 stay byte-identical (sha256 pinned; the files are 
 type State = ReturnType<typeof initial>
 const quiet = () => {}
 /**
- * The S4 design law (docs/overhaul-v4/prior/plan-gameplay.md (a)): the mechanics below are checked with these numbers;
- * S5 tuned city-9's own law (`dash9`: fill, lunge cost, energy per close call and per bundle), which the live runs use.
+ * The S4 design law (docs/overhaul-v4/prior/plan-gameplay.md (a)): the mechanics below are checked with these numbers.
+ * S5 tuned city-9's fill, lunge cost, close-call energy and bundle energy. S12 tuned the lunge's speed and recovery
+ * slow on `dash9`; this law keeps the S4 motion (4 m/s for 24 ticks, then 2 m/s slow) so those checks stay exact.
  */
-const law: DashLaw = { ...dash9, fill: 6, closeEnergy: 100, cashEnergy: 250, lunge: { ...dash9.lunge, cost: 600 } }
+const law: DashLaw = { ...dash9, fill: 6, closeEnergy: 100, cashEnergy: 250, lunge: { ...dash9.lunge, cost: 600, speed: 4, slow: 2 } }
 /** A city-9 route with the design law whose only rows are `rows` (ascending z), so a test controls every encounter. */
 function lab(rows: Item[] = []) {
   const route = new Route(1, 'city-9')
@@ -506,7 +531,7 @@ it('a recorded city-9 pair with sprints, lunges and combos replays identically (
   expect(total.combo).toBeGreaterThan(0)
 }, 60000)
 
-it('city-9 digest is pinned (re-pinned on purpose while city-9 is unreleased: S5 and S8 change it); its routes are city-8\'s', () => {
+it('city-9 digest is pinned (re-pinned on purpose when city-9 balance changes: S5, S8, S12); its routes are city-8\'s', () => {
   // Rules 9 changes no route item: the first 40 sections of 10 seeds are city-8's, except that the people against the
   // chaser time their steps from city-9's higher edge (`edge9`, S5).
   const timing = (items: Item[], edge: typeof edge9) =>
@@ -535,7 +560,7 @@ it('city-9 digest is pinned (re-pinned on purpose while city-9 is unreleased: S5
     const run = live(seed, 4 * 60 * c.hz)
     eat(JSON.stringify([run.state, run.runner.inputs, run.chaser.inputs]))
   }
-  expect((h >>> 0).toString(16)).toBe('4562f62a')
+  expect((h >>> 0).toString(16)).toBe('ab5cbc13')
 }, 60000)
 
 it('city-9 fixture: the stored pair (sprints, lunges, combo cash) replays to its pinned end', () => {

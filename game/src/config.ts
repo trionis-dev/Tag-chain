@@ -92,18 +92,18 @@ export interface DashLaw {
   readonly values: readonly number[]
 }
 /**
- * Rules 9 dash law of city-9 (see `DashLaw`). Unreleased: S12 freezes it with the set. S5 tuning (`balance.mjs --curve
- * city-9`, docs/overhaul-v4/plan.md S5) moved four design values: fill every 9 ticks (was 6: full in 150 s), lunge
- * cost 1000 (was 600), no energy per close call (was 100: bots make several close calls a minute) and 40 per bundle
- * (was 250), so a runner sprints about once in two minutes and a lunge finishes about a third of the catches.
- * Frozen to its leaves: tuning makes copies (balance `--try`, tests).
+ * Rules 9 dash law of city-9 (see `DashLaw`). Unreleased until S12. S5 tuning moved fill, lunge cost, close-call
+ * energy and bundle energy. S12 tuning (`balance.mjs --curve city-9`, 200 seeds, docs/overhaul-v4/plan.md S5) lowered
+ * the lunge's extra speed from 4 to 2.45 m/s and its recovery slow from 2 to 0.45 m/s, so a lunge from the bot's
+ * 2.6 m gap usually does not finish the touch (lunge share of touches 15-40 %) while the chaser's edge still ends
+ * the run. Frozen to its leaves: tuning makes copies (balance `--try`, tests).
  */
 export const dash9: DashLaw = Object.freeze({
   max: 1000,
   start: 0,
   fill: 9,
   sprint: Object.freeze({ cost: 1000, speed: 2.5, ticks: 72 }),
-  lunge: Object.freeze({ cost: 1000, speed: 4, ticks: 24, range: 2.7, recover: 36, slow: 2 }),
+  lunge: Object.freeze({ cost: 1000, speed: 2.45, ticks: 24, range: 2.7, recover: 36, slow: 0.45 }),
   close: 30,
   combo: 240,
   closeEnergy: 0,
@@ -111,14 +111,16 @@ export const dash9: DashLaw = Object.freeze({
   values: Object.freeze([100, 150, 150, 200]),
 })
 /**
- * Rules 9 chaser edge of city-9 by run minute, `[from minute, metres per second]` (see `RouteSet.edge`): city-8's
- * `edge7` raised from minute 2 to make up for the runner's sprints (each gains 3 m). S5 tuning, unreleased.
+ * Rules 9 chaser edge of city-9 by run minute, `[from minute, metres per second]` (see `RouteSet.edge`). S12 balance
+ * (`balance.mjs --curve city-9`, 200 seeds, $0 wallet): a slightly hot open so the casual median stays inside
+ * 2.0-3.5 min, then the middle that holds skilled inside 10-16 and expert reach-30 inside 10-30 %. S5's table was
+ * 0.015 / 0.06 / 0.09 / 0.1.
  */
 export const edge9: readonly (readonly [number, number])[] = [
-  [0, 0.015],
-  [2, 0.06],
-  [8, 0.09],
-  [20, 0.1],
+  [0, 0.012],
+  [2, 0.072],
+  [8, 0.091],
+  [20, 0.092],
 ]
 /**
  * Rules 9 pickups (docs/overhaul-v4/plan.md S8): seeded route items of kind `power`, each for one role, taken by passing
