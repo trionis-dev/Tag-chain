@@ -4,7 +4,7 @@ import { config as c, dangerLevel, type DashLaw } from './config'
 import { bundleValue } from './simulation'
 import type { Bus, Role } from './types'
 import type { Tier } from './look'
-import { current, length, type Route } from './routes'
+import { current, length, trailLaw, type Route } from './routes'
 import type { Setting, Quality } from './tier'
 import { musicOn, setMusic, toggleMusic } from './audio/control'
 import { canVibrate, haptics, hapticsOn, setHaptics } from './haptics'
@@ -413,6 +413,12 @@ export function sign(route: Route, z: number, tick = 0) {
   const labels: Record<string, string> = strings[lang].signs
   // A van that has stopped ahead (doors still shut or just opening) outranks the place sign.
   const van = [route.at(i), next].find((s) => s.van && s.van.z > z && tick >= s.van.stop && tick < s.van.open + 60)
-  node.textContent = van ? labels.van : (i + 1) * length - z < 24 ? (labels[name] ?? '') : ''
+  // Lucky trail: the arrow is 25 m before the first bundle. The label shows from the arrow until that bundle, and it
+  // outranks the place name. A van still outranks both.
+  let trail = false
+  if (!van)
+    for (const s of route.slots)
+      for (const it of s.items) if (it.sign && it.z > z && it.z - z <= trailLaw.ahead) trail = true
+  node.textContent = van ? labels.van : trail ? strings[lang].trail : (i + 1) * length - z < 24 ? (labels[name] ?? '') : ''
 }
 
