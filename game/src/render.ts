@@ -20,6 +20,28 @@ import { day, lookAt, newLook, runDay, weathers } from './visual/daytime'
 import type { Step } from './loading'
 import type { Particles } from './visual/particles'
 import { speedFx } from './visual/speedfx'
+
+/** Chase camera distance behind the player, in metres, when the view is not orbiting. */
+export const chaseFollow = 5.7
+/**
+ * Same-lane opponent kept this far in front of the chase camera. Closer than this, the body
+ * (and a back-swinging arm) crosses the near plane. Further in front they stay drawn, including
+ * a chaser in the player's own lane through the last metres before a tag.
+ */
+export const chaseBodyClear = 1.2
+const actorDrawDistance = 55
+
+/**
+ * Whether the other actor is drawn. `behind` is metres behind the camera focus (negative when ahead).
+ * A forward chase camera used to drop a same-lane actor once they were 0.25 m behind the player, so
+ * the chaser vanished for the whole close approach and was already gone at the tag (1.15 m).
+ */
+export function opponentVisible(behind: number, sameLane: boolean, angle: number, cameraBehind: number) {
+  if (!(Math.abs(behind) < actorDrawDistance)) return false
+  if (angle !== 0 || !sameLane) return true
+  return behind < cameraBehind - chaseBodyClear
+}
+
 /**
  * A single scene owner for the title screen or a run. The lite tier, or a theme without a photo look,
  * draws the original flat street and characters; medium and max draw the downloaded photo looks.
@@ -279,6 +301,9 @@ export function render(
     after = state.result ? after + dt : 0
     const lane = (r: Role) =>
       (state[r].lane - Math.sign(state[r].lean) * Math.max(0, (Math.abs(state[r].lean) - 7) / 9)) * width(route, z)
+    const arc = Math.sin(angle / 2),
+      radius = chaseFollow - 2.55 * Math.min(1, arc * 2)
+    const cameraBehind = Math.cos(angle) * radius
     for (const r of ['runner', 'chaser'] as const) {
       const a = state[r],
         model = models[r],
@@ -288,12 +313,11 @@ export function render(
       model.root.position.set(p.x, ground(route, d), p.z)
       // The runner who got away stops and turns round to look back at the chaser.
       model.root.rotation.y = p.yaw + (r === 'runner' && state.result === 'runner' ? Math.PI * lookBack(after) : 0)
-      model.root.visible = r === role || (Math.abs(d - z) < 55 && (angle !== 0 || d > z - 0.25 || a.lane !== player.lane))
+      // Own figure always. The other stays up while they are near, including directly behind in this lane.
+      model.root.visible = r === role || opponentVisible(z - d, a.lane === player.lane, angle, cameraBehind)
       if (debug.pose) model.animate(debug.pose, 1.22, debug.pose === 'rise' ? 0.5 : 0.84)
     }
     pfx?.watch(state, models.runner.root.position, models.chaser.root.position, dt)
-    const arc = Math.sin(angle / 2),
-      radius = 5.7 - 2.55 * Math.min(1, arc * 2)
     const x = lane(role)
     // Camera height follows the ground under the player and the place (lower in the tunnel), never above a
     // ceiling over the camera itself.
