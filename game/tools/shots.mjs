@@ -1,7 +1,7 @@
 // Screenshots of menu, run, orbit at 0/90/180/270 degrees and result, per tier and viewport.
 // Usage: npm run build && node tools/shots.mjs [outDir] [tiers] [feel|polish]   (default ../docs/v3, "lite,medium,max")
 // With "polish" as the third argument it only plays one runner run per tier on a touch phone and captures menu,
-// first hit, chaser within 2.6 m, the result screen and the screen after pressing Enter there (files feel/<tier>-*.jpg).
+// first hit, chaser within 3.5 m, the result screen and the screen after pressing Enter there (files feel/<tier>-*.jpg).
 // With "feel" as the third argument only the route-feel set is captured (phone size, every tier): each place,
 // its transitions, the crossing with cross traffic, the van before and after the doors open (both roles) and
 // the background runners. Files go to <outDir>/<tier>-*.jpg and <outDir>/transitions/.
@@ -35,8 +35,8 @@
 // With "ux" as the third argument it captures the touch UX set (docs/visual/ux, first tier given): menu settings,
 // first-run hints of both roles in English and Ukrainian, the HUD, the result and one tap on Retry, on a tall
 // 412 x 892 phone with emulated safe-area insets and on 390 x 780 (see the block below).
-// With "loading" as the third argument it captures the loading screens before the menu and before a run on a phone
-// (files <outDir>/<tier>-menu.jpg, <tier>-run.jpg, max-menu-uk.jpg; each held at a step by delaying a file) and prints each loading screen's step times and
+// With "loading" as the third argument it captures the menu and the loading screen before a run on a phone (files
+// <outDir>/<tier>-menu.jpg, max-menu-uk.jpg, <tier>-run.jpg; the last held at a step by delaying a file) and prints the step times and
 // whether the first 120 run frames add a shader program or a texture (see the block below).
 // With "perf" as the third argument it captures the ?perf overlay on a touch phone (files <outDir>/<tier>-perf-menu.jpg,
 // <tier>-perf-run.jpg 8 s into a runner run, <tier>-perf-result.jpg with the summary panel) and prints the
@@ -67,6 +67,7 @@ import { mkdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer, preview } from 'vite'
+import { menu, play } from './play.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const out = resolve(process.argv[2] ?? join(here, '../../docs/v3'))
@@ -247,10 +248,7 @@ if (process.argv[4] === 'daytime') {
     const page = await browser.newPage({ viewport: viewports[0], deviceScaleFactor: 2, locale: 'en-GB' })
     page.on('pageerror', (e) => console.error(e.message))
     await page.goto(base + '?tier=' + tier + '&debug')
-    await page.waitForFunction((t) => window.tagChain?.stats.tier === t, tier, { timeout: 60000 })
-    await page.evaluate(() => document.querySelector('#runner').click())
-    await page.waitForSelector('aside')
-    await page.waitForFunction(() => window.tagChain.endurance !== null && window.tagChain.stats.tick > 0 && window.tagChain.route)
+    await play(page, 'runner', tier)
     await page.evaluate(() => (window.tagChain.paused = true))
     if (tier !== 'lite') await page.waitForFunction(() => window.tagChain.stats.heroes && window.tagChain.stats.traffic, null, { timeout: 180000 })
     const plan = await page.evaluate(() => {
@@ -358,7 +356,8 @@ if (process.argv[4] === 'ux') {
     const shot = (n) => page.screenshot({ path: name(n), quality: 82 })
     const frames = () => page.evaluate(async () => { for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame) })
     await page.goto(base + '?tier=' + tier + '&debug')
-    await page.waitForSelector('#' + role, { timeout: 120000 })
+    await menu(page)
+    await page.tap(`[data-pick=${role}]`)
     await page.waitForTimeout(500)
     if (role === 'runner') await shot('menu')
     console.log(await audit(page, `${vp.name} ${locale} menu`, vp.insets))
@@ -427,9 +426,9 @@ if (process.argv[4] === 'ux') {
   process.exit(0)
 }
 if (process.argv[4] === 'loading') {
-  // Loading screens on a phone (docs/visual/loading): files <outDir>/<tier>-menu.jpg (before the menu, held at the
-  // heroes step by delaying one hero file) and <tier>-run.jpg (before the run, held at the music step by delaying the
-  // music files); <tier>-menu-uk.jpg in Ukrainian. A second, undelayed page load prints each loading screen's step
+  // The menu and the loading screen of a run on a phone (docs/visual/loading): files <outDir>/<tier>-menu.jpg (the
+  // illustrated menu, which has no loading screen) and <tier>-run.jpg (before the run, held at the music step by delaying
+  // the music files); max-menu-uk.jpg in Ukrainian. A second, undelayed page load prints each loading screen's step
   // times (debug.loaded) and checks that the first 120 run frames add no shader program and no texture.
   const hold = async (page, pattern) => {
     let release
@@ -451,16 +450,9 @@ if (process.argv[4] === 'loading') {
       const uk = locale === 'uk-UA'
       const page = await browser.newPage({ viewport: viewports[0], deviceScaleFactor: 2, locale })
       page.on('pageerror', (e) => console.error(e.message))
-      // The menu no longer downloads street photos. Hold a hero to expose its first-paint cutout.
-      const before = await hold(page, '**/mh-chaser-*.bin')
       await page.goto(base + '?tier=' + tier + '&debug')
-      if (tier !== 'lite') {
-        await page.waitForFunction(() => [...document.querySelectorAll('.cast img')].filter(i => i.naturalWidth).length === 2)
-        await page.screenshot({ path: join(out, tier + '-menu' + (uk ? '-uk' : '') + '.jpg'), quality: 84 })
-      }
-      before()
-      await page.waitForSelector('.cast img', { state: 'detached', timeout: 120000 })
-      await page.waitForSelector('#runner', { timeout: 120000 })
+      await menu(page)
+      await page.screenshot({ path: join(out, tier + '-menu' + (uk ? '-uk' : '') + '.jpg'), quality: 84 })
       if (!uk) {
         const sheets = tier === 'medium'
         const release = await hold(page, sheets ? '**/shops-*.webp' : '**/*.mid')
@@ -474,9 +466,8 @@ if (process.argv[4] === 'loading') {
     const page = await browser.newPage({ viewport: viewports[0], deviceScaleFactor: 2, locale: 'en-GB' })
     page.on('pageerror', (e) => console.error(e.message))
     await page.goto(base + '?tier=' + tier + '&debug')
-    await page.waitForSelector('#runner', { timeout: 120000 })
-    await page.waitForSelector('.cast img', { state: 'detached', timeout: 120000 })
-    const menu = await page.evaluate(() => window.tagChain.loaded)
+    await menu(page)
+    const opened = await page.evaluate(() => window.tagChain.loaded)
     await page.evaluate(() => document.querySelector('#runner').click())
     await page.waitForSelector('aside', { timeout: 120000 })
     const run = await page.evaluate(() => window.tagChain.loaded)
@@ -491,7 +482,7 @@ if (process.argv[4] === 'loading') {
       }
       return { warm: d.warm, programs, textures }
     })
-    console.log(tier, 'SwiftShader, not a phone: loading ms', JSON.stringify({ menu, run }))
+    console.log(tier, 'SwiftShader, not a phone: loading ms', JSON.stringify({ menu: opened, run }))
     console.log(tier, 'first 120 run frames', JSON.stringify(first), first.programs === first.warm.programs && first.textures === first.warm.textures ? 'nothing new' : 'NEW PROGRAMS OR TEXTURES')
     await page.close()
   }
@@ -576,10 +567,7 @@ if (process.argv[4] === 'metro') {
     // First-run hints already seen, so they do not cover the view.
     await page.addInitScript(() => localStorage.setItem('tag-chain.hints', 'runner,chaser'))
     await page.goto(base + '?tier=' + tier + '&debug&set=city-8&metro')
-    await page.waitForFunction((t) => window.tagChain?.stats.tier === t, tier, { timeout: 60000 })
-    await page.evaluate(() => document.querySelector('#runner').click())
-    await page.waitForSelector('aside')
-    await page.waitForFunction(() => window.tagChain.endurance !== null && window.tagChain.stats.tick > 0 && window.tagChain.route)
+    await play(page, 'runner', tier)
     await page.evaluate(() => (window.tagChain.paused = true))
     if (tier !== 'lite') await page.waitForFunction(() => window.tagChain.stats.heroes && window.tagChain.stats.traffic, null, { timeout: 180000 })
     const run = await page.evaluate(() => {
@@ -661,13 +649,11 @@ if (process.argv[4] === 'lviv') {
         localStorage.setItem('tag-chain.city.v1', 'lviv-day')
       })
       await page.goto(base + '?tier=' + tier + '&style=' + (process.argv[6] ?? 'classic') + '&debug')
-      await page.waitForFunction((t) => window.tagChain?.stats.tier === t, tier, { timeout: 60000 })
+      await menu(page)
       await page.waitForFunction(() => window.tagChain.loaded?.kind === 'menu')
       await page.waitForTimeout(2500)
       await page.screenshot({ path: join(out, tier + '-menu.jpg'), quality: 86, type: 'jpeg' })
-      await page.evaluate(() => document.querySelector('#runner').click())
-      await page.waitForSelector('aside')
-      await page.waitForFunction(() => window.tagChain.endurance !== null && window.tagChain.stats.tick > 0 && window.tagChain.route)
+      await play(page, 'runner', tier)
       await page.evaluate(() => (window.tagChain.paused = true))
       // The street's name in the HUD follows the run's clock, which is stopped here, not the fixed view.
       await page.addStyleTag({ content: '#sign { visibility: hidden }' })
@@ -710,9 +696,7 @@ if (process.argv[4] === 'extras') {
       page.on('console', (m) => m.type() === 'error' && console.error(m.text()))
       await page.addInitScript(() => localStorage.setItem('tag-chain.hints', 'runner,chaser'))
       await page.goto(base + '?tier=' + tier + '&style=' + style + '&debug&set=city-16')
-      await page.waitForFunction((t) => window.tagChain?.stats.tier === t && document.querySelector('#runner'), tier, { timeout: 120000 })
-      await page.evaluate(() => document.querySelector('#runner').click())
-      await page.waitForFunction(() => window.tagChain.endurance && window.tagChain.stats.tick > 0 && window.tagChain.route, null, { timeout: 120000 })
+      await play(page, 'runner', tier)
       await page.evaluate(() => (window.tagChain.paused = true))
       if (tier !== 'lite') await page.waitForFunction(() => window.tagChain.stats.heroes && window.tagChain.stats.traffic, null, { timeout: 120000 })
       const views = await page.evaluate(() => {
@@ -757,9 +741,7 @@ if (process.argv[4] === 'style') {
       page.on('console', (m) => m.type() === 'error' && console.error(m.text()))
       await page.addInitScript(() => localStorage.setItem('tag-chain.hints', 'runner,chaser'))
       await page.goto(base + '?tier=' + tier + '&style=' + style + '&debug&set=city-8&metro')
-      await page.waitForFunction((t) => window.tagChain?.stats.tier === t && document.querySelector('#runner'), tier, { timeout: 120000 })
-      await page.evaluate(() => document.querySelector('#runner').click())
-      await page.waitForFunction(() => window.tagChain.endurance && window.tagChain.stats.tick > 0 && window.tagChain.route, null, { timeout: 120000 })
+      await play(page, 'runner', tier)
       await page.evaluate(() => (window.tagChain.paused = true))
       if (tier !== 'lite') await page.waitForFunction(() => window.tagChain.stats.heroes && window.tagChain.stats.traffic, null, { timeout: 120000 })
       const views = await page.evaluate(() => {
@@ -808,10 +790,7 @@ if (process.argv[4] === 'underground') {
     const page = await browser.newPage({ viewport: viewports[0], deviceScaleFactor: 2, locale: 'en-GB' })
     page.on('pageerror', (e) => console.error(e.message))
     await page.goto(base + '?tier=' + tier + '&debug')
-    await page.waitForFunction((t) => window.tagChain?.stats.tier === t, tier, { timeout: 60000 })
-    await page.evaluate(() => document.querySelector('#runner').click())
-    await page.waitForSelector('aside')
-    await page.waitForFunction(() => window.tagChain.endurance !== null && window.tagChain.stats.tick > 0 && window.tagChain.route)
+    await play(page, 'runner', tier)
     if (tier !== 'lite') await page.waitForFunction(() => window.tagChain.stats.heroes && window.tagChain.stats.traffic, null, { timeout: 120000 })
     await page.evaluate(() => (window.tagChain.paused = true))
     const at = Object.fromEntries(await page.evaluate(() => window.tagChain.preview()))
@@ -871,20 +850,19 @@ for (const tier of polish ? tiers : []) {
   const page = await browser.newPage({ viewport: viewports[0], deviceScaleFactor: 2, locale: 'uk-UA', hasTouch: true, isMobile: true })
   page.on('pageerror', (e) => console.error(e.message))
   await page.goto(base + '?tier=' + tier + '&debug')
-  await page.waitForFunction((t) => window.tagChain?.stats.tier === t, tier, { timeout: 60000 })
+  await menu(page)
   const frames = () => page.evaluate(async () => { for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame) })
   const shot = (name) => page.screenshot({ path: join(out, 'feel', tier + '-' + name + '.jpg'), quality: 80 })
   mkdirSync(join(out, 'feel'), { recursive: true })
   await frames()
   await shot('menu')
-  await page.evaluate(() => document.querySelector('#runner').click())
-  await page.waitForSelector('aside')
-  // The runner never steers. Pause at the first hit, then when the chaser is within 2.6 m without a hit.
+  await play(page, 'runner', tier)
+  // The runner never steers. Pause at the first hit, then when the chaser is close behind (3.1 m after one hit) without a hit.
   await page.evaluate(() => {
     const gap = document.querySelector('#gap'), aside = document.querySelector('aside'), seen = (window.seen = {})
     const pause = (name) => !seen[name] && (seen[name] = window.tagChain.paused = true)
     new MutationObserver(() => aside.classList.contains('hit') && pause('hit')).observe(aside, { attributes: true })
-    new MutationObserver(() => parseFloat(gap.textContent) < 2.6 && !aside.classList.contains('hit') && pause('danger'))
+    new MutationObserver(() => parseFloat(gap.textContent) < 3.5 && !aside.classList.contains('hit') && pause('danger'))
       .observe(gap, { childList: true, characterData: true, subtree: true })
   })
   for (const name of ['hit', 'danger']) {
@@ -921,7 +899,7 @@ for (const tier of polish || rules5 || rules6 || city6Shots ? [] : tiers)
     const page = await browser.newPage({ viewport: viewports[0], deviceScaleFactor: 2, locale: 'uk-UA' })
     page.on('pageerror', (e) => console.error(e.message))
     await page.goto(base + '?tier=' + tier + '&debug')
-    await page.waitForFunction((t) => window.tagChain?.stats.tier === t, tier, { timeout: 60000 })
+    await menu(page)
     const shot = async (name, options = {}) => {
       await page.evaluate(async (opts) => {
         Object.assign(window.tagChain, opts)
@@ -930,11 +908,7 @@ for (const tier of polish || rules5 || rules6 || city6Shots ? [] : tiers)
       await page.screenshot({ path: join(out, name + '.jpg'), quality: 80 })
     }
     if (role === 'runner') await shot(tier + '-menu')
-    await page.evaluate((role) => {
-      document.querySelector('#' + role).click()
-    }, role)
-    await page.waitForSelector('aside')
-    await page.waitForFunction(() => window.tagChain.endurance !== null && window.tagChain.stats.tick > 0)
+    await play(page, role, tier)
     await page.evaluate(() => (window.tagChain.paused = true))
     if (role === 'runner') {
       // Every route type of the current set, then (medium) the first view of each ordered type pair, looking
@@ -959,7 +933,8 @@ for (const tier of polish || rules5 || rules6 || city6Shots ? [] : tiers)
         if (name === 'underpass' && tier === 'medium')
           for (const deg of [0, 180]) await shot('routes/underpass-orbit-' + deg, { distance: i * 108 + 40, angle: (deg * Math.PI) / 180 })
       }
-      if (seen.size !== 7) throw Error('Missing segment type: ' + [...seen])
+      const missing = (await page.evaluate((n) => Array.from({ length: n }, (_, i) => window.tagChain.route.typeAt(i).id), names.length)).filter((id) => !seen.has(id))
+      if (missing.length) throw Error('Missing segment type: ' + [...new Set(missing)])
       if (tier === 'medium') {
         const pairs = new Set()
         for (let i = 1; i < names.length; i++) {
@@ -990,10 +965,7 @@ async function routeFeel(tier, role) {
   if (street) page.on('console', m => ['warning','error'].includes(m.type()) && console.log(m.text()))
   page.on('pageerror', (e) => console.error(e.message))
   await page.goto(base + '?tier=' + tier + '&debug')
-  await page.waitForFunction((t) => window.tagChain?.stats.tier === t, tier, { timeout: 60000 })
-  await page.evaluate((role) => document.querySelector('#' + role).click(), role)
-  await page.waitForSelector('aside')
-  await page.waitForFunction(() => window.tagChain.endurance !== null && window.tagChain.stats.tick > 0 && window.tagChain.route)
+  await play(page, role, tier)
   await page.evaluate(() => (window.tagChain.paused = true))
   mkdirSync(join(out, 'transitions'), { recursive: true })
   const shot = async (name, options) => {
@@ -1028,8 +1000,13 @@ async function routeFeel(tier, role) {
         for (const a of s.items) if (a.vehicle && a.traffic !== undefined) cross[a.dir ?? 1] ??= { z: a.z, traffic: a.traffic, dir: a.dir ?? 1 }
     }
     r.focus(0)
-    return { types, vans, crossing, parked, cross }
+    return { types, vans, crossing, parked, cross, seed: r.seed, set: r.set, rules: r.rules }
   }, vehicles)
+  // Since rules 6 the cross cars come in an irregular flow without a fixed arrival: find when one is in the middle lane.
+  if (plan.rules >= 6 && (vehicles || feel)) {
+    plan.cross = await passes(plan.seed, plan.set)
+    plan.crossing = plan.cross[1]
+  }
   if (crowdShots) {
     await page.waitForFunction(() => window.tagChain.stats.traffic && window.tagChain.stats.heroes, null, { timeout: 180000 })
     const list = process.argv[5] ? JSON.parse(process.argv[5]) : crowdPlan
@@ -1222,11 +1199,9 @@ async function ending(tier) {
     const page = await browser.newPage({ viewport: viewports[0], deviceScaleFactor: 2, locale: 'uk-UA' })
     page.on('pageerror', (e) => console.error(e.message))
     await page.goto(base + '?tier=' + tier + '&debug')
-    await page.waitForFunction((t) => window.tagChain?.stats.tier === t, tier, { timeout: 60000 })
+    await menu(page)
     await page.evaluate(setup ?? (() => {}))
-    await page.evaluate((role) => document.querySelector('#' + role).click(), role)
-    await page.waitForSelector('aside')
-    await page.waitForFunction(() => window.tagChain.route && window.tagChain.stats.tick > 0)
+    await play(page, role, tier)
     return page
   }
   const shot = async (page, name, options) => {
@@ -1287,10 +1262,7 @@ async function sixth(tier) {
     const page = await browser.newPage({ viewport: viewports[0], deviceScaleFactor: 2, locale: 'uk-UA' })
     page.on('pageerror', (e) => console.error(e.message))
     await page.goto(base + '?tier=' + tier + '&debug')
-    await page.waitForFunction((t) => window.tagChain?.stats.tier === t, tier, { timeout: 60000 })
-    await page.evaluate((role) => document.querySelector('#' + role).click(), role)
-    await page.waitForSelector('aside')
-    await page.waitForFunction(() => window.tagChain.route && window.tagChain.stats.tick > 0)
+    await play(page, role, tier)
     await page.evaluate(() => (window.tagChain.paused = true))
     const shot = async (name, options) => {
       await page.evaluate(async (opts) => {
@@ -1356,15 +1328,42 @@ async function witnesses(seed, set) {
   }
 }
 
+/** First car of each direction on a cross road without a van, with its arrival as the older rules give it: 75 ticks before it stands in the middle lane. */
+async function passes(seed, set) {
+  const { createServer } = await import('vite')
+  const vite = await createServer({ root: join(here, '..'), optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false }, appType: 'custom', logLevel: 'warn' })
+  try {
+    const { Route, length } = await vite.ssrLoadModule('/src/routes.ts')
+    const { pose } = await vite.ssrLoadModule('/src/world.ts')
+    const r = new Route(seed, set)
+    const found = {}
+    for (let i = 2; i < 200 && !(found[1] && found[-1]); i++) {
+      r.focus(i * length)
+      const s = r.at(i)
+      if (s.van) continue
+      for (const x of s.items) {
+        if (!x.flow || found[x.flow.dir]) continue
+        const start = Math.round((x.z / 11) * 60)
+        for (let t = start; t < start + 6000; t++) {
+          const p = pose(x, t)
+          if (p.open || p.lane !== 0 || Math.abs(p.slide) > 0.1) continue
+          found[x.flow.dir] = { z: x.z, traffic: t - 75, dir: x.flow.dir }
+          break
+        }
+      }
+    }
+    return found
+  } finally {
+    await vite.close()
+  }
+}
+
 /** City-6 content captures for one tier (see the usage line). */
 async function content6(tier) {
   const page = await browser.newPage({ viewport: viewports[0], deviceScaleFactor: 2, locale: 'en-GB' })
   page.on('pageerror', (e) => console.error(e.message))
   await page.goto(base + '?tier=' + tier + '&debug')
-  await page.waitForFunction((t) => window.tagChain?.stats.tier === t, tier, { timeout: 60000 })
-  await page.evaluate(() => document.querySelector('#runner').click())
-  await page.waitForSelector('aside')
-  await page.waitForFunction(() => window.tagChain.endurance !== null && window.tagChain.stats.tick > 0 && window.tagChain.route)
+  await play(page, 'runner', tier)
   if (tier !== 'lite') await page.waitForFunction(() => window.tagChain.stats.heroes && window.tagChain.stats.traffic, null, { timeout: 120000 })
   await page.evaluate(() => (window.tagChain.paused = true))
   const shot = async (name, options) => {
@@ -1388,8 +1387,9 @@ async function content6(tier) {
     'underpass-turn': [['approach', -9], ['entry', 3], ['bend', 40], ['exit', 92]],
     concourse: [['approach', -9], ['entry', 3], ['middle', 40], ['exit', 84]],
   }
+  // The metro sections have stairs too, but their own mode ("metro").
   for (const [kind, [i, before]] of Object.entries(plan.first))
-    for (const [name, l] of views[kind]) await shot(kind + '-' + name + '-from-' + before, { distance: i * 108 + l, tick: 20 })
+    for (const [name, l] of views[kind] ?? []) await shot(kind + '-' + name + '-from-' + before, { distance: i * 108 + l, tick: 20 })
   const v = plan.van
   if (!v) throw Error('No van on ' + set)
   const last = v.officers[v.officers.length - 1]

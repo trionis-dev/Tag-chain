@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 import { preview } from 'vite'
+import { play } from './play.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const { chromium } = createRequire(import.meta.url)('playwright')
@@ -38,10 +39,7 @@ if (frameMode) {
     page.on('pageerror', (e) => console.error('page error:', e.message))
     await page.addInitScript(() => localStorage.setItem('tag-chain.hints', 'runner,chaser'))
     await page.goto(server.resolvedUrls.local[0] + '?tier=' + tier + '&debug')
-    await page.waitForFunction((t) => window.tagChain?.stats.tier === t, tier, { timeout: 120000 })
-    await page.evaluate(() => document.querySelector('#runner').click())
-    await page.waitForSelector('aside', { timeout: 120000 })
-    await page.waitForFunction(() => window.tagChain.endurance !== null && window.tagChain.stats.tick > 0 && window.tagChain.route, null, { timeout: 120000 })
+    await play(page, 'runner', tier)
     await page.evaluate(() => (window.tagChain.paused = true))
     if (tier !== 'lite') await page.waitForFunction(() => window.tagChain.stats.heroes && window.tagChain.stats.traffic, null, { timeout: 240000 })
     const distance = 300
@@ -100,7 +98,7 @@ try {
     }
   }
   const canvases = await page.evaluate(() => document.querySelectorAll('canvas').length)
-  console.log('probe done; canvases in the page (game title only, the probe renderer is never attached):', canvases)
+  console.log('probe done; canvases in the page (the illustrated menu has none, the probe renderer is never attached):', canvases)
 } finally {
   await browser.close()
   await new Promise((done) => server.httpServer.close(done))
