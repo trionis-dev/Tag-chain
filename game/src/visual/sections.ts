@@ -7,6 +7,8 @@ import type { Mesher, UV } from '../skins/kit'
 import type { streetTiles } from './tiles'
 import { treeSeed } from './trees'
 
+export { alive, react, startle } from './alive'
+
 type V = [number, number, number]
 
 /** What the street builder (scenery.ts) lends to a section: its brushes work in path coordinates. */
