@@ -51,7 +51,69 @@
   background:radial-gradient(ellipse 21% 30% at 30% 50%,#0a0818b5,transparent),
     radial-gradient(ellipse 26% 36% at 70% 68%,#0a0818b5,transparent);
 }
-.cast canvas {position:absolute; inset:0; width:100%; height:100%; filter:drop-shadow(0 3px 2px #100e1bb3)}
+.cast .figure {
+  position:relative; display:block; width:48%; height:100%; pointer-events:none;
+  transform-origin:bottom center; transition:transform .22s;
+}
+/* Chase perspective: the chaser follows on the left, further back (smaller, higher baseline, behind);
+   the runner leads on the right in the foreground at full size. */
+.cast .figure.chaser {
+  width:43%; height:86%; margin-bottom:7%; z-index:1;
+}
+.cast .figure.runner {width:51%; z-index:2}
+.cast .figure img {
+  display:block; object-fit:contain; object-position:bottom center; width:100%; height:100%;
+  filter:drop-shadow(0 6px 8px #100e1b88) drop-shadow(0 0 5px var(--accent,#ffda35));
+  transition:filter .22s; transform-origin:bottom center; will-change:transform;
+}
+/* Both cutouts are drawn running to the left, so both are mirrored to run to the right.
+   Running stride: a two-beat bounce per cycle with a slight forward lean, phase-offset between the two. */
+.cast .figure.runner img {animation:stride-runner .62s ease-in-out infinite}
+.cast .figure.chaser img {animation:stride-chaser .66s ease-in-out infinite; animation-delay:-.23s}
+@keyframes stride-runner {
+  0%,100% {transform:scaleX(-1) translateY(0) rotate(1.2deg)}
+  25% {transform:scaleX(-1) translateY(-3.2%) rotate(2.6deg)}
+  50% {transform:scaleX(-1) translateY(-.4%) rotate(1.6deg)}
+  75% {transform:scaleX(-1) translateY(-2.6%) rotate(2.2deg)}
+}
+@keyframes stride-chaser {
+  0%,100% {transform:scaleX(-1) translateY(0) rotate(.6deg)}
+  25% {transform:scaleX(-1) translateY(-3.6%) rotate(2.2deg)}
+  50% {transform:scaleX(-1) translateY(-.3%) rotate(1deg)}
+  75% {transform:scaleX(-1) translateY(-2.8%) rotate(1.8deg)}
+}
+/* Ground contact shadow on the cobbles, pulsing with the stride (smaller and lighter at the top of the bounce). */
+.cast .figure::before {
+  content:""; position:absolute; bottom:-1.5%; left:50%; width:58%; height:6.5%; border-radius:50%;
+  background:radial-gradient(ellipse, #0a0706d9 0%, #0a070680 45%, transparent 72%);
+  transform:translateX(-50%); pointer-events:none; z-index:-1;
+}
+.cast .figure.runner::before {animation:contact-runner .62s ease-in-out infinite}
+.cast .figure.chaser::before {animation:contact-chaser .66s ease-in-out infinite; animation-delay:-.23s; width:54%}
+@keyframes contact-runner {
+  0%,50%,100% {transform:translateX(-50%) scale(1); opacity:.95}
+  25%,75% {transform:translateX(-50%) scale(.86); opacity:.7}
+}
+@keyframes contact-chaser {
+  0%,50%,100% {transform:translateX(-50%) scale(1); opacity:.9}
+  25%,75% {transform:translateX(-50%) scale(.84); opacity:.65}
+}
+/* Wardrobe accent: a pool of the worn colour on the cobbles under each figure (img::after never renders). */
+.cast .figure::after {
+  content:""; position:absolute; bottom:-3%; left:50%; width:70%; height:10%; border-radius:50%;
+  background:radial-gradient(ellipse, var(--accent,#ffda35) 0%, transparent 70%);
+  transform:translateX(-50%); opacity:.55; pointer-events:none; z-index:-2;
+  transition:opacity .22s;
+}
+.cast.sel-runner .figure.runner,
+.cast.sel-chaser .figure.chaser {transform:scale(1.055)}
+.cast.sel-runner .figure.runner img,
+.cast.sel-chaser .figure.chaser img {
+  filter:brightness(1.1) drop-shadow(0 0 12px var(--accent,#ffda35)) drop-shadow(0 6px 8px #100e1b88);
+}
+.cast.sel-runner .figure.runner::after,
+.cast.sel-chaser .figure.chaser::after {opacity:.9}
+
 .controls {position:absolute; inset:0; z-index:1}
 .lobby .bar {
   position:absolute; top:max(14px,env(safe-area-inset-top)); left:max(var(--pad),env(safe-area-inset-left));
@@ -153,5 +215,7 @@
 @media (prefers-reduced-motion:reduce) {
   .embers {animation:none}
   .street,.lobby button {transition:none}
+  .cast .figure img, .cast .figure::before {animation:none}
+  .cast .figure img {transform:scaleX(-1)}
   .ground {transform:none}
 }

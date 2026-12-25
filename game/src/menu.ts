@@ -1,5 +1,5 @@
 import { strings, type Lang } from './strings'
-import { content, home, writeCity } from './content'
+import { content, defaults, home, writeCity } from './content'
 import type { Role } from './types'
 import { current } from './routes'
 import type { Setting } from './tier'
@@ -55,10 +55,24 @@ export function openMenu(start: (role: Role, daily: boolean) => void, error: Tro
     <div class="panorama" aria-hidden="true">${themes.map(t =>
       `<img class="street" data-place="${t.cityId}" src="${art}${backdrop(t.id)}" alt="">`).join('')}</div>
     <div class="ground" aria-hidden="true"></div>
-    <div class="embers"></div><div class="cast" aria-hidden="true"></div><div class="controls"></div></div>`
+    <div class="embers"></div><div class="cast">${chaseOrder.map(r =>
+      `<span class="figure ${r}" aria-hidden="true"><img class="${r}" src="${art}${r}.webp" alt=""></span>`).join('')}</div><div class="controls"></div></div>`
   const lobby = main.querySelector<HTMLElement>('.lobby')!
   const controls = lobby.querySelector<HTMLElement>('.controls')!
-  const stage = menuStage(lobby, graphics.tier)
+  const cast = lobby.querySelector<HTMLElement>('.cast')!
+  const stage = menuStage(lobby)
+  // The illustrated cutouts are fixed art, so the worn outfit (or cap) colour shows as an accent glow on each figure.
+  function applyTints() {
+    for (const role of roles) {
+      const loadout = worn(localStorage, role)
+      const usual = content.characters.get(role)
+      const colour = loadout.outfit !== defaults.outfit ? content.cosmetics.get(loadout.outfit).tint ?? usual.jacket
+        : loadout.cap !== defaults.cap ? content.cosmetics.get(loadout.cap).tint ?? usual.hat
+        : usual.jacket
+      const figure = cast.querySelector<HTMLElement>(`.figure.${role}`)
+      figure?.style.setProperty('--accent', '#' + colour.toString(16).padStart(6, '0'))
+    }
+  }
   function draw() {
     const lang = language(), s = strings[lang]
     document.documentElement.lang = lang
@@ -90,8 +104,10 @@ export function openMenu(start: (role: Role, daily: boolean) => void, error: Tro
       lobby.inert = true
       m.wardrobe(lang, changed => {
         lobby.inert = false
-        // The live models wear the new loadout as soon as the wardrobe closes.
-        if (changed) void stage.refresh()
+        if (changed) {
+          void stage.refresh()
+          applyTints()
+        }
         controls.querySelector<HTMLButtonElement>('#clothes')?.focus({ preventScroll: true })
       })
     }))
@@ -134,6 +150,8 @@ export function openMenu(start: (role: Role, daily: boolean) => void, error: Tro
     })
     function pick(role: Role) {
       selected = role
+      cast.classList.toggle('sel-runner', role === 'runner')
+      cast.classList.toggle('sel-chaser', role === 'chaser')
       for (const r of roles) {
         controls.querySelector(`[data-pick="${r}"]`)!.setAttribute('aria-pressed', String(role === r))
         controls.querySelector<HTMLButtonElement>('#' + r)!.hidden = role !== r
@@ -144,6 +162,7 @@ export function openMenu(start: (role: Role, daily: boolean) => void, error: Tro
       button('#' + r, () => { settings = false; start(r, today); today = false })
     }
     pick(selected)
+    applyTints()
   }
   draw()
   return stage.dispose

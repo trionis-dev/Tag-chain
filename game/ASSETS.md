@@ -146,7 +146,7 @@ P: procedural, drawn from an SVG written in `tools/make-icons.mjs` and rendered 
 
 ## Menu backdrop and character artwork (`public/menu/`)
 
-Layered menu artwork in WebP (no metadata), sized for mobile and desktop viewports. The menu always shows the live 3D characters over these backdrops, so a wardrobe change is visible at once. The two character cutouts are no longer shown in the menu.
+Layered menu artwork in WebP (no metadata), sized for mobile and desktop viewports. The transparent cutouts are the menu characters: the chaser follows on the left, the runner leads on the right, both mirrored to run to the right, with a CSS running stride.
 
 | File | Pixels | Bytes | Source | Content |
 |---|---:|---:|---|---|
