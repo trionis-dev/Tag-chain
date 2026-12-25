@@ -135,7 +135,7 @@ Copied unchanged to the site root next to `index.html` (fixed names, so `manifes
 | File | Pixels | Bytes | Source | Content |
 |---|---:|---:|---|---|
 | `manifest.webmanifest` | — | 655 | hand-written | Web app manifest: name, standalone with fullscreen preferred, portrait, colours, relative `start_url`, `scope`, `id`, icons |
-| `share.jpg` | 1200 x 630 | 163,279 | Capture of the title screen on Max, buttons hidden | Preview of a link to the game (`og:image`). JPEG, because not every messenger draws a WebP preview. Never loaded by the game |
+| `share.jpg` | 1200 x 630 | 292,405 | Cover artwork | Preview of a link to the game (`og:image`). JPEG, because not every messenger draws a WebP preview. Never loaded by the game |
 | `icon-192.png` | 192 | 3,653 | P: `tools/make-icons.mjs` | Rounded navy tile on transparent, motif at 80 % |
 | `icon-512.png` | 512 | 12,332 | P: `tools/make-icons.mjs` | As `icon-192.png` |
 | `icon-maskable-512.png` | 512 | 8,321 | P: `tools/make-icons.mjs` | Full-bleed navy, motif at 62 %, inside the 80 % safe circle (purpose `maskable`) |
