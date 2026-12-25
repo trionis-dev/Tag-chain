@@ -30,9 +30,10 @@ export interface Item {
   /**
    * Rules 6: one carriageway of a crossing's cross road with its own seeded, irregular schedule (see `flow`):
    * `key` seeds the schedule, `dir` is the fixed driving direction of the carriageway, `road` the cross road's
-   * centre (the item sits on its carriageway, 2 m before or after it).
+   * centre (the item sits on its carriageway, 2 m before or after it; 2.7 m from city-26). `pace`: ticks per lane of a set
+   * with its own (absent: `paceOf`).
    */
-  flow?: { key: number; dir: number }
+  flow?: { key: number; dir: number; pace?: number }
   road?: number
   /** City-13 cash trail: place of this bundle in its trail (0 first), and its value as a share of a regular bundle. */
   trail?: number
@@ -73,17 +74,17 @@ function draw(key: number, k: number, salt: number) {
 }
 const empty = (key: number, k: number) => draw(key, k, 0) < flow.empty && draw(key, k - 1, 0) >= flow.empty
 /** Pace (ticks per lane) of a carriageway. */
-export const paceOf = (key: number) => flow.pace[Math.floor(draw(key, -5, 2) * flow.pace.length)]
+export const paceOf = (key: number, pace: readonly number[] = flow.pace) => pace[Math.floor(draw(key, -5, 2) * pace.length)]
 /**
  * Tick at which car n (0, or 1 for the second of two in a row) of slot k enters the lanes, schedule-relative
  * (tick minus the carriageway's phase); NaN when there is no such car.
  */
-export function entry(key: number, k: number, n: number) {
+export function entry(key: number, k: number, n: number, pace = paceOf(key)) {
   if (empty(key, k)) return NaN
   const start = k * flow.slot + Math.floor(draw(key, k, 1) * flow.jitter)
   if (!n) return start
   if (draw(key, k, 3) >= flow.convoy || !empty(key, k + 1)) return NaN
-  return start + 3 * paceOf(key) + flow.follow[0] + Math.floor(draw(key, k, 4) * (flow.follow[1] - flow.follow[0] + 1))
+  return start + 3 * pace + flow.follow[0] + Math.floor(draw(key, k, 4) * (flow.follow[1] - flow.follow[0] + 1))
 }
 /** Schedule phase of a carriageway, so that crossings do not share slot boundaries. */
 const phaseOf = (key: number) => Math.floor(draw(key, -7, 9) * flow.slot)
@@ -95,14 +96,14 @@ const phaseOf = (key: number) => Math.floor(draw(key, -7, 9) * flow.slot)
  */
 export function cars(item: Item, tick: number, out: Float64Array, reach: number) {
   const { key } = item.flow!
-  const pace = paceOf(key)
+  const pace = item.flow!.pace ?? paceOf(key)
   const t = tick - phaseOf(key),
     kk = Math.floor(t / flow.slot),
     span = Math.ceil(((reach + 1.5) * pace) / flow.slot) + 2
   let count = 0
   for (let k = kk - span; k <= kk + span; k++)
     for (let n = 0; n < 2 && 2 * count < out.length; n++) {
-      const start = entry(key, k, n)
+      const start = entry(key, k, n, pace)
       if (start !== start) continue
       const u = -1.5 + (t - start) / pace
       if (Math.abs(u) > reach) continue

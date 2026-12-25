@@ -75,6 +75,8 @@ export const kerbLane = 4.6
 export function kerbParked(index: number, j: number, e: number) {
   return (index * 7 + j / 6 + (e + 1)) % 5 < 3
 }
+/** Metres kept free of kerb cars before and after a scooter's way: half of the longest car (4.35 m), the handlebar and a little air. */
+export const scooterRoom = 3
 /** Paint of a lite parked car. */
 function kerbTint(index: number, j: number, e: number) {
   return [0x8a2f2f, 0x2f4f7a, 0xbfbfbf, 0x2f2f33, 0x5a6a3a][(index + Math.floor(j / 18) + e + 2) % 5]
@@ -85,7 +87,7 @@ export type Kerb = { x: number; d: number; yaw: number; key: number; tint: numbe
  * Cars parked along the kerb of a street or turn section, nearest first (by distance along the path). Right-hand
  * traffic: on the right (x > 0) they face away from the camera (yaw 0, front towards -z), on the left towards it.
  * Lite draws them with its shared low-poly body, medium and max as fleet cars (both in the crowd). Keys are negative, so
- * they never share a roll with the cars that block.
+ * they never share a roll with the cars that block. None stands where a scooter crosses: it turns round between the kerbs.
  */
 export function kerbCars(s: Section): Kerb[] {
   const cars: Kerb[] = []
@@ -94,7 +96,7 @@ export function kerbCars(s: Section): Kerb[] {
   for (let j = 6; j < length - 6; j += 18)
     for (const e of [-1, 1]) {
       const d = start + j
-      if ((s.van && Math.abs(d - s.van.z) < 9) || !kerbParked(s.index, j, e)) continue
+      if ((s.van && Math.abs(d - s.van.z) < 9) || !kerbParked(s.index, j, e) || s.items.some((a) => a.ride !== undefined && Math.abs(a.z - d) < scooterRoom)) continue
       cars.push({
         x: e * kerbLane,
         d,

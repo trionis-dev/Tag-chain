@@ -38,9 +38,14 @@ export function frame(route: Route, z: number, index = bendAt(route, z)) {
     return out
   }
 }
+/** Metres into a section with cross roads where its lanes start to widen, are wide, start to narrow and are as before. */
+const widen = [3, 9, 72, 80]
 /** Width blends on the straight approaches. */
 export function width(route: Route, d: number) {
-  const i = Math.max(0, Math.floor(d / length))
-  const mix = Math.min(1, Math.max(0, (d - i * length) / 8))
-  return route.typeAt(i - 1).width * (1 - mix) + route.typeAt(i).width * mix
+  const i = Math.max(0, Math.floor(d / length)),
+    l = d - i * length,
+    mix = Math.min(1, Math.max(0, l / 8)),
+    type = route.typeAt(i),
+    more = type.wide ? (type.wide - type.width) * Math.max(0, Math.min(1, (l - widen[0]) / (widen[1] - widen[0]), (widen[3] - l) / (widen[3] - widen[2]))) : 0
+  return route.typeAt(i - 1).width * (1 - mix) + type.width * mix + more
 }

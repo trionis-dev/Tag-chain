@@ -2,7 +2,7 @@
 
 What is being worked on, what may follow, and what has shipped. Items are not promises, and there are no dates.
 
-**Current state.** Normal runs use the route set `city-24`, and the daily run uses the same rules as `city-25`. The game has two cities, challenge links, Classic and Comic looks and three quality levels. Recordings live in the player's browser; there is no server.
+**Current state.** Normal runs use the route set `city-26`, and the daily run uses the same rules as `city-27`. The game has two cities, challenge links, Classic and Comic looks and three quality levels. Recordings live in the player's browser; there is no server.
 
 **Performance targets.** Max aims for 60 fps on a Pixel 6 Pro class phone. A Redmi 7 class phone stays supported on Lite and Medium. New visual work is built for Max and reaches Lite only when it costs nothing there.
 
@@ -44,6 +44,7 @@ Newest first. All of it is on the public site.
 
 | What | Where |
 |---|---|
+| Hits that match the picture: cars with their real size, a lane change that takes its time: sets `city-26` and `city-27` | [collisions](collisions/README.md) |
 | Coffee that fuels a sprint and a whistle that points the runner out: sets `city-24` and `city-25` | [coffee and whistle](coffee-whistle/README.md) |
 | Cash that flies to the wallet, a lit edge on a close call, a visible shield, pigeons and startled passers-by | [run feedback](run-feedback/README.md) |
 | Sections of each city's own: a cable-stayed bridge in Kyiv, narrow cobbled streets in Lviv | [city sections](city-sections/README.md) |

@@ -64,7 +64,7 @@ it('city-22 is city-20 with the rule for neighbours and weights that keep yards 
     for (let i = 0; i < sections; i++) for (const c of r.typeAt(i).id) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193)
   }
   expect((h >>> 0).toString(16)).toBe('ba7046aa')
-  for (const s of sets.all()) expect(!!s.joins, s.id).toBe(['city-22', 'city-23', 'city-24', 'city-25'].includes(s.id))
+  for (const s of sets.all()) expect(!!s.joins, s.id).toBe(['city-22', 'city-23', 'city-24', 'city-25', 'city-26', 'city-27'].includes(s.id))
 })
 
 it('older sets keep their course; the looks a city adds fit their neighbours there too', () => {

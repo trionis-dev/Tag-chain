@@ -22,7 +22,7 @@ type Profile = {
 }
 /**
  * Real street proportions next to 1.75 m people: every body is modelled at its real size (visual/bodies.ts). The
- * simulation's footprint is shorter (2.52 by 1.42 m, a point along the path); the drawn car is centred on it.
+ * simulation's footprint from city-26 on is the blocker's (`solid26` in routes.ts), centred on the drawn car.
  * Paints are those of a real street, mostly white, silver and grey with one colour; one dark scheme at most per type.
  */
 export const cars = new Registry<Profile>()

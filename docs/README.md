@@ -9,7 +9,8 @@ The notes below record why something was built and what was measured at the time
 | Topic | Notes |
 |---|---|
 | Action rules: sprint, lunge, pickups | [design](design/action-rules.md) |
-| Current sets: which sections may meet | [route transitions](route-transitions/README.md) |
+| Current sets: what hits, and where a lane change is | [collisions](collisions/README.md) |
+| Which sections may meet | [route transitions](route-transitions/README.md) |
 | Forks in the road | [forks](fork/README.md) |
 | Pace, slipstream, slaloms | [quicker chase](quicker-chase/README.md) |
 | Sprint and lunge in normal runs | [sprint](sprint/README.md) |

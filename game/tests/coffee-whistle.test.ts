@@ -30,7 +30,7 @@ function take(id: string, role: Role, energy: number, set = current) {
 }
 
 it('new runs have both; the daily run is the same set under its own name', () => {
-  expect([current, dailySet]).toEqual(['city-24', 'city-25'])
+  expect([current, dailySet]).toEqual(['city-26', 'city-27'])
   expect(sets.get(current).pickups).toEqual({ ...pickup9, coffee: 1000, whistle: 1000 })
   expect({ ...sets.get(dailySet), id: current }).toEqual(sets.get(current))
 })

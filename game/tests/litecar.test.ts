@@ -1,14 +1,11 @@
 import { expect, it } from 'vitest'
 import * as T from 'three'
 import { crowd, kerbLimit } from '../src/crowd'
-import { Route, length } from '../src/routes'
+import { Route, length, solid26 } from '../src/routes'
 import { kerbCars } from '../src/scenery'
 import { blocker, cars } from '../src/visual/fleet'
 import { liteCarGeometry, liteCarMaterial, liteNominal, liteSizes } from '../src/visual/litecar'
 
-/** The simulation's car footprint along the car (the old lite box and drawn envelope): 2.52 m. */
-const footprint = 2.52
-const overhang = (drawn: number) => Math.round(((drawn - footprint) / 2) * 1000) / 1000
 
 it('lite car: one shared low-poly body in flat colours, no texture, every face turned outwards', () => {
   const g = liteCarGeometry()
@@ -64,26 +61,10 @@ it('lite draws its cars with the shared body in one instanced batch, kerb cars c
   expect(autos[0].visible).toBe(true)
 })
 
-it('car overhang over the 2.52 m footprint, per type: the cars that can collide are the shortest drawn', () => {
-  const table: Record<string, number> = {}
-  for (const t of cars.all()) table[t.id] = overhang(t.length)
-  // Medium and max draw every car that can collide as the blocker (hatch); kerb and road cars never collide.
-  table['collides (medium, max)'] = overhang(blocker.length)
-  table['collides (lite, before: box)'] = overhang(2.52)
-  table['collides (lite)'] = overhang(liteSizes.blocker.length)
-  table['kerb and road (lite)'] = overhang(liteSizes.street.length)
-  console.log('overhang m per end', JSON.stringify(table))
-  expect(table).toEqual({
-    hatch: 0.715,
-    sedan: 0.89,
-    taxi: 0.89,
-    estate: 0.89,
-    suv: 0.915,
-    'collides (medium, max)': 0.715,
-    'collides (lite, before: box)': 0,
-    'collides (lite)': 0,
-    'kerb and road (lite)': 0.54,
-  })
+it('every car that can collide is drawn as long and as wide as the footprint it collides with, on every tier', () => {
+  const { length, width } = solid26.car
+  expect([blocker.length, blocker.width]).toEqual([length, width])
+  expect([liteSizes.blocker.length, liteSizes.blocker.width]).toEqual([length, width])
+  // Kerb and road cars never collide; the blocker is the shortest type.
   expect(Math.min(...cars.all().map((t) => t.length))).toBe(blocker.length)
-  expect(liteSizes.blocker.width).toBeCloseTo(1.42)
 })

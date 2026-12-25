@@ -1,7 +1,8 @@
 import { config as c, dash9, dash12, dash16, edge12, edge9, pickup24, pickup9, type DashLaw, type PickupLaw } from './config'
 import { Registry } from './registry'
 import { content } from './content'
-import type { Item } from './world'
+import { paceOf, type Item } from './world'
+import type { Solid } from './footprint'
 import { extras, type Extras } from './hazards'
 import { fork, lay, type ForkLaw } from './fork'
 
@@ -10,6 +11,8 @@ export interface SegmentType {
   id: string
   group?: number
   width: number
+  /** Lane width at the cross roads: room to get past a car's whole length (`width` in path.ts). */
+  wide?: number
   surface: number
   crowd: number
   cash: number
@@ -44,7 +47,7 @@ segments.register({
   cars: false,
   bend: false,
 })
-segments.register({ id: 'crossing', width: 2.35, surface: 0x344452, crowd: 2, cash: 0.77, cars: true, bend: false, traffic: true })
+segments.register({ id: 'crossing', width: 2.35, wide: 2.8, surface: 0x344452, crowd: 2, cash: 0.77, cars: true, bend: false, traffic: true })
 segments.register({ id: 'turn', group: 1, width: 2.15, surface: 0x535b63, crowd: 2, cash: 1, cars: false, bend: true })
 segments.register({ id: 'courtyard', group: 0, width: 2.2, surface: 0x8a7a6a, crowd: 2, cash: 1.2, cars: true, bend: false })
 segments.register({ id: 'park', group: 1, width: 3.2, surface: 0x4a6a3a, crowd: 1, cash: 1.4, cars: false, bend: false })
@@ -139,6 +142,8 @@ export interface RouteSet {
   fork?: ForkLaw
   /** Only sections that a city could have side by side meet (see `joins`). Absent: almost any two types do. */
   joins?: boolean
+  /** What blocks has its real width and depth, and a lane change takes its time (see `Solid`). Absent: one lane, one point. */
+  solid?: Solid
   /** The chaser's slipstream (see `Draft`). Absent: none. */
   draft?: Draft
   /**
@@ -509,10 +514,25 @@ export const edge24 = [[0, 0], [1, 0], [2, 0.042], [8, 0.013], [20, -0.024]] as 
 sets.register({ ...sets.get('city-22'), id: 'city-24', stages: stages24, edge: edge24, pickups: pickup24 })
 /** city-25 (the daily run): city-24 under a name of its own. */
 sets.register({ ...sets.get('city-24'), id: 'city-25' })
+/** Footprints of city-26, as drawn on medium and max (docs/collisions/README.md). */
+export const solid26: Solid = {
+  body: { x: 0.12, z: 0.1 },
+  car: { length: 3.95, width: 1.72 },
+  person: { x: 0.28, z: 0.2 },
+  scooter: { x: 0.6, z: 0.25 },
+  works: { gap: 0.16, z: 0.3 },
+  traffic: { at: 2.7, pace: [23, 27, 31] },
+}
+/** Chaser edge of city-26: below city-24's in the middle of a run, because deeper obstacles already cost the runner more. */
+export const edge26 = [[0, 0], [1, 0], [2, 0.027], [8, 0.011], [20, -0.024]] as const
+/** city-26: city-24 where a hit is what it looks like: real footprints, and a lane change that takes its time (docs/collisions/README.md). */
+sets.register({ ...sets.get('city-24'), id: 'city-26', edge: edge26, solid: solid26 })
+/** city-27 (the daily run): city-26 under a name of its own. */
+sets.register({ ...sets.get('city-26'), id: 'city-27' })
 /** Set for new runs and the scripted recordings. Replays always use the set stored in the recording. */
-export const current = 'city-24'
+export const current = 'city-26'
 /** Set for new daily runs. */
-export const dailySet = 'city-25'
+export const dailySet = 'city-27'
 /** Grandmothers against the chaser (rules 5): timings in ticks and placement in metres. */
 export const granny = {
   /** Never where the chaser can be within the first 10 s of a run. */
@@ -599,7 +619,7 @@ export interface Section {
 }
 /** Nominal (earliest) runner arrival tick at a distance. */
 const arrive = (z: number) => Math.round(((z - c.lead) * c.hz) / c.speed.runner)
-function populate(seed: number, index: number, section: Section, rules: number, van?: Van, chance = 0, st?: Stage, quiet = false, edge?: Route['edge'], sideParking = false, more?: Extras, k = 0, most = Infinity, law?: PickupLaw) {
+function populate(seed: number, index: number, section: Section, rules: number, van?: Van, chance = 0, st?: Stage, quiet = false, edge?: Route['edge'], sideParking = false, more?: Extras, k = 0, most = Infinity, law?: PickupLaw, solid?: Solid) {
   const start = index * length,
     type = section.type
   const random = (k: number) => sample(seed, index, k)
@@ -676,16 +696,18 @@ function populate(seed: number, index: number, section: Section, rules: number, 
     }
     // Rules 6: one item per carriageway, each with its own irregular seeded schedule.
     if (car && rules >= 6) {
-      for (const [n, { at, dir }] of carriageways.entries())
+      for (const [n, { at, dir }] of carriageways.entries()) {
+        const key = Math.floor(rand(90 + n) * 0x7fffffff)
         items.push({
-          z: z + at,
+          z: z + (solid ? Math.sign(at) * solid.traffic.at : at),
           lane: 0,
           vehicle: true,
           obstacle: item.obstacle,
           moves: [],
-          flow: { key: Math.floor(rand(90 + n) * 0x7fffffff), dir },
+          flow: solid ? { key, dir, pace: paceOf(key, solid.traffic.pace) } : { key, dir },
           road: z,
         })
+      }
       continue
     }
     // Start schedules shortly before the earliest possible arrival. Later motion is periodic.
@@ -857,6 +879,8 @@ export class Route {
   readonly steady: boolean
   /** The forks' law, if the set has one. */
   readonly fork?: ForkLaw
+  /** Real footprints, if the set has them (`advance` reads them). */
+  readonly solid?: Solid
   /** The chaser's slipstream, if the set has one (`advance` reads it). */
   readonly draft?: Draft
   /** The quickening clock, if the set has one (main.ts reads it; no rule does). */
@@ -873,6 +897,7 @@ export class Route {
     this.opening = sets.get(set).opening
     this.steady = sets.get(set).steady ?? false
     this.fork = sets.get(set).fork
+    this.solid = sets.get(set).solid
     this.draft = sets.get(set).draft
     this.tempo = sets.get(set).tempo
     if (this.rules >= 7) {
@@ -1018,7 +1043,7 @@ export class Route {
       s.items = items.sort((a, b) => a.z - b.z)
       return
     }
-    populate(this.seed, j, s, this.rules, s.van, this.granny, st?.stage, st?.quiet, this.edge, sets.get(this.set).sideParking, sets.get(this.set).extras, st?.k, this.opening?.rows[j], this.pickups)
+    populate(this.seed, j, s, this.rules, s.van, this.granny, st?.stage, st?.quiet, this.edge, sets.get(this.set).sideParking, sets.get(this.set).extras, st?.k, this.opening?.rows[j], this.pickups, this.solid)
   }
   /** Whether z lies between the two ends of a fork. */
   forkAt(z: number) {

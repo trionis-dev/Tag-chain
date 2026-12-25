@@ -15,6 +15,7 @@ import type { Design, Model, Street, Tier } from './look'
 import { resetLooks, type Looks } from './photo'
 import { endRun } from './skins/kit'
 import { apart, type initial, type Item } from './simulation'
+import { across } from './footprint'
 import type { Role } from './types'
 import { heroesFor, streetFor } from './visual/tiers'
 import { day, lookAt, newLook, runDay, runLook, weathers } from './visual/daytime'
@@ -366,8 +367,7 @@ export function render(
     after = state.result ? after + dt : 0
     /** Where the alley of a fork leads at distance d. */
     const way = (r: Role, d: number) => swing(route, d, state[r].fork)
-    const lane = (r: Role) =>
-      (state[r].lane - Math.sign(state[r].lean) * Math.max(0, (Math.abs(state[r].lean) - 7) / 9)) * width(route, z)
+    const lane = (r: Role) => across(state[r]) * width(route, z)
     // Close behind in the same lane the chaser's hand is already out for the tag.
     const close = state.result ? state.result === 'chaser' : !state.chaser.knock && state.runner.lane === state.chaser.lane && !apart(route, state.runner, state.chaser)
     grab += ((close ? Math.min(1, Math.max(0, (3 - Math.abs(state.runner.z - state.chaser.z)) / 1.5)) : 0) - grab) * (1 - Math.exp(-14 * dt))
