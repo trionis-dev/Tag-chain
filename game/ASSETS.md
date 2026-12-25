@@ -143,3 +143,14 @@ Copied unchanged to the site root next to `index.html` (fixed names, so `manifes
 | `favicon-48.png` | 48 | 1,014 | P: `tools/make-icons.mjs` | Browser tab icon, motif at 86 % |
 
 P: procedural, drawn from an SVG written in `tools/make-icons.mjs` and rendered with sharp (`node tools/make-icons.mjs`); no metadata is written. Licence: same as this repository (original work). Together 28,690 bytes.
+
+## Menu backdrop and character artwork (`public/menu/`)
+
+Layered menu artwork in WebP (no metadata), sized for mobile and desktop viewports.
+
+| File | Pixels | Bytes | Source | Content |
+|---|---:|---:|---|---|
+| `menu/bg-kyiv.webp` | 1440 x 810 | 308,032 | Menu artwork | Golden-hour Kyiv street with cable-stayed bridge, domes, and white minibus |
+| `menu/bg-lviv.webp` | 1440 x 810 | 291,768 | Menu artwork | Golden-hour Lviv cobblestone street with tram tracks, facades, and white minibus |
+| `menu/runner.webp` | 515 x 960 | 86,802 | Menu artwork | Runner character cutout on transparent background |
+| `menu/chaser.webp` | 530 x 960 | 107,896 | Menu artwork | Chaser character cutout on transparent background |
