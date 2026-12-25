@@ -25,6 +25,8 @@ type V = [number, number, number]
 let run: typeof import('./visual/sections') | undefined
 /** Load the scenery of a run; wait for it before one starts. */
 export const runScenery = () => import('./visual/sections').then((m) => void (run = m))
+/** The parts of a run's street that move with the runner (visual/alive.ts); nothing before `runScenery`. */
+export const life = () => run
 /** The course as its city shows it. Without streets of its own (Kyiv) some streets are bridges. */
 export const shown = (course: Route, town?: City) => (town ? town.view(course) : (run?.view(course) ?? course))
 /** Order the lower corners as seen from the street. Increasing U then always points screen-right. */

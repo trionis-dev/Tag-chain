@@ -316,7 +316,7 @@ function play(
   const bus = new Bus()
   // Rules 9: the dash meter in the HUD and `S` on swipe up / Space / ArrowUp / W; older sets never record `S` (F11).
   const dash = items.rules >= dashRules
-  const acted = screen.hud(bus, role, dash ? items.dash : undefined)
+  const acted = screen.hud(bus, role, dash ? items.dash : undefined, items, () => state[role])
   const steered = camFeel(bus, role, view.cam)
   const pending: Action[] = []
   const detach = controls(
