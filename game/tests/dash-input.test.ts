@@ -1,7 +1,7 @@
 // Rules 9 input and HUD copy (docs/design/action-rules.md, F11): `S` comes from a swipe up or Space / ArrowUp / W
 // only when the route has the dash, play() drops `S` on older sets, and both string tables carry the same keys.
 import { expect, it } from 'vitest'
-import { Swipe, admit, dashRules, keyMap } from '../src/input'
+import { Drags, Swipe, admit, dashRules, keyMap } from '../src/input'
 import { config } from '../src/config'
 import { strings } from '../src/strings'
 import { sets } from '../src/routes'
@@ -35,6 +35,22 @@ it('maps a swipe up to S only with the dash, and only on the move', () => {
     off.swipe.move(1, 203, 500 - config.swipe)
     expect(off.sent).toEqual([])
   }
+})
+
+it('tells a tap on a round button from a swipe that started there', () => {
+  const touch = (...points: [number, number][]) => {
+    const d = new Drags()
+    d.swiped = true
+    d.down(36, 700)
+    for (const [x, y] of points) d.move(x, y)
+    return d.swiped
+  }
+  expect(touch()).toBe(false)
+  expect(touch([40, 695], [36 + config.swipe - 1, 700])).toBe(false)
+  expect(touch([36 + config.swipe, 700])).toBe(true)
+  expect(touch([36, 700 - config.swipe])).toBe(true)
+  // Out and back is still no tap.
+  expect(touch([80, 700], [36, 700])).toBe(true)
 })
 
 it('maps Space, ArrowUp and W to S only with the dash', () => {

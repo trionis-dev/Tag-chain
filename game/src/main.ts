@@ -452,6 +452,7 @@ function play(
     // The cars glide between ticks: the share of the next tick already elapsed (the clock runs ahead of the state).
     const sub = Math.min(1, Math.max(0, accumulator))
     // On a quickening clock a frame holds one tick or two: the runners glide between ticks too.
+    if (debug.on) debug.stats.lane = state[role].lane
     if (state.result) ended += real
     view.frame(finale ? finale.at(ended) : items.tempo && !state.result ? glide(before, state, sub) : state, role, dt, sub)
     // A runner who got away gets time to turn and look back before the result screen; a catch lands first.
