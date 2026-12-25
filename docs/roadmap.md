@@ -44,6 +44,7 @@ Newest first. All of it is on the public site.
 
 | What | Where |
 |---|---|
+| Sections of each city's own: a cable-stayed bridge in Kyiv, narrow cobbled streets in Lviv | [city sections](city-sections/README.md) |
 | A clock that quickens, a slipstream for the chaser, slaloms and scooter pairs: sets `city-18` and `city-19` | [quicker chase](quicker-chase/README.md) |
 | Forks in the road, a shortcut with officers or a long way with cash: sets `city-20` and `city-21` | [forks](fork/README.md) |
 | Goals that open clothes, a wardrobe, a shorter menu and HUD | [goals](goals/README.md) |

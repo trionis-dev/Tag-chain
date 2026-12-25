@@ -21,7 +21,7 @@ export interface TileLight {
   base?: number
 }
 export const tileLights = new Registry<TileLight>()
-for (const id of ['street', 'pavement', 'crossing', 'turn', 'courtyard', 'park', 'fork']) tileLights.register({ id, mode: 'sun' })
+for (const id of ['street', 'pavement', 'crossing', 'turn', 'courtyard', 'park', 'fork', 'bridge', 'lane']) tileLights.register({ id, mode: 'sun' })
 tileLights.register({ id: 'underpass', mode: 'tunnel' })
 // Underground variants: the arcade and the concourse are lit through and through, the bent underpass is as dark
 // as the straight one.

@@ -60,7 +60,7 @@ it('shows no metro and leaves the route it is drawn over untouched', () => {
         expect(['underpass', 'arcade', 'underpass-turn', 'concourse']).not.toContain(v.typeAt(i).id)
         expect(ground(v, (i + 0.5) * length)).toBeGreaterThan(-0.5)
         expect(v.typeAt(i).bend).toBe(r.typeAt(i).bend)
-        if (!r.typeAt(i).metro && !r.typeAt(i).stairs) expect(v.typeAt(i)).toBe(r.typeAt(i))
+        if (v.typeAt(i).id !== 'lane' && !r.typeAt(i).metro && !r.typeAt(i).stairs) expect(v.typeAt(i)).toBe(r.typeAt(i))
         expect(r.typeAt(i)).toBe(plain.typeAt(i))
       }
       for (const z of [0, 900, 2300]) {

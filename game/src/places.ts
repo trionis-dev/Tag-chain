@@ -83,6 +83,9 @@ places.register({
   eye: 3.15, walk: [5, 5],
 })
 places.register({ ...places.get('park'), id: 'fork', walk: [13.2, 13.2] })
+/** A bridge over the river, and a narrow old-town street between house walls. */
+places.register({ ...places.get('street'), id: 'bridge', walls: [44, 44], sky: 1, light: 1.1, fog: [1.4, 1.35], eye: 3.15, walk: [7, 7] })
+places.register({ ...places.get('street'), id: 'lane', walls: [5.2, 5.2], sky: 0.4, light: 0.95, fog: [0.95, 0.95], eye: 2.85, walk: [3.95, 3.95] })
 places.register({
   id: 'underpass',
   level: 0,
@@ -229,6 +232,8 @@ export const grades: Record<string, Grade> = {
   // Open green: a touch brighter and greener air.
   park: { exposure: 1.03, haze: 0xd4ead2, mix: 0.08 },
   fork: { exposure: 1.03, haze: 0xd4ead2, mix: 0.08 },
+  bridge: { exposure: 1.02, haze: 0xd6e8f2, mix: 0.06 },
+  lane: same,
   underpass: same,
   arcade: same,
   'underpass-turn': same,

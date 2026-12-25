@@ -16,6 +16,8 @@ export interface CityStreet {
   tram?: boolean
   /** Small trees along the kerb. */
   green?: boolean
+  /** Barely wider than the lanes: straight sections are drawn as a lane between house walls. */
+  narrow?: boolean
   /** Panel houses instead of the old town's facades. */
   panel?: boolean
   /** Distance of the houses from the path centre on a straight street, left and right; absent: the usual line. */
@@ -30,12 +32,16 @@ export interface Dresser {
   paint: T.Material
   glow: T.Material
   pavement: T.Material
+  /** The street's own road: asphalt, or setts. */
+  ground: T.Material
   box(x: number, y: number, d: number, w: number, h: number, l: number, tint: number, tilt?: number): void
   rod(x: number, y: number, d: number, w: number, h: number, tint: number): void
   flat(mat: T.Material, l: number, r: number, d0: number, d1: number, y: number, tint: number, uv?: UV): void
   /** Four corners from bottom-left, anticlockwise as seen from the front: [x, y, d]. */
   quad(mat: T.Material, a: P3, b: P3, c: P3, d: P3, tint: number, uv?: UV): void
   tree(x: number, d: number, seed: number, scale: number): void
+  /** House front at x (its side's sign), from d on; `shops`: with shop windows. */
+  facade(x: number, d: number, span: number, h: number, j: number, shops?: boolean): void
   /** Lawn from |x| = a to b on side e. */
   lawn(e: number, a: number, b: number, d0: number, d1: number): void
   /** Shade of a house front of this height on the left. */

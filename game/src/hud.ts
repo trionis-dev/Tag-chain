@@ -12,6 +12,7 @@ import { haptics } from './haptics'
 import { sfx } from './audio/sfx'
 import { Hints, hintsDue, markHints } from './hints'
 import { bestCombo, closeCall, popScale, Row, Streak } from './feedback'
+import { shown } from './scenery'
 import { help, language, touch } from './ui'
 const main = document.querySelector('main')!
 /** This run's bribes (paid or taken), near misses and best close-call combo, counted by the HUD for the result screen. */
@@ -265,7 +266,7 @@ let shownRoute: { course: Route; view: Route } | undefined
 export function sign(course: Route, z: number, tick = 0, city?: City) {
   const node = main.querySelector<HTMLElement>('#sign')
   if (!node) return
-  const route = city ? (shownRoute?.course === course ? shownRoute : (shownRoute = { course, view: city.view(course) })).view : course
+  const route = (shownRoute?.course === course ? shownRoute : (shownRoute = { course, view: shown(course, city) })).view
   const i = Math.floor(z / length)
   const next = route.at(i + 1)
   // A bent underground variant names its type and side (underpass-turn: "underpass-left").

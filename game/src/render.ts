@@ -4,7 +4,7 @@ import * as T from 'three'
 import { flat as character } from './skins/people'
 import { Route, length } from './routes'
 import { frame as pathFrame, width } from './path'
-import { scenery, viewFar } from './scenery'
+import { scenery, shown, viewFar } from './scenery'
 import { ceilingAt, gradeOf, ground, head, placeAt, places, tail } from './places'
 import { config, inView } from './config'
 import { options, pixelCap } from './tier'
@@ -46,7 +46,7 @@ export function render(
 ) {
   // A city with streets of its own (city.ts) gives the route's sections its look; the run itself never sees it.
   const town = theme.built,
-    route = town ? town.view(course) : course
+    route = shown(course, town)
   const photo = tier !== 'lite' && looks.street ? looks.street : undefined
   const opts = options(photo ? tier : 'lite', config.maxPixelRatio)
   const renderer = new T.WebGLRenderer({ antialias: opts.antialias, alpha: true, powerPreference: 'high-performance' })

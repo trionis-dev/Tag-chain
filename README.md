@@ -32,7 +32,7 @@ Captured from the game at phone size, Max quality.
 ## What's in the Game
 
 - **One changing run:** streets, crossings, courtyards, parks, underpasses and the metro, with an hour and weather that differ from run to run.
-- **Two cities:** Kyiv, and Lviv along real streets: Rynok Square, Doroshenka, Pekarska, Sykhiv and more. Choose one at the top of the menu.
+- **Two cities:** Kyiv, and Lviv along real streets: Rynok Square, Doroshenka, Pekarska, Sykhiv and more. Kyiv has a cable-stayed bridge over the river, Lviv has narrow cobbled streets. Choose one at the top of the menu.
 - **Catch me:** a caught runner's link lets a friend chase that very run.
 - **Challenge a friend:** a finished run becomes a link with the same street, the same wallet and your recording beside them.
 - **Sprint, lunge and pickups:** a ring fills as you run. Green, it gives the runner a sprint and the chaser a lunge. Shields and magnets lie on the road for the runner, radios for the chaser.

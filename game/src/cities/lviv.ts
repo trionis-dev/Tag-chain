@@ -5,6 +5,7 @@ import { frame } from '../path'
 import { places } from '../places'
 import { length, segments, type Route, type Section, type SegmentType } from '../routes'
 import { Mesher, type UV } from '../skins/kit'
+import { restyle } from './restyle'
 import { facadeStyles } from '../visual/facade'
 import { mouth, pavementRoad } from '../visual/joints'
 import { trams } from './trams'
@@ -16,14 +17,16 @@ import { trams } from './trams'
 export const streets: readonly (CityStreet & { styles: readonly number[]; casts: readonly number[]; heights: readonly number[]; mark?: Mark; at?: number })[] = [
   // Three-bay burgher houses round the Town Hall; the Black House is style 1.
   { id: 'rynok', name: { uk: 'Площа Ринок', en: 'Rynok Square' }, sections: 3, setts: true, tram: true, back: [14, 8.5], styles: [0, 0, 1, 0, 3], casts: [0xffe9c4, 0xf6c9a8, 0xdfe6cf, 0xf3dfe0, 0xd9e2ea, 0xffffff], heights: [16], mark: 'hall', at: 48 },
+  { id: 'serbska', name: { uk: 'Вулиця Сербська', en: 'Serbska Street' }, sections: 2, setts: true, narrow: true, styles: [0, 3, 0, 2], casts: [0xf3d9a4, 0xe6b99a, 0xd8dfc8, 0xf4e8d4, 0xe2c9b8], heights: [12, 16] },
   { id: 'doroshenka', name: { uk: 'Вулиця Дорошенка', en: 'Doroshenka Street' }, sections: 3, green: true, setts: true, tram: true, styles: [2, 3, 2, 0], casts: [0xffffff, 0xf4ead2, 0xe3e8d6, 0xf0d9c2, 0xe2dfe6], heights: [16, 20, 20], mark: 'corner', at: 72 },
   { id: 'pekarska', name: { uk: 'Вулиця Пекарська', en: 'Pekarska Street' }, sections: 3, green: true, setts: true, styles: [3, 0, 3, 2], casts: [0xf7e3b5, 0xe9efe0, 0xf2d2bd, 0xffffff, 0xe4dccb], heights: [12, 16, 16], mark: 'gothic', at: 60 },
   { id: 'kalyny', name: { uk: 'Сихів, просп. Червоної Калини', en: 'Sykhiv, Chervonoi Kalyny Avenue' }, sections: 3, tram: true, panel: true, back: [15, 15], styles: [3], casts: [0xffffff], heights: [28], mark: 'nativity', at: 48 },
   { id: 'sykhivska', name: { uk: 'Вулиця Сихівська', en: 'Sykhivska Street' }, sections: 2, panel: true, back: [15, 15], styles: [3], casts: [0xffffff], heights: [28] },
   { id: 'horodotska', name: { uk: 'Вулиця Городоцька', en: 'Horodotska Street' }, sections: 3, green: true, setts: true, tram: true, styles: [3, 2, 0], casts: [0xe9dcc4, 0xf4ead2, 0xe0d2c4, 0xffffff], heights: [16, 16, 20], mark: 'olha', at: 60 },
   { id: 'svobody', name: { uk: 'Проспект Свободи', en: 'Svobody Avenue' }, sections: 3, green: true, setts: true, back: [15, 8.5], styles: [2, 3, 2], casts: [0xffffff, 0xf6edda, 0xe8e2d4, 0xf3dfc6], heights: [20], mark: 'opera', at: 48 },
-  { id: 'virmenska', name: { uk: 'Вулиця Вірменська', en: 'Virmenska Street' }, sections: 2, setts: true, styles: [0, 3, 0], casts: [0xf3dfb4, 0xe8c9ac, 0xe6e6d8, 0xf4e6dc], heights: [12, 16], mark: 'armenian', at: 60 },
+  { id: 'virmenska', name: { uk: 'Вулиця Вірменська', en: 'Virmenska Street' }, sections: 2, setts: true, narrow: true, styles: [0, 3, 0], casts: [0xf3dfb4, 0xe8c9ac, 0xe6e6d8, 0xf4e6dc], heights: [12, 16], mark: 'armenian', at: 60 },
   { id: 'ruska', name: { uk: 'Вулиця Руська', en: 'Ruska Street' }, sections: 3, setts: true, tram: true, styles: [0, 2, 3], casts: [0xf6e2bd, 0xe6eadb, 0xf0cdb4, 0xffffff], heights: [16], mark: 'korniakt', at: 60 },
+  { id: 'staroievreiska', name: { uk: 'Вулиця Староєврейська', en: 'Staroievreiska Street' }, sections: 2, setts: true, narrow: true, styles: [3, 0, 2], casts: [0xf0cf9c, 0xe9e2cc, 0xdcb8a0, 0xcfd8c4, 0xf2dcd0], heights: [12, 12, 16] },
 ]
 type Mark = 'hall' | 'corner' | 'gothic' | 'nativity' | 'olha' | 'opera' | 'armenian' | 'korniakt'
 /** Metres of the building line each landmark takes, in whole 12 m blocks. */
@@ -36,7 +39,7 @@ export const streetOf = (i: number) => plan[((i % round) + round) % round]
 /** Lviv has no metro and nothing that looks like one: metro runs (by place in the run) and tiled halls are streets. */
 const surface = ['street', 'pavement', 'street', 'pavement', 'street']
 const halls: Readonly<Record<string, string>> = { underpass: 'street', arcade: 'pavement', concourse: 'street', 'underpass-turn': 'turn' }
-function typeOf(route: Route, i: number): SegmentType {
+function levelOf(route: Route, i: number): SegmentType {
   const type = route.typeAt(i)
   if (halls[type.id]) return segments.get(halls[type.id])
   if (!type.metro) return type
@@ -44,31 +47,12 @@ function typeOf(route: Route, i: number): SegmentType {
   // A run of four: street, pavement, street, pavement; of five: as listed.
   return segments.get(surface[run ? run.k : 0])
 }
-function view(route: Route): Route {
-  const slots = route.slots.map((real) => ({
-    get index() {
-      return real.index
-    },
-    get type() {
-      return real.index < 0 ? real.type : typeOf(route, real.index)
-    },
-    get turn() {
-      return real.turn
-    },
-    get items() {
-      return real.items
-    },
-    get van() {
-      return real.van
-    },
-  })) as Section[]
-  return Object.create(route, {
-    slots: { value: slots },
-    typeAt: { value: (i: number) => typeOf(route, i) },
-    at: { value: (i: number) => slots[(i + 3) % 3] },
-    focus: { value: (z: number) => route.focus(z) },
-  }) as Route
+/** The narrow old-town streets are lanes from wall to wall wherever the route runs straight on. */
+function typeOf(route: Route, i: number): SegmentType {
+  const type = levelOf(route, i)
+  return streetOf(i).narrow && ['street', 'pavement'].includes(type.id) && !route.van(i) ? segments.get('lane') : type
 }
+const view = (route: Route) => restyle(route, typeOf)
 
 /**
  * The landmark's lot in section i, if it has one: side, start (metres into the section) and length. On a straight street
@@ -79,7 +63,7 @@ function lotOf(route: Route, i: number) {
     kind = route.typeAt(i).id
   if (!s.mark) return
   const span = spans[s.mark]
-  if (kind === 'street' || kind === 'pavement') return { mark: s.mark, side: -1, at: s.at!, span }
+  if (['street', 'pavement', 'lane'].includes(kind)) return { mark: s.mark, side: -1, at: s.at!, span }
   const slot = route.at(i)
   if (kind !== 'turn' || slot.index !== i || !slot.turn) return
   const side = -slot.turn
@@ -451,9 +435,9 @@ function plates(route: Route) {
       for (const i of [center, center + 1]) {
         const kind = route.typeAt(i).id,
           n = streets.indexOf(streetOf(i))
-        if (!['street', 'turn', 'crossing', 'pavement'].includes(kind)) continue
+        if (!['street', 'turn', 'crossing', 'pavement', 'lane'].includes(kind)) continue
         // Plates jut out over the pavement, so the runner reads them head on; on the right, at the first houses.
-        const x = kind === 'pavement' ? 4.2 : 7.1
+        const x = kind === 'pavement' || kind === 'lane' ? 4.2 : 7.1
         for (const j of [9, 57]) {
           if (kind === 'turn' && j > 20) continue
           const a = path(x - plate.wide / 2, i * length + j),
@@ -470,6 +454,69 @@ function plates(route: Route) {
       mesh.material.dispose()
       map.dispose()
     },
+  }
+}
+
+/** Building line of a narrow street. */
+const laneWall = places.get('lane').walls[0]
+/**
+ * A narrow old-town street: setts from wall to wall with a gutter of flat stones, a stone strip along the houses, lanterns on
+ * brackets, shop boards over the way, café tables and strings of lights (all of it over head height or outside the lanes).
+ */
+function lane(k: Dresser, route: Route, index: number, start: number) {
+  const strip = 3.75
+  for (let j = 0; j < length; j += 3) {
+    const d = start + j
+    k.flat(k.ground, -strip, strip, d, d + 3, 0, k.photo ? 0xffffff : 0x6a6764, [0, 0, 1.35, 1])
+    for (const e of [-1, 1]) {
+      k.flat(k.pavement, Math.min(e * strip, e * (laneWall + 0.6)), Math.max(e * strip, e * (laneWall + 0.6)), d, d + 3, 0.06, k.photo ? 0xd9d2c6 : 0xb9b2a4, [0, 0, 0.7, 1])
+      k.flat(k.paint, e * strip - 0.12, e * strip + 0.12, d, d + 3, 0.065, 0x8b857b)
+      // Lane edges: a row of pale stones, two in three.
+      if (j % 6 === 0) k.flat(k.paint, e * 0.85 - 0.05, e * 0.85 + 0.05, d, d + 3, 0.03, 0xe6dfd0)
+    }
+  }
+  // The strips lie a little higher than the road before them: their front edge is closed.
+  for (const e of [-1, 1]) {
+    const l = Math.min(e * (strip - 0.12), e * (laneWall + 0.6)),
+      r = Math.max(e * (strip - 0.12), e * (laneWall + 0.6))
+    k.quad(k.paint, [l, -0.05, start], [r, -0.05, start], [r, 0.065, start], [l, 0.065, start], 0x8b857b)
+  }
+  for (const e of [-1, 1])
+    for (let j = 0; j < length; j += 12) {
+      const d = start + j,
+        roll = hash(index * 32 + j / 12, e + 40)
+      if (!lviv.lot(route, index, e, j)) k.facade(e * laneWall, d, 12, 14, j, !k.lite && roll % 3 === 0)
+      // A lantern on its bracket at every other house, left and right in turn.
+      if ((j / 12 + (e > 0 ? 1 : 0)) % 2 === 0) {
+        k.box(e * (laneWall - 0.45), 3.75, d + 6, 0.9, 0.06, 0.06, 0x23262a)
+        k.box(e * (laneWall - 0.85), 3.42, d + 6, 0.3, 0.46, 0.3, 0xffe2a0)
+        k.box(e * (laneWall - 0.85), 3.69, d + 6, 0.4, 0.07, 0.4, 0x23262a)
+      } else {
+        // A board on an iron arm, plain colours, no lettering.
+        k.box(e * (laneWall - 0.5), 3.5, d + 3, 1, 0.05, 0.05, 0x23262a)
+        k.box(e * (laneWall - 0.6), 3.08, d + 3, 0.7, 0.62, 0.07, [0x7a2f2a, 0x2f5a48, 0x2f466e, 0x8a6426][roll % 4])
+      }
+      // A café table with two chairs against the wall.
+      if (roll % 5 < 2) {
+        const x = e * (laneWall - 0.5)
+        k.rod(x, 0.42, d + 9, 0.09, 0.74, 0x3a3230)
+        k.box(x, 0.8, d + 9, 0.62, 0.05, 0.62, 0xb08a5a)
+        for (const t of [-1, 1]) {
+          k.box(x, 0.5, d + 9 + t * 0.68, 0.4, 0.06, 0.4, 0x6a4a34)
+          k.box(x, 0.78, d + 9 + t * 0.88, 0.4, 0.5, 0.05, 0x6a4a34)
+        }
+      }
+    }
+  // Strings of lights across the street.
+  for (let j = 18; j < length; j += 36) {
+    const n = 8
+    for (let i = 0; i < n; i++) {
+      const at = (t: number): P3 => [-laneWall + 2 * laneWall * t, 6.4 - 1.1 * Math.sin(Math.PI * t), start + j]
+      const a = at(i / n),
+        b = at((i + 1) / n)
+      k.quad(k.paint, a, b, [b[0], b[1] + 0.04, b[2]], [a[0], a[1] + 0.04, a[2]], 0x2a2c30)
+      if (i) k.box(a[0], a[1] - 0.1, a[2], 0.13, 0.16, 0.13, 0xffe9a8)
+    }
   }
 }
 
@@ -501,6 +548,7 @@ export const lviv: City = {
     const street = streetOf(s.index),
       kind = s.type.id
     if (street.tram && ['street', 'turn', 'crossing', 'pavement'].includes(kind)) rails(k, kind, start)
+    if (kind === 'lane') lane(k, route, s.index, start)
     if (kind === 'street' && street.back)
       for (const e of [-1, 1]) {
         const line = street.back[e < 0 ? 0 : 1]
@@ -520,7 +568,7 @@ export const lviv: City = {
       }
     const lot = lotOf(route, s.index)
     if (lot) {
-      const x = kind === 'pavement' ? places.get('pavement').walls[0] : kind === 'street' ? (street.back?.[0] ?? 8.5) : 8.5
+      const x = kind === 'pavement' ? places.get('pavement').walls[0] : kind === 'street' ? (street.back?.[0] ?? 8.5) : kind === 'lane' ? laneWall : 8.5
       if (lot.side < 0) k.shade(-x, start + lot.at, lot.span, 14)
       if (kind === 'turn') {
         // Built straight across the outside of the bend; a plain wall each side meets the houses that follow the arc.

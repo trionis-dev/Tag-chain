@@ -37,6 +37,7 @@ The notes below record why something was built and what was measured at the time
 |---|---|
 | Rendering approach | [decision](visual/decision.md), [character look](v3/decision.md) |
 | Lviv | [streets and landmarks](lviv/README.md) |
+| A bridge in Kyiv, narrow streets in Lviv | [city sections](city-sections/README.md) |
 | Comic look | [comic](visual/comic/README.md) |
 | Time of day, weather, evening light | [daytime](visual/daytime/decision.md), [evening](visual/evening/README.md) |
 | Houses, trees, street furniture | [streets](visual/streets/README.md) |

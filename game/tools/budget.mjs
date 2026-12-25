@@ -317,7 +317,7 @@ if (!process.argv.includes('--static-only')) {
         // The underground variants are in no released set yet: sample them through the capture-only override.
         return [...frames, ...long.samples, ...d.underground()]
       })
-      for (const name of ['street', 'pavement', 'turn', 'crossing', 'courtyard', 'park', 'fork', 'underpass', 'arcade', 'underpass-turn', 'concourse']) {
+      for (const name of ['street', 'pavement', 'turn', 'crossing', 'courtyard', 'park', 'fork', 'bridge', 'underpass', 'arcade', 'underpass-turn', 'concourse']) {
         const subset = samples.filter((s) => s.section === name)
         if (!subset.length) failures.push(tier + ' missing ' + name)
         for (const [key, limit] of [

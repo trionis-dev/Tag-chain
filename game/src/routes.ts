@@ -68,6 +68,9 @@ segments.register({ id: 'metro-tunnel', group: 0, width: 1.8, surface: 0x2a2a32,
 segments.register({ id: 'metro-up', group: 0, width: 2.2, surface: 0x2a2a32, crowd: 1, cash: 1.5, cars: false, bend: false, stairs: true, metro: true })
 /** A park whose alley parts in two (`fork.ts`). */
 segments.register({ id: 'fork', group: 1, width: 2.1, surface: 0x4a6a3a, crowd: 1, cash: 1.4, cars: false, bend: false })
+/** Looks a city gives to ordinary streets and pavements (cities/, visual/sections.ts). No set names them, so no course has one. */
+segments.register({ ...segments.get('street'), id: 'bridge' })
+segments.register({ ...segments.get('street'), id: 'lane', width: 1.7 })
 /** Section types of a metro run, in order: descent, station, tunnel (one or two), ascent. */
 export const metroKinds = ['metro-down', 'station', 'metro-tunnel', 'metro-up'] as const
 /**

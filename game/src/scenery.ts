@@ -21,10 +21,12 @@ import { crownGeometry, crownMaterial, lampReach, lawnCorner, parkLawn, treePart
 /** The medium and max tree's pieces (visual/trees.ts), exported here as before. */
 export { treeParts, type TreePart } from './visual/trees'
 type V = [number, number, number]
-/** Sections that only a run meets, never the menu's street: their builder loads with a run (`runScenery`). */
-let parting: typeof import('./visual/parting').parting | undefined
+/** Sections that only a run meets, never the menu's street: their builders load with a run (`runScenery`). */
+let run: typeof import('./visual/sections') | undefined
 /** Load the scenery of a run; wait for it before one starts. */
-export const runScenery = () => import('./visual/parting').then((m) => void (parting = m.parting))
+export const runScenery = () => import('./visual/sections').then((m) => void (run = m))
+/** The course as its city shows it. Without streets of its own (Kyiv) some streets are bridges. */
+export const shown = (course: Route, town?: City) => (town ? town.view(course) : (run?.view(course) ?? course))
 /** Order the lower corners as seen from the street. Increasing U then always points screen-right. */
 export function shopWall(mesh: Mesher, a: V, b: V, height: number, reverse: boolean, uv: UV, tint: number) {
   const left = reverse ? b : a
@@ -1417,6 +1419,11 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
         tree(x, d, treeSeed(route.seed, x, d), scale, [], Math.sign(x))
       },
     }
+    /** The brushes for the sections of a run (visual/sections.ts). */
+    const runKit = () => {
+      const bench = yard && ((x: number, d: number, e: number) => photo!.furniture!.bench(yard, x, d, e))
+      return { route, lite, mesh, point, flat, side, tiled, box, rod, lens, tree, cell, baked, bench, paint, road, pavement }
+    }
     const dresser: Dresser | undefined = town && {
       lite,
       max,
@@ -1425,6 +1432,10 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
       paint,
       glow,
       pavement,
+      get ground() {
+        return ground
+      },
+      facade,
       box,
       rod,
       flat,
@@ -1483,6 +1494,14 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
           hi = Math.max(tail(before), head(place))
         across(paint, -8.6, 8.6, start, lo, hi, 0xd8d2c4)
         flat(paint, -8.6, 8.6, start - 0.12, start + 0.12, hi + 0.004, 0xbdb6a8)
+      }
+      if (kind === 'lane' && dresser) {
+        town!.dress(dresser, route, s, start)
+        continue
+      }
+      if (kind === 'bridge') {
+        run?.bridge(runKit(), start, place.walls[0])
+        continue
       }
       if (undergroundKinds.includes(kind)) {
         deep(s, start)
@@ -1621,8 +1640,7 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
         continue
       }
       if (kind === 'fork') {
-        const bench = yard && ((x: number, d: number, e: number) => photo!.furniture!.bench(yard, x, d, e))
-        parting?.({ route, lite, mesh, point, flat, side, tiled, box, rod, lens, tree, cell, baked, bench, paint, road, pavement }, start, sheet)
+        run?.parting(runKit(), start, sheet)
         continue
       }
       if (kind === 'park') {

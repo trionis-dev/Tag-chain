@@ -1,7 +1,8 @@
-// The fork's scenery (docs/fork): a park whose alley parts in two. Only a run meets one, so this file loads with a run.
+// Scenery that only a run meets, loaded with one: the fork (docs/fork) and Kyiv's bridge (docs/city-sections).
 import type * as T from 'three'
 import { alley, parted } from '../fork'
-import { length, segments, type Route } from '../routes'
+import { plainStart, restyle } from '../cities/restyle'
+import { length, sample, segments, type Route } from '../routes'
 import type { Mesher, UV } from '../skins/kit'
 import type { streetTiles } from './tiles'
 import { treeSeed } from './trees'
@@ -14,7 +15,7 @@ export interface Kit {
   lite: boolean
   mesh(mat: T.Material): Mesher
   point(x: number, y: number, d: number): V
-  flat(mat: T.Material, l: number, r: number, d0: number, d1: number, y: number, tint: number): void
+  flat(mat: T.Material, l: number, r: number, d0: number, d1: number, y: number, tint: number, uv?: UV): void
   side(mat: T.Material, x: number, d0: number, d1: number, y0: number, y1: number, tint: number, uv?: UV): void
   tiled(mat: T.Material, l: number, r: number, d0: number, d1: number, y: number, size: number, n: number): void
   box(x: number, y: number, d: number, w: number, h: number, l: number, tint: number, tilt?: number): void
@@ -141,4 +142,103 @@ export function parting(kit: Kit, start: number, sheet?: T.Material) {
     for (const j of [2.4, 4.6, 6.8])
       sweep(paint, e * 1.5, e * 2.3, e * 2.2, e * 3, start + j, start + j + 1.3, 0.03, fast ? asphalt : green)
   }
+}
+
+/** Whether section i, a plain street of the course, is drawn as a bridge: about every other one, never two in a row. */
+function crosses(route: Route, i: number): boolean {
+  return i * length >= plainStart && route.typeAt(i).id === 'street' && !route.van(i) && sample(route.seed, i, 814) < 0.65 && !crosses(route, i - 1)
+}
+/** Kyiv as it is shown in a run: the course with its bridges. */
+export const view = (course: Route) => restyle(course, (route, i) => (crosses(route, i) ? segments.get('bridge') : route.typeAt(i)))
+
+/**
+ * A cable-stayed bridge over the river: the street's own road and footways, railings, one tall pylon astride the road with
+ * cables down both edges, the water far below and stone quays at both ends. `bank`: how far the quays run each way.
+ */
+export function bridge(kit: Kit, start: number, bank: number) {
+  const { route, lite, mesh, point, flat, side, box, rod, lens, baked, paint, road, pavement } = kit
+  const edge = 8.6,
+    water = -2.6,
+    half = 5.6,
+    lanes = segments.get('bridge').width,
+    steel = 0x3f7f8c,
+    white = 0xe9ecea,
+    mid = start + length / 2
+  // The river: bands of slightly different blue across it, darker by the banks.
+  const step = lite ? 12 : 6
+  for (let j = 0; j < length; j += step) {
+    const d = start + j,
+      blues = [0x4f86a6, 0x5a93b2, 0x4a7f9f, 0x6099b6]
+    for (const e of [-1, 1])
+      for (let n = 0; n < 4; n++) {
+        const a = n * 15,
+          tint = blues[Math.floor(sample(route.seed, Math.floor(d / step), 820 + n * e) * 4)]
+        flat(paint, Math.min(e * a, e * (a + 15)), Math.max(e * a, e * (a + 15)), d, d + step, water, tint)
+        // Light on the ripples.
+        const x = e * (a + 3 + 9 * sample(route.seed, Math.floor(d), 830 + n * e))
+        if (n || !lite) flat(paint, x - 1.6, x + 1.6, d + 2, d + 2.22, water + 0.03, 0xa9cfe0)
+      }
+  }
+  // Quays: a stone wall across the river's end, a pale coping on top.
+  for (const [d, face] of [[start, false], [start + length, true]] as const)
+    for (const e of [-1, 1])
+      for (let x = edge; x < bank; x += 12) {
+        const l = Math.min(e * x, e * Math.min(bank, x + 12)),
+          r = Math.max(e * x, e * Math.min(bank, x + 12))
+        if (face) mesh(paint).quad(point(l, water, d), point(r, water, d), point(r, 0.9, d), point(l, 0.9, d), [0, 0, 1, 1], (x / 12) % 2 < 1 ? 0x9b9488 : 0xa39c90)
+        if (face) box((l + r) / 2, 0.95, d, r - l, 0.16, 0.5, 0xd2cbbd)
+      }
+  for (let j = 0; j < length; j += 3) {
+    const d = start + j
+    flat(road, -half, half, d, d + 3, 0, lite ? 0x515a66 : 0xffffff, [0, 0, 2, 1])
+    for (const e of [-1, 1]) {
+      side(paint, e * half, d, d + 3, 0, 0.15, 0xe6e0d2)
+      flat(pavement, Math.min(e * half, e * edge), Math.max(e * half, e * edge), d, d + 3, 0.15, lite ? 0xcac6b9 : 0xe0ded8)
+      if (j % 6 === 0) flat(paint, (e * lanes) / 2 - 0.045, (e * lanes) / 2 + 0.045, d, d + 3, 0.03, 0xf4eee2)
+      // Railing: a post every three metres, two rails and a handrail.
+      box(e * (edge - 0.12), 0.7, d, 0.1, 1.1, 0.1, steel)
+      for (const [y, h] of [[0.42, 0.05], [0.78, 0.05], [1.2, 0.09]]) side(paint, e * (edge - 0.17), d, d + 3, y, y + h, steel)
+    }
+  }
+  // The pylon: two legs outside the footways that lean together over the road, and a portal beam.
+  const top = 27,
+    foot = edge + 0.5,
+    neck = 1.3
+  for (const e of [-1, 1]) {
+    const w = 0.75
+    const x0 = e * foot,
+      x1 = e * neck
+    for (const [a, b, tint] of [[-w, w, white], [w, -w, 0xb9bfc0]] as const) {
+      const d = mid + (a < 0 ? -0.8 : 0.8)
+      if (a < 0) mesh(paint).quad(point(x0 - w, water, d), point(x0 + w, water, d), point(x1 + w * 0.7, top, d), point(x1 - w * 0.7, top, d), [0, 0, 1, 1], tint)
+      else mesh(paint).quad(point(x0 - e * w, water, mid - 0.8), point(x0 - e * w, water, mid + 0.8), point(x1 - e * w * 0.7, top, mid + 0.8), point(x1 - e * w * 0.7, top, mid - 0.8), [0, 0, 1, 1], tint)
+    }
+    // Cables from the leg's upper third down to the deck's edge, fore and aft: flat bands facing the road.
+    const count = lite ? 5 : 8
+    for (const t of [-1, 1])
+      for (let n = 1; n <= count; n++) {
+        const y = 14 + ((top - 15) * n) / count,
+          x = x0 + ((x1 - x0) * (y - water)) / (top - water),
+          d = mid + t * (6 + (44 * n) / count),
+          k = 0.07
+        const a = point(e * edge, 0.3, d),
+          b = point(x, y, mid)
+        mesh(paint).quad(a, b, [b[0], b[1] + 2 * k, b[2]], [a[0], a[1] + 2 * k, a[2]], [0, 0, 1, 1], white)
+        mesh(paint).quad([a[0] - k, a[1], a[2]], [a[0] + k, a[1], a[2]], [b[0] + k, b[1], b[2]], [b[0] - k, b[1], b[2]], [0, 0, 1, 1], white)
+      }
+  }
+  box(0, 9.2, mid, 13, 0.9, 1.1, white)
+  box(0, top + 0.4, mid, 3.8, 1.2, 1.7, white)
+  for (let j = 12; j < length; j += 24)
+    for (const e of [-1, 1]) {
+      const d = start + j,
+        x = e * 6.1
+      if (lite) box(x, 2.6, d, 0.12, 5.2, 0.12, 0x354455)
+      else {
+        baked?.streetLamp(x, d)
+        rod(x, 2.6, d, 0.11, 5.2, 0x2f3a40)
+        lens(x - e * 0.45, 5.05, d)
+      }
+      box(x - e * 0.4, 5.2, d, 0.95, 0.13, 0.36, lite ? 0xffedb5 : 0x2f3a40)
+    }
 }

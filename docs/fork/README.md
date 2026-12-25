@@ -9,7 +9,7 @@ A new kind of section: a park whose alley parts in two. The player chooses the w
 - **Chase:** nobody can be touched, lunged at or followed in the slipstream across the island. A chaser who is ahead where the
   alleys meet makes the tag.
 - **How often:** from the second stage on, about one section in seven or eight; the first usually after 80 seconds.
-- Both cities have the same fork. The rules are in `game/src/fork.ts`, the scenery in `game/src/visual/parting.ts`.
+- Both cities have the same fork. The rules are in `game/src/fork.ts`, the scenery in `game/src/visual/sections.ts`.
 - The HUD (`hud.ts`) and the fork's scenery now load with a run and not with the menu: critical path 228.9 of 230 KB.
 
 ## Balance (bots, not people)

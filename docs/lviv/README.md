@@ -7,21 +7,23 @@ alone: routes, rules, recordings, duels and the daily run are the same in both, 
 
 ## The streets
 
-A run goes round nine real streets, two or three sections of 108 m each, and starts again. The street's name stands on
+A run goes round eleven real streets, two or three sections of 108 m each, and starts again. The street's name stands on
 plates by the houses and in the HUD where the street begins. The order is a tour, not a map: the streets do not meet like
 this in the city, and the bends, crossings and yards along them come from the game's route.
 
 | Street | Drawn as | Landmark |
 |---|---|---|
 | Rynok Square | setts, tram, three-bay burgher houses, the Black House | Town Hall, a fountain with a figure |
+| Serbska | [narrow](../city-sections/README.md): setts from wall to wall, lanterns, café tables | |
 | Doroshenka | setts, tram, Secession houses with majolica | a corner house with a dome |
 | Pekarska | setts, no tram, two to four storeys | the neo-Gothic palace at No. 50 behind its fence |
 | Chervonoi Kalyny Avenue, Sykhiv | asphalt, tram, nine-storey panel houses set back behind lawns | Church of the Nativity, five gilt domes |
 | Sykhivska | asphalt, panel houses | |
 | Horodotska | setts, tram | Church of Sts Olha and Elizabeth |
 | Svobody Avenue | setts, trees on one side | Opera |
-| Virmenska | setts, no tram | bell tower of the Armenian Cathedral |
+| Virmenska | narrow, as Serbska | bell tower of the Armenian Cathedral |
 | Ruska | setts, tram | Korniakt Tower and the Dormition Church |
+| Staroievreiska | narrow, as Serbska | |
 
 - A landmark stands in the building line on straight streets and faces the runner on the outside of a bend.
 - Lviv has no metro, and the route's tiled underpasses, arcades and halls would pass for one: all of them are drawn as

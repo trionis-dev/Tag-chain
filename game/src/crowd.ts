@@ -700,7 +700,7 @@ export function crowd(scene: T.Scene, route:Route, photo: boolean, map?: T.Textu
       const w = width(route, item.z)
       if (item.flow || item.traffic !== undefined) continue // drawn above
       way = item.fork ? swing(route, item.z, item.fork) : 0
-      const kerb = item.fork ? 3.5 : 5.25
+      const kerb = item.fork || route.typeAt(Math.floor(item.z / length)).id === 'lane' ? 3.5 : 5.25
       if (item.wide) {
         works(item, w)
         continue

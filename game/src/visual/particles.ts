@@ -30,7 +30,7 @@ const glowFar = 72
 const earth = [1.25, 0.98, 0.84, 0.62] as const
 const asphalt = [1, 0.97, 0.93, 0.86] as const
 const hall = [0.5, 0.8, 0.8, 0.82] as const
-const soils: Record<string, readonly number[]> = { courtyard: earth, park: earth, fork: earth, street: asphalt, pavement: asphalt, crossing: asphalt, turn: asphalt }
+const soils: Record<string, readonly number[]> = { courtyard: earth, park: earth, fork: earth, street: asphalt, bridge: asphalt, lane: asphalt, pavement: asphalt, crossing: asphalt, turn: asphalt }
 const profiles = [kinds.dust, kinds.spark, kinds.trail, kinds.cash, kinds.trail, kinds.step, kinds.slam, kinds.flash, kinds.notes]
 /** Fewer in a burst on medium, whose pool is smaller. */
 const medium: Partial<Record<Kind, number>> = { spark: 6, step: 1, slam: 6, notes: 6 }
