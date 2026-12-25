@@ -449,7 +449,7 @@ function play(
       accumulator--
     }
     if (debug.on) debug.stats.tick = state.tick
-    screen.sign(items, state[role].z, state.tick, content.themes.get(recording.mapThemeId).built)
+    screen.sign(items, state[role].z, state.tick, content.themes.get(recording.mapThemeId).built, state[role].lane)
     // The cars glide between ticks: the share of the next tick already elapsed (the clock runs ahead of the state).
     const sub = Math.min(1, Math.max(0, accumulator))
     // On a quickening clock a frame holds one tick or two: the runners glide between ticks too.

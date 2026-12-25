@@ -8,3 +8,8 @@ border:2px solid #1c6b35;box-shadow:0 0 0 1px #e9ffe2 inset,0 2px 6px #0005;opac
 .brush{position:absolute;top:0;bottom:0;width:34vw;max-width:260px;z-index:-1;opacity:0;pointer-events:none;will-change:opacity,transform}
 .brush.l{left:0;transform-origin:left;background:radial-gradient(ellipse 100% 60% at 0 55%,#fffbe6f2,#ffe98ab8 26%,#ffd84a00 72%)}
 .brush.r{right:0;transform-origin:right;background:radial-gradient(ellipse 100% 60% at 100% 55%,#fffbe6f2,#ffe98ab8 26%,#ffd84a00 72%)}
+/* The sign of a fork: a half for each way, in the colour of its board. The way of the player's lane is lit. */
+#sign.ways.ways{left:max(3%,env(safe-area-inset-left));right:max(3%,env(safe-area-inset-right));max-width:560px;margin:auto;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px;border:0;background:none}
+#sign.ways span{display:grid;place-items:center;min-height:34px;padding:2px 4px;border:3px solid #fff8;border-radius:8px;text-align:center;font-size:clamp(12px,3.7vw,17px);line-height:1.1;background:#c4401c}
+#sign.ways .long{background:#1d7a41}
+#sign.ways .mine{border-color:#ffdc2f;box-shadow:0 0 0 2px #101f42,0 0 14px #ffdc2f}

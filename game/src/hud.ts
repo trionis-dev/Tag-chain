@@ -343,8 +343,10 @@ export function hud(bus: Bus, role: Role, law?: DashLaw, course?: Route, self?: 
 }
 /** The running course as its city shows it (city.ts), kept from tick to tick. */
 let shownRoute: { course: Route; view: Route } | undefined
-/** Announce each transition two seconds before the seam. */
-export function sign(course: Route, z: number, tick = 0, city?: City) {
+/** The fork's sign as it stands, so that it is built again only when something on it changes. */
+let forkSign = ''
+/** Announce each transition two seconds before the seam. `lane`: the player's, which picks the way at a fork. */
+export function sign(course: Route, z: number, tick = 0, city?: City, lane = 0) {
   const node = main.querySelector<HTMLElement>('#sign')
   if (!node) return
   const route = (shownRoute?.course === course ? shownRoute : (shownRoute = { course, view: shown(course, city) })).view
@@ -368,11 +370,19 @@ export function sign(course: Route, z: number, tick = 0, city?: City) {
   const here = route.at(i),
     at = next.type.id === 'fork' && next.index * length - z < 45 ? next : here.type.id === 'fork' && z - i * length < fork.from ? here : undefined
   if (at) {
+    // Two halves in the colours of the boards and of the arrows on the road; the one the player's lane leads to is lit.
     const l = strings[language()],
-      left = route.shortcut(at.index * length) < 0
-    node.textContent = `\u2190 ${left ? l.shortcut : l.longWay}  |  ${left ? l.longWay : l.shortcut} \u2192`
+      short = route.shortcut(at.index * length),
+      mine = lane || -short,
+      half = (side: number) =>
+        `<span class="${side === short ? 'fast' : 'long'}${side === mine ? ' mine' : ''}">${side < 0 ? '\u2190 ' : ''}${side === short ? l.shortcut : l.longWay}${side > 0 ? ' \u2192' : ''}</span>`,
+      html = half(-1) + half(1)
+    if (html === forkSign && node.className) return
+    node.className = 'ways'
+    node.innerHTML = forkSign = html
     return
   }
+  if (node.className) node.className = ''
   node.textContent = van ? labels.van : extra ? labels[extra] : to ? to.name[language()] : near ? (labels[name] ?? '') : ''
 }
 
