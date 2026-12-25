@@ -132,3 +132,4 @@ Fork the repository, branch off `main` and open a draft pull request with your v
 
 - **Code:** GNU General Public License v3.0, see [`LICENSE`](LICENSE).
 - **Original assets, name and logo:** all rights reserved except as stated in [`ASSETS-LICENSE.md`](ASSETS-LICENSE.md). Third-party material keeps its own licence, listed in [`game/ASSETS.md`](game/ASSETS.md).
+- **Contributions:** you keep your copyright and accept the [Contributor License Agreement](CLA.md).

@@ -5,11 +5,12 @@ import { day } from './daytime'
 import { stepLength } from './chasecam'
 /**
  * Small render-side particles in one instanced draw: dust on a hit, under the feet and where a body lands, sparks and a
- * flash on a tag, a glow behind every bundle in sight, a short trail while an actor dashes, a burst when a wallet grows. Driven by state changes seen by the view, never by
+ * flash on a tag, a glow behind every bundle in sight, a short trail while an actor dashes, a burst when a wallet grows, a
+ * bubble around a shielded runner that breaks into shards. Driven by state changes seen by the view, never by
  * the simulation; variation comes from a hash of the tick and index (no random numbers), so captures repeat.
  * Camera-facing quads with a soft falloff: no texture, no depth writes.
  */
-export type Kind = 'dust' | 'spark' | 'trail' | 'cash' | 'step' | 'slam' | 'flash' | 'notes'
+export type Kind = 'dust' | 'spark' | 'trail' | 'cash' | 'step' | 'slam' | 'flash' | 'notes' | 'shard'
 /** Per kind: count, r, g, b, alpha, life, life spread, start size, end size, speed, lift, gravity, drag. */
 const kinds: Record<Kind, number[]> = {
   dust: [6, 0.97, 0.9, 0.78, 0.7, 0.5, 0.2, 0.2, 0.95, 2.3, 1.35, -2.9, 3.4],
@@ -20,10 +21,15 @@ const kinds: Record<Kind, number[]> = {
   slam: [9, 0.97, 0.91, 0.8, 0.7, 0.62, 0.3, 0.3, 1.45, 3.6, 1.1, -1.4, 3.2],
   flash: [1, 1, 0.93, 0.6, 0.9, 0.3, 0, 0.3, 2.3, 0, 0, 0, 1],
   notes: [10, 0.55, 1, 0.55, 1, 0.7, 0.25, 0.26, 0.12, 2.9, 3.6, -7.5, 1.6],
+  shard: [14, 0.5, 0.84, 1, 1, 0.62, 0.25, 0.42, 0.16, 3.4, 2.2, -8, 1.5],
 }
-const code = { dust: 1, spark: 2, trail: 3, cash: 4, edge: 5, step: 6, slam: 7, flash: 8, notes: 9 }
+const code = { dust: 1, spark: 2, trail: 3, cash: 4, edge: 5, step: 6, slam: 7, flash: 8, notes: 9, shard: 11 }
 /** Shape of a bundle's glow in the shader: drawn from the bundles themselves, it takes no slot of the pool. */
 const glowShape = 10
+/** Shape of the shield's bubble: one quad around the runner, drawn from the state, no slot of the pool. */
+const bubbleShape = 12
+/** The bubble's width in metres, the height of its middle, and the ticks before its end in which it flickers. */
+const bubble = { size: 2.35, y: 1, ending: 120 }
 /** Farthest bundle with a glow (metres); it fades in over the last third. */
 const glowFar = 72
 /** Dust off the ground by place: strength and colour. Trodden earth gives most, swept halls almost none. */
@@ -31,9 +37,9 @@ const earth = [1.25, 0.98, 0.84, 0.62] as const
 const asphalt = [1, 0.97, 0.93, 0.86] as const
 const hall = [0.5, 0.8, 0.8, 0.82] as const
 const soils: Record<string, readonly number[]> = { courtyard: earth, park: earth, fork: earth, street: asphalt, bridge: asphalt, lane: asphalt, pavement: asphalt, crossing: asphalt, turn: asphalt }
-const profiles = [kinds.dust, kinds.spark, kinds.trail, kinds.cash, kinds.trail, kinds.step, kinds.slam, kinds.flash, kinds.notes]
+const profiles = [kinds.dust, kinds.spark, kinds.trail, kinds.cash, kinds.trail, kinds.step, kinds.slam, kinds.flash, kinds.notes, kinds.notes, kinds.shard]
 /** Fewer in a burst on medium, whose pool is smaller. */
-const medium: Partial<Record<Kind, number>> = { spark: 6, step: 1, slam: 6, notes: 6 }
+const medium: Partial<Record<Kind, number>> = { spark: 6, step: 1, slam: 6, notes: 6, shard: 9 }
 /** Pool size by tier: lite has no particles. */
 export const particleCap = (tier: Tier) => (tier === 'max' ? 64 : tier === 'medium' ? 24 : 0)
 /** Knock-down ticks left when the body meets the road (skins/poses.ts: 57 to 38 is the fall). */
@@ -46,7 +52,7 @@ export function hash(n: number) {
   n = Math.imul(n ^ (n >>> 16), 0x45d9f3b)
   return ((n ^ (n >>> 16)) >>> 0) / 4294967296
 }
-type Who = { hit: number; wallet: number; dashT?: number; z?: number; lean?: number; knock?: number }
+type Who = { hit: number; wallet: number; dashT?: number; z?: number; lean?: number; knock?: number; shieldUntil?: number; absorbed?: number }
 /** The part of the simulation state the particles read (the optional `dashT` arrives with the dash step). */
 export type Seen = { tick: number; result: string | null; runner: Who; chaser: Who }
 export type Particles = ReturnType<typeof particles>
@@ -92,6 +98,8 @@ void main(){
     // Behind the bundle, which stays as it is.
     c.xyz+=normalize(c.xyz)*0.6;
     c.xy+=position.xy*size;
+  }else if(shape==11.0){
+    c.xy+=(dir*position.x+ortho*position.y)*size;
   }else if(shape==4.0 || shape==9.0){
     c.xy+=(dir*position.x+ortho*position.y*0.59)*size;
   }else{
@@ -135,6 +143,30 @@ void main(){
     float rays=0.1+0.9*c*c;
     float halo=smoothstep(1.0,0.4,r)*smoothstep(-0.8,-0.3,vP.y);
     gl_FragColor=vec4(vT.rgb,vT.a*halo*(0.45+0.55*rays));
+    return;
+  }
+  if(kind==11.0){
+    // A splinter of glass: a slim triangle, brightest along one edge.
+    float edge=min(vP.y+0.8,0.75-abs(vP.x*1.5)-vP.y*0.85);
+    if(edge<0.0) discard;
+    gl_FragColor=vec4(mix(vec3(1.0),vT.rgb,smoothstep(0.0,0.3,edge)),vT.a*(0.6+0.4*step(edge,0.14)));
+    return;
+  }
+  if(kind==12.0){
+    // A bubble of glass panes: clear in the middle, bright at the rim, a gleam running over it.
+    float r=length(vP);
+    if(r>1.0) discard;
+    float bulge=sqrt(1.0-r*r);
+    vec2 q=vP/(0.55+0.45*bulge)*3.6+vec2(0.0,vA);
+    // Distance to the nearest edge of a honeycomb.
+    vec2 cell=vec2(1.0,1.7320508);
+    vec2 a=mod(q,cell)-cell*0.5, b=mod(q-cell*0.5,cell)-cell*0.5;
+    vec2 g=abs(dot(a,a)<dot(b,b)?a:b);
+    float comb=smoothstep(0.42,0.5,max(g.x,dot(g,vec2(0.5,0.8660254))));
+    float rim=pow(1.0-bulge,1.8);
+    float gleam=exp(-18.0*pow(vP.x*0.6+vP.y-1.9*fract(vA*0.45)*1.6+1.5,2.0));
+    float a1=(0.05+0.85*rim+0.42*comb*(0.12+r*r)+0.22*gleam)*(1.0-smoothstep(0.96,1.0,r));
+    gl_FragColor=vec4(mix(vT.rgb,vec3(1.0),0.55*rim+0.4*gleam),vT.a*min(1.0,a1));
     return;
   }
   if(kind==4.0 || kind==9.0) f=1.0-smoothstep(0.68,1.0,max(abs(vP.x),abs(vP.y)));
@@ -233,7 +265,7 @@ void main(){
       const blend = t * t * (3 - 2 * t)
       matrix[m] = size[s * 2] + (size[s * 2 + 1] - size[s * 2]) * blend
       matrix[m + 1] = id
-      matrix[m + 2] = phase[s] + (id === code.cash || id === code.notes ? t * 5 : 0)
+      matrix[m + 2] = phase[s] + (id === code.cash || id === code.notes ? t * 5 : id === code.shard ? t * 7 : 0)
       matrix[m + 3] = t
       if (id === code.trail || id === code.edge) for (let j = 0; j < 3; j++) matrix[m + 4 + j] = direction[s * 3 + j]
       matrix[m + 12] = pos[s * 3]
@@ -346,6 +378,49 @@ void main(){
       emit('spark', (runner.x + chaser.x) / 2, Math.max(runner.y, chaser.y) + 1.1, (runner.z + chaser.z) / 2, tick)
     }
     update(0)
+    shield(state.runner, runner, dt, fresh)
+  }
+  let worn = 0,
+    absorbed = -1
+  /** The shield: its bubble grows round the runner, flickers before its time is up, and breaks when it takes a hit. */
+  function shield(a: Who, at: T.Vector3, dt: number, fresh: boolean) {
+    const left = (a.shieldUntil ?? 0) - tick,
+      broke = a.absorbed ?? -1
+    if (!fresh && broke > absorbed) {
+      const from = next
+      emit('shard', at.x, at.y + bubble.y, at.z, tick)
+      // Off the bubble's skin, all round and drawn along with the runner.
+      for (let s = from; s !== next; s = (s + 1) % cap) {
+        const h = hash(tick + s * 7)
+        pos[s * 3] += Math.cos(phase[s]) * 0.85
+        pos[s * 3 + 1] += (h - 0.5) * 1.7
+        pos[s * 3 + 2] += Math.sin(phase[s]) * 0.85 - wake * 0.1
+        vel[s * 3 + 1] += (h - 0.4) * 2
+      }
+      emit('flash', at.x, at.y + bubble.y, at.z, tick)
+    }
+    absorbed = broke
+    if (left <= 0 || result) return void (worn = 0)
+    worn += dt
+    if (mesh.count >= cap) mesh.count = cap - 1
+    const m = mesh.count * 16,
+      grow = Math.min(1, worn / 0.28)
+    matrix[m] = bubble.size * grow * (1 + 0.35 * Math.sin(Math.PI * grow) + 0.012 * Math.sin(worn * 5))
+    matrix[m + 1] = bubbleShape
+    matrix[m + 2] = worn
+    matrix[m + 3] = 0
+    matrix[m + 12] = at.x
+    matrix[m + 13] = at.y + bubble.y
+    matrix[m + 14] = at.z
+    const n = mesh.count * 4
+    tint.array[n] = 0.36
+    tint.array[n + 1] = 0.76
+    tint.array[n + 2] = 1
+    tint.array[n + 3] = left < bubble.ending && left % 20 < 7 ? 0.25 : 0.95
+    mesh.count++
+    mesh.visible = true
+    mesh.instanceMatrix.needsUpdate = true
+    tint.needsUpdate = true
   }
   /** After `watch`: a glow at each of the bundles drawn this frame, in the room the particles leave. */
   function glow(bundles: T.InstancedMesh, time: number, camera: T.Vector3) {

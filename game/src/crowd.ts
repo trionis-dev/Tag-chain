@@ -9,6 +9,8 @@ import { pose, cars, flow, type Item } from './world'
 import { rideAt, seen } from './hazards'
 import { liteCarGeometry, liteCarMaterial, liteSizes } from './visual/litecar'
 import type { Obstacle } from './registry'
+import type { Tier } from './look'
+import type { Actor } from './simulation'
 
 import {batch,atlasMaterial,bundleGeometry,faceOf,looks,type Cell,type SecondSheet} from './skins/cast'
 import { camoRect, trouserRect } from './visual/cloth'
@@ -17,7 +19,7 @@ import { threat } from './visual/threat'
 import { patchColors, pixelSquares } from './pixel'
 import { ground } from './places'
 import { ambush, sample, type Van } from './routes'
-import { crossHalf, crossRoads, kerbCars, type Kerb } from './scenery'
+import { crossHalf, crossRoads, kerbCars, life, type Kerb } from './scenery'
 import { jogOffset, pavementRoad, roadCar, roadCars, roadSeen, walkAt } from './visual/joints'
 import { clearance, held, longest, memory, type SideRoad } from './visual/kerbwait'
 type Pedestrians = ReturnType<typeof import('./visual/pedestrians').pedestrians>
@@ -77,6 +79,8 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
   let batch3d: Pedestrians | undefined, target: Point | undefined, floor: ((d:number)=>number) | undefined
   let seconds = 0
   let clothOn = false
+  /** The next person is startled by the run (visual/alive.ts): height of the jump and share of the head's turn. */
+  let hop = 0, stare = 0
   // Near batch slots go to the people closest to the camera: the previous frame's distances of every
   // candidate give the cut-off (frames are coherent), so a jogger next to the camera never loses his
   // slot to a walker further on. Preallocated, no per-frame allocation.
@@ -116,12 +120,13 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
       const dz = (target?.z ?? location.z) - location.z
       const angle = Math.atan2(-dx, -dz) - yaw
       const toward = Math.atan2(Math.sin(angle), Math.cos(angle))
-      const interest = target ? (1 - T.MathUtils.smoothstep(Math.hypot(dx,dz),6,13)) *
-        (1 - T.MathUtils.smoothstep(Math.abs(toward),1.4,2)) : 0
+      // Startled, they look over the shoulder too.
+      const interest = target ? (1 - T.MathUtils.smoothstep(Math.hypot(dx,dz),6 + 20 * stare,13 + 20 * stare)) *
+        (1 - T.MathUtils.smoothstep(Math.abs(toward),1.4 + 1.2 * stare,2 + 1.2 * stare)) : 0
       const kind = def.kind === 'officer' || def.kind === 'runner' ? def.kind :
         id === 'scarf' || id === 'beret' ? 'grandmother' : 'woman'
-      if (range <= cutoff && batch3d.put(kind,location.x,floor?.(-z) ?? 0,location.z,yaw,distance,
-        Math.max(-1.3,Math.min(1.3,toward)),lean,swing,fall,reach,seconds,seed,interest,id,
+      if (range <= cutoff && batch3d.put(kind,location.x,(floor?.(-z) ?? 0) + hop,location.z,yaw,distance,
+        Math.max(-1.3,Math.min(1.3,toward)),lean,swing,fall * f,reach + hop * 5,seconds,seed,interest,id,
         clamp((near - Math.abs(-z-origin)) / 3))) {
         if (lean) for (let s = -1; s <= 1; s += 2)
           add(x + lean * 0.3, 2.15 + s * 0.069, z, 0.23, 0.065, 0.09, 0xffbf22, 'plain', -s * lean * 0.71)
@@ -311,7 +316,12 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
   }
   return {
     person,
+    startle(jump: number, look: number) {
+      hop = jump
+      stare = look
+    },
     add,
+    round,
     money,
     tokens,
     begin(path?:ReturnType<typeof frame>,eye?:{x:number;z:number},at=0,lift?:(d:number)=>number,
@@ -479,7 +489,7 @@ function aroundVan(x: number, d: number) {
 const token: Record<string, readonly [number, number, number]> = { shield: [0.7, 0.95, 0.22], magnet: [0.95, 0.6, 0.6], radio: [0.42, 1.05, 0.42] }
 /** One shared animated cast for both street looks, batched by material: three draw calls for everyone. */
 export function crowd(scene: T.Scene, route:Route, photo: boolean, map?: T.Texture, cast?: T.Texture,faces?:T.Texture,tier="medium", rail?: (section: number) => boolean) {
-  const { person, add, money, tokens, begin, end, auto } = people(scene, photo, map, cast,faces,tier)
+  const { person, startle, add, round, money, tokens, begin, end, auto } = people(scene, photo, map, cast,faces,tier)
   const cream = 0xffecd4
   const lift = (d: number) => ground(route, d)
   const ahead = scene.fog instanceof T.Fog ? Math.min(carsAhead, scene.fog.far * 1.2) : carsAhead
@@ -655,10 +665,13 @@ export function crowd(scene: T.Scene, route:Route, photo: boolean, map?: T.Textu
     }
     return to
   }
+  const run = life(),
+    alive = run?.alive(route, tier as Tier)
   /** Items of the live window, refilled each frame. */
   const items: Route['slots'][number]['items'] = []
   // sub: share of the next tick already elapsed (0..1); only moving cars use it, so they glide between ticks.
-  return (z: number, next: number, tick: number,eye:{x:number;z:number}, fleet?: Fleet, near?: Pedestrians, runner?: Point, sub = 0) => {
+  // lead, x: the runner and where he is across the path (visual/alive.ts); front: his path distance.
+  return (z: number, next: number, tick: number,eye:{x:number;z:number}, fleet?: Fleet, near?: Pedestrians, runner?: Point, sub = 0, lead?: Actor, front = z, x = 0) => {
     fleet?.begin(eye)
     const road = frame(route, z)
     // What stands on an alley of a fork is placed from that alley's middle.
@@ -909,10 +922,22 @@ export function crowd(scene: T.Scene, route:Route, photo: boolean, map?: T.Textu
             due = k * gap + start,
             pos = atKerb(n + (side < 0 ? 32 : 0) + (jog ? 64 : 0), due, side, time, speed, jog),
             look = jog ? (k % 3 ? 'hoodie' : 'hoodie-pixel') : ['scarf', 'beret', 'trench', 'puffer'][Math.floor(sample(route.seed, k, 432 + side) * 4)]
-          person(content.obstacles.get(look), aroundVan(line(pos, side, jog), pos), -pos, stands ? 0 : time * (jog ? 10 : 6) + n, 0, 0, 0, -side,
+          const step = line(pos, side, jog)
+          let away = 0
+          if (run && lead) {
+            run.react(route, k, side, step, pos, pos - front, !jog && !stands)
+            away = run.startle.step
+            startle(run.startle.hop, run.startle.look)
+          }
+          person(content.obstacles.get(look), aroundVan(step + side * away, pos), -pos, stands ? 0 : time * (jog ? 10 : 6) + n, 0, 0, side * away * 0.5, -side,
             0, stands ? NaN : time * speed + n * 0.37 - (due - pos) * side, veer + drift, route.seed + side * (jog ? 17 : (n & 15) + 1))
         }
       }
+    startle(0, 0)
+    if (alive && lead) {
+      alive.birds(front, z, reach, time, add, round)
+      if (tier === 'lite') alive.guard(x, front, (lead.shieldUntil ?? 0) - tick, tick - (lead.absorbed ?? -99), tick, add)
+    }
     parked(z, path, eye, fleet)
     fleet?.end()
     end()
