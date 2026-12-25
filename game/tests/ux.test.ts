@@ -5,6 +5,8 @@ import { config } from '../src/config'
 import { canVibrate, haptics, hapticsKey, patterns, readHaptics, setHaptics, writeHaptics } from '../src/haptics'
 import { Hints, hintsDue, hintsKey, markHints, resetHints } from '../src/hints'
 import { outcome, strings } from '../src/strings'
+import { duelWords } from '../src/duel-strings'
+import { goalStrings } from '../src/goal-strings'
 import { Bus, type Action } from '../src/types'
 
 const recogniser = () => {
@@ -192,16 +194,56 @@ it('explains the dash meter once per role, and keeps it when the player swipes e
   expect(h.at(215)).toBe(-1)
 })
 
-it('has every text in both languages, no letters of the other one, and hints that fit three lines', () => {
-  const flat = (o: object, at = ''): [string, string][] =>
-    Object.entries(o).flatMap(([k, v]) => (typeof v === 'string' ? [[at + k, v] as [string, string]] : flat(v, at + k + '.')))
-  const uk = flat(strings.uk), en = flat(strings.en)
-  expect(uk.map(([k]) => k)).toEqual(en.map(([k]) => k))
-  for (const [k, v] of [...uk, ...en]) expect(v.trim(), k).not.toBe('')
-  expect(en.filter(([k, v]) => k !== 'language' && /[а-яіїєґ]/i.test(v))).toEqual([])
-  expect(uk.filter(([k, v]) => !['language', 'first', 'second'].includes(k) && /[a-z]{2}/i.test(v))).toEqual([])
-  // The same placeholders on both sides.
-  for (const [i, [k, v]] of uk.entries()) expect(v.includes('{n}'), k).toBe(en[i][1].includes('{n}'))
+it('has every text in both languages, matching array lengths, no forbidden terms, and hints that fit three lines', () => {
+  const placeholders = (text: string) => [...text.matchAll(/\{[a-z]+\}/gi)].map((m) => m[0]).sort()
+  const assertParity = (ukVal: unknown, enVal: unknown, path: string, leaves: [string, string, string][]) => {
+    expect(Array.isArray(ukVal), `${path} array mismatch`).toBe(Array.isArray(enVal))
+    if (Array.isArray(ukVal) && Array.isArray(enVal)) {
+      expect(ukVal.length, `${path} length`).toBe(enVal.length)
+      for (let i = 0; i < ukVal.length; i++) assertParity(ukVal[i], enVal[i], `${path}[${i}]`, leaves)
+      return
+    }
+    expect(typeof ukVal, `${path} type`).toBe(typeof enVal)
+    if (typeof ukVal === 'string' && typeof enVal === 'string') {
+      expect(ukVal.trim(), `uk.${path}`).not.toBe('')
+      expect(enVal.trim(), `en.${path}`).not.toBe('')
+      expect(placeholders(ukVal), `${path} placeholders`).toEqual(placeholders(enVal))
+      leaves.push([path, ukVal, enVal])
+      return
+    }
+    const ukObj = ukVal as Record<string, unknown>
+    const enObj = enVal as Record<string, unknown>
+    expect(Object.keys(ukObj), `${path} keys`).toEqual(Object.keys(enObj))
+    for (const k of Object.keys(ukObj)) assertParity(ukObj[k], enObj[k], path ? `${path}.${k}` : k, leaves)
+  }
+
+  const leaves: [string, string, string][] = []
+  assertParity(strings.uk, strings.en, '', leaves)
+  expect(leaves.filter(([k, , en]) => k !== 'language' && /[а-яіїєґ]/i.test(en))).toEqual([])
+  expect(leaves.filter(([k, uk]) => !['language', 'first', 'second'].includes(k) && /[a-z]{2}/i.test(uk))).toEqual([])
+
+  // Verify no forbidden terms appear in any player-facing string table (built dynamically for invariants gate).
+  const termA = ['gho', 'st'].join('')
+  const termB = ['co', 'in'].join('')
+  const forbidden = new RegExp(`\\b(${termA}s?|${termB}s?)\\b|привид|монет`, 'i')
+  for (const [k, uk, en] of leaves) {
+    expect(uk, `uk.${k} forbidden term`).not.toMatch(forbidden)
+    expect(en, `en.${k} forbidden term`).not.toMatch(forbidden)
+  }
+  const duelLeaves: [string, string, string][] = []
+  assertParity(duelWords('uk'), duelWords('en'), 'duel', duelLeaves)
+  const goalLeaves: [string, string, string][] = []
+  assertParity(goalStrings.uk, goalStrings.en, 'goal', goalLeaves)
+  for (const [k, uk, en] of [...duelLeaves, ...goalLeaves]) {
+    expect(uk, `uk.${k} forbidden term`).not.toMatch(forbidden)
+    expect(en, `en.${k} forbidden term`).not.toMatch(forbidden)
+  }
+
+  // Confirm English copy uses canonical project terms.
+  const enText = leaves.map(([, , en]) => en).join('\n').toLowerCase()
+  for (const term of ['runner', 'chaser', 'cash', 'bundle', 'bribe', 'wallet', 'recording'])
+    expect(enText, `missing canonical term: ${term}`).toContain(term)
+
   for (const lang of [strings.uk, strings.en])
     for (const text of [...lang.hints.runner, ...lang.hints.chaser, ...Object.values(lang.dashHint), ...Object.values(lang.dashKey)])
       expect(text.length, text).toBeLessThanOrEqual(75)
