@@ -33,8 +33,8 @@ function finished(role: RunRecording['role'], setId: string, inputs: [number, Ac
   return r
 }
 
-it('city-9 is city-8 data plus rules 9, the dash law and its own edge; new runs stay on city-20', () => {
-  expect(current).toBe('city-20')
+it('city-9 is city-8 data plus rules 9, the dash law and its own edge; new runs stay on city-22', () => {
+  expect(current).toBe('city-22')
   const { id: _a, rules: r8, ...eight } = sets.get('city-8')
   const { id: _b, rules: r9, dash, edge, pickups: _p, ...nine } = sets.get('city-9')
   expect([r8, r9]).toEqual([8, 9])
@@ -73,7 +73,7 @@ it('version matrix: v3 on rules <= 8, v4 on rules 9, v2 standalone, v5 nowhere',
   // Unknown set ids stay rejected for v3 and v4 alike.
   for (const v of [3, 4] as const) expect(() => validate({ ...finished('runner', 'city-9'), v, setId: 'city-99' })).toThrow()
   // Default creation is v4 on the current set.
-  expect(create('chaser')).toMatchObject({ v: 4, setId: 'city-20' })
+  expect(create('chaser')).toMatchObject({ v: 4, setId: 'city-22' })
 })
 
 it('the store skips v5, v4 on city-8 and v3 on city-9 without deleting them, and lists v3 and v4', async () => {
@@ -94,7 +94,7 @@ it('the store skips v5, v4 on city-8 and v3 on city-9 without deleting them, and
   await store.save(v3)
   expect(JSON.parse(data.get('tag-chain.v3')!).slice(0, 3)).toEqual([v5, ...wrong])
   // Matchmaking stays on the current set: the city-9 recording is not offered.
-  expect(await store.pickOpponent('chaser', 1000)).toMatchObject({ setId: 'city-20', v: 4 })
+  expect(await store.pickOpponent('chaser', 1000)).toMatchObject({ setId: 'city-22', v: 4 })
 })
 
 it('wire round-trip v4: S is code 3, same bytes as v3 for the other actions', () => {

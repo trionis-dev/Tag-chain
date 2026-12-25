@@ -2,7 +2,7 @@
 import type * as T from 'three'
 import { alley, parted } from '../fork'
 import { plainStart, restyle } from '../cities/restyle'
-import { length, sample, segments, type Route } from '../routes'
+import { joins, length, sample, segments, type Route } from '../routes'
 import type { Mesher, UV } from '../skins/kit'
 import type { streetTiles } from './tiles'
 import { treeSeed } from './trees'
@@ -144,9 +144,18 @@ export function parting(kit: Kit, start: number, sheet?: T.Material) {
   }
 }
 
-/** Whether section i, a plain street of the course, is drawn as a bridge: about every other one, never two in a row. */
+/**
+ * Whether section i, a plain street of the course, is drawn as a bridge: where both neighbours are open streets or
+ * crossings (`joins`), never two in a row.
+ */
 function crosses(route: Route, i: number): boolean {
-  return i * length >= plainStart && route.typeAt(i).id === 'street' && !route.van(i) && sample(route.seed, i, 814) < 0.65 && !crosses(route, i - 1)
+  return (
+    i * length >= plainStart &&
+    route.typeAt(i).id === 'street' &&
+    !route.van(i) &&
+    [i - 1, i + 1].every((k) => joins('bridge', route.typeAt(k).id)) &&
+    !crosses(route, i - 1)
+  )
 }
 /** Kyiv as it is shown in a run: the course with its bridges. */
 export const view = (course: Route) => restyle(course, (route, i) => (crosses(route, i) ? segments.get('bridge') : route.typeAt(i)))
