@@ -45,6 +45,7 @@ The notes below record why something was built and what was measured at the time
 | Cars and trams | [traffic](visual/traffic/README.md) |
 | People | [people](visual/people/README.md), [passers-by](visual/passers-by/README.md) |
 | Cash, dust, falls | [run effects](visual/run-effects/README.md) |
+| Flying cash, close calls, the shield, pigeons | [run feedback](run-feedback/README.md) |
 | Camera | [chase feel](chase-feel/README.md) |
 
 ## Performance and reliability
@@ -71,4 +72,4 @@ The notes below record why something was built and what was measured at the time
 | Home screen install | [install](install/README.md) |
 | Reviewing a pull request | [review checklist](review-checklist.md) |
 | Playtesting a build | [playtest guide](playtest.md) |
-| Contributing | [contribution guide](../CONTRIBUTING.md) |
+| Contributing | [contribution guide](../CONTRIBUTING.md), [contributor agreement](../CLA.md) |

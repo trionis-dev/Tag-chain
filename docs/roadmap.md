@@ -44,6 +44,7 @@ Newest first. All of it is on the public site.
 
 | What | Where |
 |---|---|
+| Cash that flies to the wallet, a lit edge on a close call, a visible shield, pigeons and startled passers-by | [run feedback](run-feedback/README.md) |
 | Sections of each city's own: a cable-stayed bridge in Kyiv, narrow cobbled streets in Lviv | [city sections](city-sections/README.md) |
 | Dawn over the city for a runner free after 30 minutes, clothes for 2 to 20 minutes on the way | [dawn](dawn/README.md) |
 | A clock that quickens, a slipstream for the chaser, slaloms and scooter pairs: sets `city-18` and `city-19` | [quicker chase](quicker-chase/README.md) |

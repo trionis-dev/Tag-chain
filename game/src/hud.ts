@@ -1,11 +1,13 @@
 // What is on the screen during a run: the HUD and the place signs. Loads with a run, apart from the menu's screens (ui.ts).
+import './run.css'
+import { brushed } from './dodge'
 import { fork } from './fork'
 import { goalStrings } from './goal-strings'
 import { steps } from './goals'
 import { strings, outcome, paid, funds as money } from './strings'
 import type { City } from './city'
 import { config as c, dangerLevel, type DashLaw } from './config'
-import { bundleValue } from './simulation'
+import { bundleValue, type Actor } from './simulation'
 import type { Bus, Reach, Role } from './types'
 import { current, length, type Route } from './routes'
 import { seen } from './hazards'
@@ -29,18 +31,19 @@ const speaker =
  * Display counters without replacing the canvas or intercepting swipes. Returns the function to call when the player
  * acts (it dismisses the first-run control hint). Everything here lives in `main` and on the run's bus, so the next
  * screen's innerHTML and the dropped bus release it. `law` (rules 9 only) adds the dash meter ring by the wallet line,
- * the simulation's close-call combo and the cash multiplier; without it the HUD is the released one.
+ * the simulation's close-call combo and the cash multiplier; without it the HUD is the released one. `course` and `self`
+ * (the player's own figure after the tick) place the effects: the side of a close call and where the notes fly from.
  */
-export function hud(bus: Bus, role: Role, law?: DashLaw) {
+export function hud(bus: Bus, role: Role, law?: DashLaw, course?: Route, self?: () => Actor) {
   const s = strings[language()]
   // First run of this role: the control, then the role's real rules (strings.hints), one at a time.
   const tips = hintsDue(localStorage, role) ? [help(), ...s.hints[role]] : []
   if (tips.length) markHints(localStorage, role)
   const swipe = tips.length > 0
   main.innerHTML = `<aside><div><b id="score"></b><b id="time"></b></div>
-    <div id="funds"><span></span></div>${law ? '<div id="dash"><i></i><span></span><em></em></div>' : ''}
+    <div id="funds"><u></u><span></span></div>${law ? '<div id="dash"><i></i><span></span><em></em></div>' : ''}
     <div><span id="near-by">${role === 'runner' ? s.danger : s.close}</span><meter min="0" max="1"></meter>
-    <span id="gap"></span></div></aside><div id="sign"></div><div id="near" aria-hidden="true"></div><output></output><small>${tips.length ? '' : help()}</small><div id="edge"></div>
+    <span id="gap"></span></div></aside><div id="sign"></div><div id="near" aria-hidden="true"></div><output></output><small>${tips.length ? '' : help()}</small><div id="edge"></div><div class="brush l"></div><div class="brush r"></div>
     ${tips.length ? `<div id="hint" role="status"${swipe ? ' class="swipe"' : ''}>${tips[0]}</div>` : ''}
     <button id="sound" type="button">${speaker}</button>`
   haptics(bus, role)
@@ -85,7 +88,8 @@ export function hud(bus: Bus, role: Role, law?: DashLaw) {
   const reach = main.querySelector('#near-by')!
   let pulled = false
   const funds = main.querySelector<HTMLElement>('#funds')!
-  const fundsText = funds.firstElementChild!
+  const lit = funds.firstElementChild!,
+    fundsText = lit.nextElementSibling!
   const near = main.querySelector<HTMLElement>('#near')!
   const canvas = document.querySelector('canvas')
   const calm = still()
@@ -97,12 +101,58 @@ export function hud(bus: Bus, role: Role, law?: DashLaw) {
   let wallet = -1,
     hit = false,
     actedAt = -Infinity
+  // Notes in flight: a few nodes, used in turn. Where the wallet stands is read once per screen size, not per bundle.
+  const notes = Array.from({ length: calm ? 0 : 9 }, () => {
+    const note = document.createElement('div')
+    note.className = 'note'
+    main.append(note)
+    return note
+  })
+  let turn = 0,
+    size = 0,
+    toX = 0,
+    toY = 0
+  /** The `count`th bundle in a row reaches the wallet: the sum jumps, and the light round it grows with the row. */
+  const landed = (count: number) => {
+    lit.classList.toggle('hot', count > 2)
+    lit.animate([{ opacity: Math.min(1, 0.35 + 0.16 * count) }, { opacity: Math.min(1, 0.35 + 0.16 * count), offset: 0.35 }, { opacity: 0 }], { duration: 700 + 130 * Math.min(6, count), easing: 'ease-out' })
+    if (!calm) fundsText.animate([{ transform: 'none' }, { transform: `scale(${1.14 + 0.03 * Math.min(6, count)})`, offset: 0.3 }, { transform: 'none' }], { duration: 260, easing: 'ease-out' })
+  }
+  const fly = (count: number) => {
+    if (calm) return landed(count)
+    if (size !== innerWidth * innerHeight) {
+      size = innerWidth * innerHeight
+      const box = funds.getBoundingClientRect()
+      toX = box.left + 34
+      toY = box.top + box.height / 2 - 9
+    }
+    // From the figure's hands: the camera keeps it near the middle, a little to the side of its lane.
+    const x = innerWidth / 2 - 17 + (self?.().lane ?? 0) * innerHeight * 0.08,
+      y = innerHeight * 0.6
+    for (let i = 0; i < 3; i++) {
+      const note = notes[turn++ % notes.length],
+        side = i - 1,
+        spin = side * 40 + 15
+      const flight = note.animate(
+        [
+          { transform: `translate(${x}px,${y}px) rotate(${spin}deg) scale(.6)`, opacity: 0 },
+          { transform: `translate(${x + side * 46}px,${y - 54 - 14 * i}px) rotate(${-spin}deg) scale(1.25)`, opacity: 1, offset: 0.28, easing: 'cubic-bezier(.5,0,.9,.6)' },
+          { transform: `translate(${toX}px,${toY}px) rotate(${spin * 0.3}deg) scale(.55)`, opacity: 1, offset: 0.98 },
+          { transform: `translate(${toX}px,${toY}px) scale(.4)`, opacity: 0 },
+        ],
+        { duration: 430, delay: i * 55, easing: 'ease-out' },
+      )
+      if (!i) flight.onfinish = () => landed(count)
+    }
+  }
   const pop = (amount: number) => {
     const node = pops.pop() ?? document.createElement('b')
     node.className = 'pop'
     node.textContent = '+' + s.currency + amount
     funds.append(node)
-    const k = popScale(row.next(performance.now()))
+    const count = row.next(performance.now()),
+      k = popScale(count)
+    fly(count)
     const from = `scale(${k})`
     node
       .animate(
@@ -138,9 +188,25 @@ export function hud(bus: Bus, role: Role, law?: DashLaw) {
     // The money leaving (runner) or arriving (chaser) flashes the wallet readout.
     funds.animate([{ background: role === 'runner' ? '#ff4553' : '#22a84a' }, { background: '#ff455300' }], { duration: 600, easing: 'ease-out' })
   })
+  const left = main.querySelector('.brush.l')!,
+    right = main.querySelector('.brush.r')!
+  /** The edge of the screen lights up for a moment on the side of what the player has just slipped past. */
+  const light = (n: number) => {
+    const sides = course && self ? brushed(course, self(), role, tick) : 0,
+      strong = Math.min(1, 0.7 + 0.12 * n)
+    for (const node of [sides & 1 && left, sides & 2 && right])
+      if (node)
+        node.animate(
+          calm
+            ? [{ opacity: 0.35 }, { opacity: 0 }]
+            : [{ opacity: strong, transform: 'scaleX(1)' }, { opacity: strong * 0.7, transform: 'scaleX(.8)', offset: 0.3 }, { opacity: 0, transform: 'scaleX(.35)' }],
+          { duration: 380, easing: 'ease-out' },
+        )
+  }
   /** The close-call label at the left: "Close!", then x2, x3 while they keep coming. */
   const flash = (n: number) => {
     run.near++
+    light(n)
     near.textContent = s.closeCall + (n > 1 ? ' x' + n : '')
     near.animate(
       calm
