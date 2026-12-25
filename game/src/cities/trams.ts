@@ -68,6 +68,9 @@ function part(l: number, rows: readonly Row[], strips: readonly Strip[], cab: { 
   const top = rows[rows.length - 1]
   m.quad([-top[1], top[0], z1(top)], [top[1], top[0], z1(top)], [top[1], top[0], z0(top)], [-top[1], top[0], z0(top)], white, strips[strips.length - 1][0], [0.9, 0.9, 0.9, 0.9])
   const box = (x: number, y: number, z: number, w: number, h: number, d: number, tint: number) => m.box(x, y, z, w, h, d, white, tint, {}, 0.85)
+  /** A strip lying on the side: its outer face alone, since nobody sees how thick it is. x: how far out it stands. */
+  const trim = (x: number, y: number, z: number, h: number, d: number, tint: number) =>
+    face([x, y - h / 2, z - d / 2], [x, y - h / 2, z + d / 2], [x, y + h / 2, z + d / 2], [x, y + h / 2, z - d / 2], tint, [0.85, 0.85, 1, 1])
   /** Pantograph raised to the wire, its foot at z. */
   function pantograph(z: number) {
     const y = top[0] + 0.12,
@@ -85,9 +88,17 @@ function part(l: number, rows: readonly Row[], strips: readonly Strip[], cab: { 
   }
   /** Grey ribbed joint over the end at z (half of it on this part). */
   function bellows(e: number) {
-    for (let k = 0; k < 4; k++) box(0, (0.45 + top[0] - 0.12) / 2, e * (l / 2 - 0.27 + k * 0.09), 2 * rows[2][1] + (k % 2 ? 0.02 : 0.07), top[0] - 0.55, 0.06, k % 2 ? 0x6a7075 : 0xa4aaae)
+    const y = top[0] - 0.12
+    for (let k = 0; k < 4; k++) {
+      const half = rows[2][1] + (k % 2 ? 0.01 : 0.035),
+        z = e * (l / 2 - 0.27 + k * 0.09),
+        tint = k % 2 ? 0x6a7075 : 0xa4aaae
+      // Both sides and the top: its ends lie against the next rib.
+      for (const x of [-half, half]) trim(x, (0.45 + y) / 2, z, y - 0.45, 0.06, tint)
+      m.quad([-half, y, z + 0.03], [half, y, z + 0.03], [half, y, z - 0.03], [-half, y, z - 0.03], white, tint)
+    }
   }
-  return { m, box, face, pantograph, bellows }
+  return { m, box, face, trim, pantograph, bellows }
 }
 
 const newRows: readonly Row[] = [[0.2, 1.1, 0.3, 0.16], [0.42, 1.25, 0.06, 0.03], [1.05, 1.25, 0, 0], [1.45, 1.25, 0.1, 0.03], [2.95, 1.21, 0.72, 0.2], [3.14, 1.16, 0.84, 0.26], [3.36, 0.98, 1.02, 0.45]]
@@ -104,19 +115,19 @@ function newPart(k: number) {
   const l = newTram.parts[k],
     front = k === 0,
     back = k === 4,
-    { m, box, face, pantograph, bellows } = part(l, newRows, newStrips, { front, back }, [0.8, 0.34])
+    { m, box, face, trim, pantograph, bellows } = part(l, newRows, newStrips, { front, back }, [0.8, 0.34])
   if (!front) bellows(-1)
   if (!back) bellows(1)
   for (const e of [-1, 1]) {
     // Raised covers over the bogies of the ends and the middle.
     if (k % 2 === 0) box(e * 1.25, 0.55, front ? 0.9 : back ? -0.9 : 0, 0.07, 0.42, k === 2 ? 1.9 : 2.6, 0xe6e83a)
     // Fine joints of the glass, and glazed doors down to the floor on the right.
-    for (let z = -l / 2 + 1.5; z < l / 2 - 0.8; z += 1.45) box(e * 1.23, 2.2, z, 0.05, 1.5, 0.04, 0x0d1013)
+    for (let z = -l / 2 + 1.5; z < l / 2 - 0.8; z += 1.45) trim(e * 1.255, 2.2, z, 1.5, 0.04, 0x0d1013)
   }
   if (k !== 2) {
     const z = front ? -1.9 : back ? 1.9 : 0
     face([1.262, 0.4, z - 0.7], [1.262, 0.4, z + 0.7], [1.262, 1.46, z + 0.7], [1.262, 1.46, z - 0.7], paint.glass, [0.7, 0.7, 0.6, 0.6])
-    for (const o of [-0.72, 0, 0.72]) box(1.25, 1.65, z + o, 0.06, 2.5, 0.05, o ? 0xb9bf20 : 0x0d1013)
+    for (const o of [-0.72, 0, 0.72]) trim(1.28, 1.65, z + o, 2.5, 0.05, o ? 0xb9bf20 : 0x0d1013)
   }
   box(0, 3.45, 0, 1.5, 0.26, Math.min(3.4, l * 0.55), 0xaab0b2)
   if (k === 1) pantograph(-1.2)
@@ -156,14 +167,14 @@ const oldStrips: readonly Strip[] = [
 function oldPart(k: number) {
   const l = oldTram.parts[k],
     front = k === 0,
-    { m, box, face, pantograph, bellows } = part(l, oldRows, oldStrips, { front, back: !front }, [0.74, 0.62]),
+    { m, box, face, trim, pantograph, bellows } = part(l, oldRows, oldStrips, { front, back: !front }, [0.74, 0.62]),
     end = front ? -1 : 1
   bellows(-end)
   // Window posts in the body's red, the lower edge of the sliding panes, and a thin red line under the glass.
   for (const e of [-1, 1]) {
-    for (let j = 0; j < 7; j++) box(e * 1.07, 2.0, end * (l / 2 - 0.95 - j * 1.22), 0.07, 1.2, 0.13, paint.red)
-    box(e * 1.075, 2.28, -end * 0.3, 0.04, 0.04, l - 2, 0xc8c4b8)
-    box(e * 1.09, 1.42, 0, 0.05, 0.09, l - 1.6, paint.red)
+    for (let j = 0; j < 7; j++) trim(e * 1.105, 2.0, end * (l / 2 - 0.95 - j * 1.22), 1.2, 0.13, paint.red)
+    trim(e * 1.095, 2.28, -end * 0.3, 0.04, l - 2, 0xc8c4b8)
+    trim(e * 1.115, 1.42, 0, 0.09, l - 1.6, paint.red)
   }
   // Folding doors on the right, bogies below, a heater box and the pantograph on the roof.
   for (const o of [front ? -3.1 : -2.9, front ? 2.6 : 2.9]) {

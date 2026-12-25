@@ -18,6 +18,8 @@ import { Hints, hintsDue, markHints } from './hints'
 import { bestCombo, closeCall, popScale, Row, Streak } from './feedback'
 import { shown } from './scenery'
 import { help, language, touch } from './ui'
+/** The pause button and its sheet come with the HUD (pause.ts). */
+export { pausing } from './pause'
 const main = document.querySelector('main')!
 /** This run's bribes (paid or taken), near misses and best close-call combo, counted by the HUD for the result screen. */
 export const run = { bribes: 0, near: 0, combo: 0 }

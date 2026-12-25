@@ -2,6 +2,8 @@
 // Static part: reads dist/ and its Vite manifest. Runtime part: serves dist/ and plays a medium-tier run in
 // headless Chromium (Playwright, not a project dependency) to read draw calls and triangles from three.js.
 // Frame times are enforced on this browser. Report the renderer separately from phone results.
+// Options of the runtime part: `--city lviv` plays in that city (default kyiv), `--tier lite` measures one tier, and
+// `--scene` stops after calls, triangles, geometries and textures (about a minute instead of a quarter of an hour).
 import { createRequire } from 'node:module'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
@@ -240,12 +242,22 @@ for (const [tier, [first, whole, decoded]] of Object.entries(profiles)) {
 }
 if (!process.argv.includes('--static-only')) {
   const { chromium } = createRequire(import.meta.url)('playwright')
+  const option = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined)
+  const city = option('--city') ?? 'kyiv',
+    only = option('--tier'),
+    sceneOnly = process.argv.includes('--scene')
+  // Lviv has no metro: what is underground in Kyiv is drawn as streets there, and its own section is the narrow street.
+  const open = ['street', 'pavement', 'turn', 'crossing', 'courtyard', 'park', 'fork']
+  const sections = { kyiv: [...open, 'bridge', 'underpass', 'arcade', 'underpass-turn', 'concourse'], lviv: [...open, 'lane'] }[city]
+  if (!sections) throw Error(`--city: ${city} is not one of kyiv, lviv`)
+  if (only && !profiles[only]) throw Error(`--tier: ${only} is not one of ${Object.keys(profiles).join(', ')}`)
   const { preview } = await import('vite')
-  const server = await preview({ root: join(here, '..'), preview: { port: 4318, strictPort: true }, logLevel: 'warn' })
+  const server = await preview({ root: join(here, '..'), preview: { port: Number(process.env.PORT ?? 4318), strictPort: true }, logLevel: 'warn' })
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
   try {
-    for (const [tier, [, , , ram, tris, calls, fps]] of Object.entries(profiles)) {
+    for (const [tier, [, , , ram, tris, calls, fps]] of Object.entries(profiles).filter(([t]) => !only || t === only)) {
       const page = await browser.newPage({ viewport: { width: 390, height: 780 } })
+      await page.addInitScript((city) => localStorage.setItem('tag-chain.city.v1', city + '-day'), city)
       const cdp = await page.context().newCDPSession(page)
       page.on('pageerror', (e) => failures.push(e.message))
       // F16: every image file this page requests, by name (hash and format stripped), checked against `loads`.
@@ -304,7 +316,7 @@ if (!process.argv.includes('--static-only')) {
         p95 = frames[Math.floor(frames.length * 0.95)]
       console.log(tier, 'Chromium ms median/p95', med, p95)
       // Frame budget in tenths of a millisecond to account for rAF timestamp precision.
-      check(tier + ' p95 frame time (0.1ms)', Math.round(p95 * 10), Math.round(10000 / fps), 'count')
+      if (!sceneOnly) check(tier + ' p95 frame time (0.1ms)', Math.round(p95 * 10), Math.round(10000 / fps), 'count')
       const samples = await page.evaluate(async () => {
         const d = window.tagChain
         const frames = []
@@ -321,7 +333,7 @@ if (!process.argv.includes('--static-only')) {
         // The underground variants are in no released set yet: sample them through the capture-only override.
         return [...frames, ...long.samples, ...d.underground()]
       })
-      for (const name of ['street', 'pavement', 'turn', 'crossing', 'courtyard', 'park', 'fork', 'bridge', 'underpass', 'arcade', 'underpass-turn', 'concourse']) {
+      for (const name of sections) {
         const subset = samples.filter((s) => s.section === name)
         if (!subset.length) failures.push(tier + ' missing ' + name)
         for (const [key, limit] of [
@@ -337,6 +349,10 @@ if (!process.argv.includes('--static-only')) {
       check(tier + ' scene triangles', max('triangles'), tier === 'max' ? limits.maxTriangles : limits.triangles, 'count')
       check(tier + ' live geometries', max('geometries'), tier === 'max' ? limits.maxGeometries : 64, 'count')
       check(tier + ' live textures', max('textures'), tier === 'max' ? limits.maxTextures : 32, 'count')
+      if (sceneOnly) {
+        await page.close()
+        continue
+      }
       const live = await heap()
       // Include decoded CPU and GPU copies, plus a conservative allowance for geometry, buffers and compositor.
       check(tier + ' estimated JS+GPU', live + realGpu[tier] + cpuHeld[tier] + 32 * MB, ram * MB)
@@ -361,9 +377,11 @@ if (!process.argv.includes('--static-only')) {
       check(tier + ' retained growth after warmup', after - warm, MB)
       check(tier + ' residual canvases', await page.locator('canvas').count(), 0, 'count')
       // After the 50 runs every listed image has had its chance to load (route sheets, max extras).
-      const want = new Set(loads[tier])
+      // Another city brings sheets of its own in place of Kyiv's: `loads` lists the city a new player starts in.
+      const own = city === 'kyiv' ? [] : [...requested].filter((n) => cityImages.includes(n))
+      const want = new Set([...loads[tier], ...own])
       const extra = [...requested].filter((n) => !want.has(n)).sort()
-      const never = loads[tier].filter((n) => !requested.has(n))
+      const never = city === 'kyiv' ? loads[tier].filter((n) => !requested.has(n)) : []
       console.log(tier, 'requested images:', [...requested].sort().join(' ') || '(none)')
       check(tier + ' requested images missing from loads', extra.length, 0, 'count')
       check(tier + ' listed images never requested', never.length, 0, 'count')

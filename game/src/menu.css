@@ -168,6 +168,9 @@
 }
 .play::before {content:""; border:solid transparent; border-width:.29em 0 .29em .44em; border-left-color:currentColor; margin-right:5px}
 .lobby .play:active {transform:translateY(4px) skewX(-6deg)}
+.lobby .today {position:absolute; bottom:calc(100% + 8px); left:50%; transform:translateX(-50%); width:max-content; max-width:100%; margin:0; padding:7px 14px;
+  border-radius:14px; background:#101524e8; border:1px solid var(--gold); color:#fff; font:700 14px/1.35 Arial,sans-serif; white-space:pre-line}
+.lobby .today:empty {display:none}
 .extras {display:flex; gap:9px; margin-top:6px}
 /* Three ways side by side on a narrow phone: the picture stands above its word. */
 .lobby .extras button,.lobby #daily {flex-direction:column; gap:1px; min-width:0; min-height:46px; font-size:clamp(11px,3vw,13px); padding:3px; border-radius:16px; letter-spacing:0; white-space:nowrap}

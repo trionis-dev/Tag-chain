@@ -7,7 +7,7 @@ import { Route, current, length, tempoAt } from './routes'
 import { initial, step } from './simulation'
 import { autopilot, steer } from './bot'
 import { create, load, reader, opponent as follow, dailyOpponent, scriptedWallet, LocalRecordingStore, type RecordingStore } from './recordings'
-import { dailyOn, dailyWallet, markDaily, readDaily, seedOf, shownStreak, today } from './daily'
+import { dailyOn, dailyWallet, markDaily, readDaily, readDay, seedOf, shownStreak, today } from './daily'
 import { runScenery } from './scenery'
 import { render } from './render'
 import { admit, controls, dashRules } from './input'
@@ -189,7 +189,7 @@ async function title(error: ui.Trouble | null = null) {
   let dispose: () => void
   try {
     const { openMenu } = await import('./menu')
-    dispose = openMenu(start, enter, error, graphics(), dailyOn ? shownStreak(readDaily(localStorage), today()) : undefined)
+    dispose = openMenu(start, enter, error, graphics(), dailyOn ? { ...shownStreak(readDaily(localStorage), today()), day: readDay(localStorage, today()) } : undefined)
   } catch (problem) {
     console.error(problem)
     return ui.broken()
@@ -289,14 +289,29 @@ function play(
   })
   view.canvas.addEventListener('webglcontextrestored', () => {
     picture.back()
-    count.start(performance.now())
+    drawn = ''
+    if (!held) count.start(performance.now())
   })
   // Back from a call or another tab: 3, 2, 1 before the run goes on.
   const count = new Countdown()
   const returned = () => {
-    if (!document.hidden && !state.result) count.start(performance.now())
+    drawn = ''
+    if (!document.hidden && !state.result && !held) count.start(performance.now())
   }
-  document.addEventListener('visibilitychange', returned)
+  // Paused by the player (pause.ts): the run stands still. `drawn`: size of the window its last picture was drawn for.
+  let held = false,
+    drawn = '',
+    left = false
+  /** The player drops the run: nothing of it is kept. */
+  const quit = (next: () => void) => {
+    left = true
+    detach()
+    unpause()
+    document.removeEventListener('visibilitychange', returned)
+    view.canvas.removeEventListener('webglcontextlost', pressure)
+    view.dispose()
+    next()
+  }
   const bus = new Bus()
   // Rules 9: the dash meter in the HUD and `S` on swipe up / Space / ArrowUp / W; older sets never record `S` (F11).
   const dash = items.rules >= dashRules
@@ -307,13 +322,26 @@ function play(
     view.canvas,
     (action) => {
       // Swipes made before the run goes on would all land in its first tick.
-      if (count.at(performance.now()) || !admit(action, items.rules)) return
+      if (held || count.at(performance.now()) || !admit(action, items.rules)) return
       pending.push(action)
       acted()
       steered()
     },
     dash,
   )
+  const unpause = screen.pausing(ui.language(), {
+    hold() {
+      held = true
+      drawn = ''
+    },
+    resume() {
+      held = false
+      count.start(performance.now())
+    },
+    again: () => quit(() => void start(role, !!day, challengeSeed, duel, day || challengeSeed !== undefined ? undefined : opponent)),
+    leave: () => quit(() => void title()),
+  })
+  document.addEventListener('visibilitychange', returned)
   // Rules 5: the opponent follows its recording, then the autopilot; only a catch or the cap ends the run.
   const fresh = items.rules >= 5
   const recorded = reader(opponent)
@@ -370,6 +398,7 @@ function play(
     if (state.result) {
       if (state.result === 'runner') finale = sunrise?.finale(ui.language(), items, state, content.themes.get(recording.mapThemeId).built, view.cam)
       detach()
+      unpause()
       document.removeEventListener('visibilitychange', returned)
       recording.durationTicks = state.tick
       recording.result = state.result
@@ -394,21 +423,25 @@ function play(
     }
   }
   function frame(now: number) {
+    if (left) return
     const real = Math.max(0, Math.min(c.frameLimit, (now - last) / 1000))
     const sight = picture.at(performance.now()),
       blind = sight !== 'seen'
     if (sight === 'gone' && !state.result) {
-      detach()
-      document.removeEventListener('visibilitychange', returned)
-      view.dispose()
-      return void title('graphics')
+      return quit(() => void title('graphics'))
     }
-    const left = blind || state.result ? 0 : count.at(performance.now())
-    ui.countdown(left)
-    const dt = debug.paused || blind || left ? 0 : real * debug.timeScale
+    const wait = blind || held || state.result ? 0 : count.at(performance.now())
+    ui.countdown(wait)
+    const dt = debug.paused || blind || held || wait ? 0 : real * debug.timeScale
     // What this run draws is judged, never a lower tier it already asked for (that one starts with the next run).
-    if (!debug.on && !blind && !left && !document.hidden && quality.selected === activeTier) quality.sample(now - last, rate)
+    if (!debug.on && !blind && !held && !wait && !document.hidden && quality.selected === activeTier) quality.sample(now - last, rate)
     last = now
+    // A paused run keeps its picture: one frame is enough until the window changes.
+    if (held && !blind) {
+      const size = `${innerWidth}x${innerHeight}`
+      if (size === drawn) return void requestAnimationFrame(frame)
+      drawn = size
+    }
     accumulator += dt * c.hz * tempoAt(items.tempo, state.tick)
     while (accumulator >= 1 && !state.result) {
       tick()
@@ -458,6 +491,7 @@ function play(
           duel?.goal,
           // A plain run goes on to a new street; this one again only on request.
           day || challengeSeed !== undefined || test ? undefined : () => start(role, false, undefined, undefined, opponent),
+          test ? undefined : day,
         )
       })
     }

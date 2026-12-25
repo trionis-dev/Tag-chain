@@ -38,6 +38,24 @@ this in the city, and the bends, crossings and yards along them come from the ga
 
 The picture shows the plain models, which lite still draws. Medium and max have smoother ones: [cars and trams](../visual/traffic/README.md).
 
+## Triangles on lite
+
+A pavement with both trams in view took 15,212 triangles of the 15,000 lite allows. Posts, glass joints and lines on the
+plain trams were whole boxes; now only the face that can be seen is drawn. The new tram went from 1,086 to 726 triangles
+a set of parts, the old one from 862 to 542, and the pavement to 14,456. The trams look the same:
+
+![Lite, the old model above and the trimmed one below](lite-trams.webp)
+
+The budget check can now measure this city: `npm run budget` still takes Kyiv, and after `npm run build`
+
+    node tools/budget.mjs --city lviv --tier lite --scene
+
+draws every section type and stops before the long memory part. All three tiers pass in Lviv, lite passes in Kyiv.
+
+- The check samples a few points of each section. A closer look, every 12 m, found single frames about 1 % over the limit
+  on lite in both cities (15,182 at most). Left as it is.
+- Memory over many runs in Lviv was not measured. To check on a phone: trams on lite, close to the pavement.
+
 ## What is true and what is not
 
 Checked against OpenStreetMap (read 2026-12-23): surfaces, tram tracks and their 1,000 mm gauge, the usual number of

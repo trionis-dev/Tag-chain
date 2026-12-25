@@ -1,0 +1,17 @@
+/* The pause button mirrors the sound button; the sheet covers the standing run. */
+#pause{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:calc(max(3vh,env(safe-area-inset-bottom)) + 52px);
+width:48px;height:48px;padding:0;border:2px solid #ffffffb0;border-radius:50%;background:#101f42c8;color:#fff;
+box-shadow:0 4px 10px #0006;display:grid;place-items:center;touch-action:manipulation}
+#pause[hidden]{display:none}
+#pause:active{transform:scale(.92);box-shadow:none}
+#pause svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:round}
+.pause{position:absolute;inset:0;z-index:3;display:grid;grid-template-columns:minmax(0,340px);place-content:safe center;overflow-y:auto;pointer-events:auto;
+padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:#0a1430b8}
+.pause>div{display:grid;gap:14px;text-align:center}
+.pause h2{margin:0 0 6px;font-size:min(14vw,14vh,64px)}
+.pause button{width:100%;min-height:54px;padding:10px 8px;font-size:clamp(18px,5vw,24px)}
+.pause button+button{min-height:50px;font-size:clamp(15px,4.2vw,20px);background:#fff;box-shadow:0 6px #8b97bd,0 10px 18px #0008}
+.pause p{margin:4px 0 0;font:400 14px/1.35 Arial,sans-serif;color:#d0ddff}
+@media(max-height:420px){.pause>div{gap:10px}.pause h2{margin:0;font-size:34px}.pause button,.pause button+button{min-height:44px;padding:4px 8px}}
+/* A hint waits behind the sheet, not under its words. */
+main:has(.pause) :is(#hint,output){visibility:hidden}

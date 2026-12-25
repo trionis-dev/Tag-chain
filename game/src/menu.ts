@@ -1,5 +1,6 @@
 import { strings, type Lang } from './strings'
 import { content, defaults, home, writeCity } from './content'
+import type { DayBest } from './daily'
 import type { Role } from './types'
 import type { Challenge } from './challenge'
 import { current } from './routes'
@@ -49,7 +50,7 @@ let selected: Role = 'runner'
 let today = false
 
 /** One persistent stage per visit. Switching the language only rebuilds the controls. */
-export function openMenu(start: (role: Role, daily: boolean) => void, enter: (link: Challenge) => void, error: Trouble | null, graphics: Graphics, daily?: { streak: number; best: number }) {
+export function openMenu(start: (role: Role, daily: boolean) => void, enter: (link: Challenge) => void, error: Trouble | null, graphics: Graphics, daily?: { streak: number; best: number; day: DayBest }) {
   const main = document.querySelector('main')!
   const themes = content.themes.all()
   const art = import.meta.env.BASE_URL + 'menu/'
@@ -91,6 +92,7 @@ export function openMenu(start: (role: Role, daily: boolean) => void, enter: (li
       <h1>${lang === 'uk' ? s.name : `${s.first}-<em>${s.second}</em>`}</h1>
       <footer class="dock">
         ${problem ? `<strong role="alert">${problem}</strong>` : ''}
+        ${daily ? `<p class="today" role="status"></p>` : ''}
         <div class="roles">${chaseOrder.map(r => `<button data-pick="${r}">${r === 'runner' ? s.runnerRole : s.chaserRole}</button>`).join('')}</div>
         ${roles.map(r => `<button class="play" id="${r}">${s.play}</button>`).join('')}
         <div class="extras"><button id="clothes">${shirt}${s.wardrobe}</button><button id="dare">${flag}${s.dare.name}</button>
@@ -158,7 +160,15 @@ export function openMenu(start: (role: Role, daily: boolean) => void, enter: (li
     if (daily) button('#daily', () => {
       today = !today
       controls.querySelector('#daily')!.setAttribute('aria-pressed', String(today))
+      about()
     })
+    /** The chosen daily run says what it is, and what this role has made of it today. */
+    function about() {
+      const line = controls.querySelector<HTMLElement>('.today')
+      if (!line || !daily) return
+      const best = daily.day[selected]
+      line.textContent = !today ? '' : s.dailyAbout + (best ? '\n' + s.dailyBest.replace('{n}', String(best)) : '')
+    }
     function pick(role: Role) {
       selected = role
       cast.classList.toggle('sel-runner', role === 'runner')
@@ -167,6 +177,7 @@ export function openMenu(start: (role: Role, daily: boolean) => void, enter: (li
         controls.querySelector(`[data-pick="${r}"]`)!.setAttribute('aria-pressed', String(role === r))
         controls.querySelector<HTMLButtonElement>('#' + r)!.hidden = role !== r
       }
+      about()
     }
     for (const r of roles) {
       button(`[data-pick="${r}"]`, () => pick(r))
