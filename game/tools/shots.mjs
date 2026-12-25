@@ -451,21 +451,21 @@ if (process.argv[4] === 'loading') {
       const uk = locale === 'uk-UA'
       const page = await browser.newPage({ viewport: viewports[0], deviceScaleFactor: 2, locale })
       page.on('pageerror', (e) => console.error(e.message))
-      // Medium is held at other steps than max (photos before the menu, route sheets before the run), so each capture
-      // shows a different step of the same screen.
-      const plan = tier === 'medium' && !uk
-        ? { menu: ['**/facades-*.*', 'Street photos'], run: ['**/shops-*.webp', 'Courtyards, park and underpasses'] }
-        : { menu: ['**/mh-chaser-*.bin', uk ? 'Бігун і переслідувач' : 'Runner and chaser'], run: ['**/*.mid', 'Music'] }
-      const before = await hold(page, plan.menu[0])
-      const sheets = plan.run[0].includes('shops') ? await hold(page, plan.run[0]) : () => {}
+      // The menu no longer downloads street photos. Hold a hero to expose its first-paint cutout.
+      const before = await hold(page, '**/mh-chaser-*.bin')
       await page.goto(base + '?tier=' + tier + '&debug')
-      if (tier !== 'lite') await shot(page, tier + '-menu' + (uk ? '-uk' : ''), plan.menu[1])
+      if (tier !== 'lite') {
+        await page.waitForFunction(() => [...document.querySelectorAll('.cast img')].filter(i => i.naturalWidth).length === 2)
+        await page.screenshot({ path: join(out, tier + '-menu' + (uk ? '-uk' : '') + '.jpg'), quality: 84 })
+      }
       before()
+      await page.waitForSelector('.cast img', { state: 'detached', timeout: 120000 })
       await page.waitForSelector('#runner', { timeout: 120000 })
       if (!uk) {
-        const release = plan.run[0].includes('shops') ? sheets : await hold(page, plan.run[0])
+        const sheets = tier === 'medium'
+        const release = await hold(page, sheets ? '**/shops-*.webp' : '**/*.mid')
         await page.evaluate(() => document.querySelector('#runner').click())
-        await shot(page, tier + '-run', plan.run[1])
+        await shot(page, tier + '-run', sheets ? 'Courtyards, park and underpasses' : 'Music')
         release()
         await page.waitForSelector('aside', { timeout: 120000 })
       }
@@ -475,6 +475,7 @@ if (process.argv[4] === 'loading') {
     page.on('pageerror', (e) => console.error(e.message))
     await page.goto(base + '?tier=' + tier + '&debug')
     await page.waitForSelector('#runner', { timeout: 120000 })
+    await page.waitForSelector('.cast img', { state: 'detached', timeout: 120000 })
     const menu = await page.evaluate(() => window.tagChain.loaded)
     await page.evaluate(() => document.querySelector('#runner').click())
     await page.waitForSelector('aside', { timeout: 120000 })

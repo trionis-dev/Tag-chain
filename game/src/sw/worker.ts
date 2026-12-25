@@ -56,7 +56,9 @@ sw.addEventListener('install', (e) =>
   e.waitUntil(
     (async () => {
       const cache = await caches.open(name)
-      await Promise.all(build.shell.map((f) => keep(cache, scope + f, true)))
+      // Public menu images can finish before the first worker takes control.
+      const art = ['bg-kyiv', 'bg-lviv', 'runner', 'chaser'].map(name => `menu/${name}.webp`)
+      await Promise.all([...build.shell, ...art].map((f) => keep(cache, scope + f, true)))
       const page = await fetch(scope, { cache: 'no-cache' }).catch(quiet)
       if (page) await savePage(cache, page)
     })().catch(quiet),

@@ -100,18 +100,35 @@ function surface(m: T.MeshStandardMaterial, baked: boolean, occlusion: boolean, 
     if (dye) {
       s.uniforms.dyeOutfit = { value: new T.Color(dye.outfit ?? 0) }
       s.uniforms.dyeCap = { value: new T.Color(dye.cap ?? 0) }
-      s.fragmentShader = 'uniform vec3 dyeOutfit, dyeCap;\n' + (print ? dyeUniform : dyeStreet(dye))(s.fragmentShader)
+      if (!print) s.fragmentShader = dyeStreet(dye)(s.fragmentShader)
+      else if (dye.outfit !== undefined) s.fragmentShader = dyeUniform(s.fragmentShader)
+      s.fragmentShader = 'uniform vec3 dyeOutfit, dyeCap;\n' + s.fragmentShader
+      if (dye.shoes !== undefined) {
+        s.uniforms.dyeShoes = { value: new T.Color(dye.shoes) }
+        // Both hero atlases place footwear just above the brows in flipped UV space.
+        s.fragmentShader = 'uniform vec3 dyeShoes;\n' + s.fragmentShader.replace(
+          '#include <map_fragment>',
+          `#include <map_fragment>
+          {
+            vec2 u = vMapUv;
+            const vec4 shoes = vec4( 0.25, 0.125, 0.5, 0.25 );
+            float light = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
+            diffuseColor.rgb = mix( diffuseColor.rgb, dyeShoes * light / ${print ? '0.04' : '0.75'}, ${inside('shoes')} );
+          }`,
+        )
+      }
     }
     s.fragmentShader = patchSurface(s.fragmentShader, s.uniforms, rim, occlusion)
   }
   // Undyed figures keep the program they had.
-  m.customProgramCacheKey = () => humanProgramKey(occlusion, !!print, rim) + (dye ? `-dye${+!!dye.outfit}${+!!dye.cap}` : '')
+  m.customProgramCacheKey = () => humanProgramKey(occlusion, !!print, rim) + (dye ? `-dye${+(dye.outfit !== undefined)}${+(dye.cap !== undefined)}${+(dye.shoes !== undefined)}` : '')
   return m
 }
 /** Colours of the clothes a hero wears instead of the ones painted in the atlas (content.ts cosmetics). */
 export interface Dye {
   outfit?: number
   cap?: number
+  shoes?: number
 }
 const inside = (r: string) => `step( ${r}.x, u.x ) * step( u.x, ${r}.z ) * step( ${r}.y, u.y ) * step( u.y, ${r}.w )`
 /**

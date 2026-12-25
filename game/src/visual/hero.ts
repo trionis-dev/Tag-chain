@@ -3,7 +3,7 @@ import type { Design, Model, Pose, Tier } from '../look'
 import type { Actor } from '../simulation'
 import { action, tag } from '../skins/poses'
 import type { Role } from '../types'
-import { loadHuman, readyHuman, source, type HumanName } from './mh'
+import { loadHuman, readyHuman, source, type Dye, type HumanName } from './mh'
 
 export { heroesFor } from './tiers'
 /** File of each role's hero. */
@@ -106,11 +106,9 @@ export function readyHeroes(tier: Tier) {
 }
 
 /** The colours a design's clothes bring; undefined for the usual ones, which are painted in the atlas. */
-export function dyeOf(design?: Design) {
-  const tint = (slot: string) => design?.equipment.find((i) => i.slot === slot)?.tint
-  const outfit = tint('outfit'),
-    cap = tint('cap')
-  return outfit === undefined && cap === undefined ? undefined : { outfit, cap }
+export function dyeOf(design?: Design): Dye | undefined {
+  const colors = design?.equipment.filter(item => item.tint !== undefined)
+  return colors?.length ? Object.fromEntries(colors.map(item => [item.slot, item.tint])) : undefined
 }
 /** Load both heroes for a tier, in the clothes of their designs. */
 export async function loadHeroes(tier: Tier, blob: T.Texture, env: T.Texture | null, speeds: Record<Role, number>, designs?: Record<Role, Design>) {

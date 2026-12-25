@@ -146,7 +146,7 @@ P: procedural, drawn from an SVG written in `tools/make-icons.mjs` and rendered 
 
 ## Menu backdrop and character artwork (`public/menu/`)
 
-Layered menu artwork in WebP (no metadata), sized for mobile and desktop viewports.
+Layered menu artwork in WebP (no metadata), sized for mobile and desktop viewports. The transparent cutouts appear only during first paint, until the live characters have rendered.
 
 | File | Pixels | Bytes | Source | Content |
 |---|---:|---:|---|---|
