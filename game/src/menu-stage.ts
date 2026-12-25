@@ -7,6 +7,26 @@ import { character } from './models'
 import { menuDesigns } from './menu-state'
 
 type Figure = Pick<Model, 'root' | 'animate'> & { dispose(): void }
+/** Soft dark contact patch on the cobbles, for the simple Lite models (the detailed heroes bring their own). */
+function contactShadow(blob: T.Texture) {
+  const m = new T.Mesh(new T.PlaneGeometry(0.95, 0.7).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false, color: 0x0a0706, opacity: 0.8 }))
+  m.position.y = 0.012
+  m.renderOrder = 1
+  return m
+}
+function blobTexture() {
+  const c = document.createElement('canvas')
+  c.width = c.height = 64
+  const g = c.getContext('2d')!
+  const r = g.createRadialGradient(32, 32, 2, 32, 32, 31)
+  r.addColorStop(0, 'rgba(255,255,255,0.8)')
+  r.addColorStop(0.55, 'rgba(255,255,255,0.32)')
+  r.addColorStop(1, 'rgba(255,255,255,0)')
+  g.fillStyle = r
+  g.fillRect(0, 0, 64, 64)
+  return new T.CanvasTexture(c)
+}
 function simple(scene: T.Scene, design: ReturnType<typeof menuDesigns>['runner']): Figure {
   const model = character(scene, design)
   return { ...model, dispose() {
@@ -24,20 +44,34 @@ function simple(scene: T.Scene, design: ReturnType<typeof menuDesigns>['runner']
 export function menuStage(lobby: HTMLElement, tier: Tier) {
   const begin = performance.now()
   const box = lobby.querySelector<HTMLElement>('.cast')!
-  const renderer = new T.WebGLRenderer({ alpha: true, antialias: true })
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio))
-  renderer.domElement.setAttribute('aria-hidden', 'true')
-  box.append(renderer.domElement)
-  if (probe.on) probe.renderer = renderer
+  // Without WebGL the menu still works; the stage just stays empty over the city and the cobbles.
+  let renderer: T.WebGLRenderer | undefined
+  try {
+    renderer = new T.WebGLRenderer({ alpha: true, antialias: true })
+  } catch {
+    renderer = undefined
+  }
+  if (renderer) {
+    renderer.setPixelRatio(Math.min(2, devicePixelRatio))
+    renderer.toneMapping = T.ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1.08
+    renderer.domElement.setAttribute('aria-hidden', 'true')
+    box.append(renderer.domElement)
+  }
+  if (probe.on && renderer) probe.renderer = renderer
   const scene = new T.Scene()
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 15)
   camera.position.set(0, 0.92, 6)
-  const key = new T.DirectionalLight(0xffebce, 2.35)
+  // Golden-hour light to match the sunset streets: a warm key from the upper left, a stronger amber rim
+  // from behind, and a soft sky/ground fill so faces and clothes stay readable on a phone.
+  const key = new T.DirectionalLight(0xffe2b8, 2.7)
   key.position.set(-3, 5, 4)
-  const rim = new T.DirectionalLight(0xffb03d, 5)
-  rim.position.set(2, 3, -4)
-  scene.add(key, rim, new T.HemisphereLight(0xfff6ee, 0xb9c2ee, 1.65))
-  let cast: Figure[] = [], revision = 0, closed = false
+  const rim = new T.DirectionalLight(0xffa53a, 6.2)
+  rim.position.set(2.4, 3.2, -4)
+  const fill = new T.DirectionalLight(0xfff1dc, 0.55)
+  fill.position.set(2, 1.2, 5)
+  scene.add(key, rim, fill, new T.HemisphereLight(0xfff3e4, 0x8d7a68, 1.45))
+  let cast: Figure[] = [], revision = 0, closed = false, reported = false
   let blob: T.Texture | undefined
   function clear() {
     for (const figure of cast) {
@@ -47,6 +81,7 @@ export function menuStage(lobby: HTMLElement, tier: Tier) {
     cast = []
   }
   async function refresh() {
+    if (!renderer) return
     const version = ++revision
     const designs = menuDesigns(localStorage)
     let next: Figure[] = []
@@ -69,8 +104,12 @@ export function menuStage(lobby: HTMLElement, tier: Tier) {
     // Lite has taller, wider proportions including its cap. Fit the full stride in the same frame.
     const scale = next.length ? 1 : 0.74
     cast = next.length ? next : [simple(scene, designs.runner), simple(scene, designs.chaser)]
+    if (!next.length) {
+      blob ??= blobTexture()
+      for (const figure of cast) figure.root.add(contactShadow(blob))
+    }
     for (const [i, figure] of cast.entries()) {
-      // Same chase layout as the illustrations: the runner (i 0) leads on the right, closer to the camera;
+      // Chase layout: the runner (i 0) leads on the right, closer to the camera;
       // the chaser follows on the left, a little further back and smaller. Both keep their facing.
       const runner = i === 0
       figure.root.position.set(runner ? 0.46 : -0.46, 0, runner ? 0.5 : -0.1)
@@ -79,7 +118,8 @@ export function menuStage(lobby: HTMLElement, tier: Tier) {
       scene.add(figure.root)
     }
     draw()
-    if (box.querySelector('img')) {
+    if (!reported) {
+      reported = true
       const total = Math.round(performance.now() - begin)
       const report = { kind: 'menu', tier: next.length ? tier : 'lite', ms: { heroes: total }, total, timedOut: false, skipped: [] }
       if (debug.on) {
@@ -107,7 +147,7 @@ export function menuStage(lobby: HTMLElement, tier: Tier) {
     if (!cast.length || closed) return
     cast[0].animate('run', time * 3.2 + 0.7, 0)
     cast[1].animate('run', time * 3.1 - 0.9, 0)
-    renderer.render(scene, camera)
+    renderer?.render(scene, camera)
   }
   function resize() {
     const { clientWidth: w, clientHeight: h } = box
@@ -118,7 +158,7 @@ export function menuStage(lobby: HTMLElement, tier: Tier) {
     camera.right = half * w / h
     camera.left = -camera.right
     camera.updateProjectionMatrix()
-    renderer.setSize(w, h, false)
+    renderer?.setSize(w, h, false)
     draw()
   }
   function frame(now: number) {
@@ -147,7 +187,7 @@ export function menuStage(lobby: HTMLElement, tier: Tier) {
   motion.addEventListener('change', play)
   window.addEventListener('pointermove', pointer)
   window.addEventListener('deviceorientation', tilt)
-  renderer.domElement.addEventListener('webglcontextrestored', draw)
+  renderer?.domElement.addEventListener('webglcontextrestored', draw)
   resize()
   void refresh()
   play()
@@ -158,12 +198,12 @@ export function menuStage(lobby: HTMLElement, tier: Tier) {
     motion.removeEventListener('change', play)
     window.removeEventListener('pointermove', pointer)
     window.removeEventListener('deviceorientation', tilt)
-    renderer.domElement.removeEventListener('webglcontextrestored', draw)
+    renderer?.domElement.removeEventListener('webglcontextrestored', draw)
     clear()
     blob?.dispose()
-    if (probe.renderer === renderer) probe.renderer = null
-    renderer.dispose()
-    renderer.forceContextLoss()
+    if (renderer && probe.renderer === renderer) probe.renderer = null
+    renderer?.dispose()
+    renderer?.forceContextLoss()
     lobby.remove()
   } }
 }

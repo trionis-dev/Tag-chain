@@ -51,48 +51,7 @@
   background:radial-gradient(ellipse 21% 30% at 30% 50%,#0a0818b5,transparent),
     radial-gradient(ellipse 26% 36% at 70% 68%,#0a0818b5,transparent);
 }
-.cast .figure {
-  position:relative; display:block; width:48%; height:100%; cursor:pointer; pointer-events:auto;
-  animation:breathe 5.2s ease-in-out infinite; transform-origin:bottom center;
-  transition:transform .22s;
-}
-/* Chase perspective: the chaser follows on the left, further back (smaller, higher baseline, behind);
-   the runner leads on the right in the foreground at full size. */
-.cast .figure.chaser {
-  width:43%; height:86%; margin-bottom:7%; z-index:1;
-}
-.cast .figure.runner {width:51%; z-index:2}
-.cast .figure img {
-  display:block; object-fit:contain; object-position:bottom center; width:100%; height:100%;
-  filter:drop-shadow(0 6px 8px #100e1b88) drop-shadow(0 0 5px var(--accent,#ffda35));
-  transition:filter .22s;
-}
-/* Wardrobe accent: a pool of the worn colour on the cobbles under each figure (img::after never renders). */
-.cast .figure::after {
-  content:""; position:absolute; bottom:-2%; left:50%; width:64%; height:9%; border-radius:50%;
-  background:radial-gradient(ellipse,var(--accent,#ffda35) 0%,transparent 70%);
-  transform:translateX(-50%); opacity:.8; pointer-events:none; z-index:-1;
-  transition:opacity .22s;
-}
-.cast.sel-runner .figure.runner,
-.cast.sel-chaser .figure.chaser {transform:scale(1.055)}
-.cast.sel-runner .figure.runner img,
-.cast.sel-chaser .figure.chaser img {
-  filter:brightness(1.1) drop-shadow(0 0 12px var(--accent,#ffda35)) drop-shadow(0 6px 8px #100e1b88);
-}
-.cast.sel-runner .figure.runner::after,
-.cast.sel-chaser .figure.chaser::after {opacity:1}
-.cast canvas {position:absolute; width:100%; height:100%; filter:drop-shadow(0 3px 2px #100e1bb3); display:none !important}
-.cast.view-3d .figure {display:none}
-.cast.view-3d canvas {display:block !important}
-.view-toggle {
-  position:absolute; top:6px; right:6px; z-index:3;
-  min-height:32px; padding:0 11px; font-size:12px; letter-spacing:.04em;
-}
-@keyframes breathe {
-  0%,100% {transform:scale(1)}
-  50% {transform:scale(1.028) translateY(-1.5px)}
-}
+.cast canvas {position:absolute; inset:0; width:100%; height:100%; filter:drop-shadow(0 3px 2px #100e1bb3)}
 .controls {position:absolute; inset:0; z-index:1}
 .lobby .bar {
   position:absolute; top:max(14px,env(safe-area-inset-top)); left:max(var(--pad),env(safe-area-inset-left));
@@ -194,6 +153,5 @@
 @media (prefers-reduced-motion:reduce) {
   .embers {animation:none}
   .street,.lobby button {transition:none}
-  .cast .figure {animation:none}
   .ground {transform:none}
 }
