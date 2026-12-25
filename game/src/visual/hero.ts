@@ -3,7 +3,7 @@ import type { Design, Model, Pose, Tier } from '../look'
 import type { Actor } from '../simulation'
 import { action, tag } from '../skins/poses'
 import type { Role } from '../types'
-import { loadHuman, readyHuman, source, type HumanName } from './mh'
+import { loadHuman, readyHuman, source, type Dye, type HumanName } from './mh'
 
 export { heroesFor } from './tiers'
 /** File of each role's hero. */
@@ -106,12 +106,12 @@ export function readyHeroes(tier: Tier) {
 }
 
 /** The colours a design's clothes bring; undefined for the usual ones, which are painted in the atlas. */
-export function dyeOf(design?: Design) {
-  const piece = (slot: string) => design?.equipment.find((i) => i.slot === slot)
-  const outfit = piece('outfit')?.tint,
-    fade = piece('outfit')?.fade,
-    cap = piece('cap')?.tint
-  return outfit === undefined && cap === undefined ? undefined : { outfit, cap, ...(fade === undefined ? {} : { fade }) }
+export function dyeOf(design?: Design): Dye | undefined {
+  const colors = design?.equipment.filter(item => item.tint !== undefined)
+  const dye: Dye | undefined = colors?.length ? Object.fromEntries(colors.map(item => [item.slot, item.tint])) : undefined
+  // The dawn outfit fades from the shoulders to the hem and cuffs (main).
+  const fade = design?.equipment.find(item => item.slot === 'outfit')?.fade
+  return fade === undefined ? dye : { ...dye, fade }
 }
 /** Load both heroes for a tier, in the clothes of their designs. */
 export async function loadHeroes(tier: Tier, blob: T.Texture, env: T.Texture | null, speeds: Record<Role, number>, designs?: Record<Role, Design>) {

@@ -1,0 +1,221 @@
+.lobby {
+  --ink:#10121e; --gold:#ffda35; --glass:#121522ed;
+  --dx:0px; --dy:0px; --pad:max(14px, 3vw);
+  position:absolute; inset:0; isolation:isolate; overflow:hidden;
+  background:radial-gradient(ellipse at 50% 33%,#f8aa49 0%,#794534 30%,#272032 58%,#0d1020 87%);
+}
+.panorama {
+  position:absolute; inset:-10px -12px auto; height:51%;
+  transform:translate3d(calc(-1 * var(--dx)),calc(-1 * var(--dy)),0);
+  -webkit-mask-image:linear-gradient(black 72%,transparent);
+  mask-image:linear-gradient(black 72%,transparent);
+}
+.street {position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:69% 50%; opacity:0; transition:opacity .65s}
+.street[data-place=lviv] {object-position:95% 50%}
+.street.active {opacity:1}
+.ground {
+  position:absolute; bottom:0; left:-8%; right:-8%; height:42%; pointer-events:none; z-index:0;
+  background:
+    radial-gradient(ellipse 9px 5px at 11px 7px,#9a7a56 55%,#4a3826 72%,transparent 78%) 0 0/44px 24px,
+    radial-gradient(ellipse 9px 5px at 33px 19px,#8d6c49 55%,#4a3826 72%,transparent 78%) 0 0/44px 24px,
+    radial-gradient(ellipse 90% 50% at 50% 15%,#c9a97a00,#6e553d 45%,#3f3024 100%),
+    linear-gradient(#7a5f44,#3a2c20);
+  mask-image:linear-gradient(to bottom,transparent 0%,black 22%,black 100%);
+  transform:perspective(280px) rotateX(7deg);
+  transform-origin:center bottom;
+}
+.lobby::before,.lobby::after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+}
+.lobby::before {
+  background:radial-gradient(#ffc9603d 1px,transparent 1.5px) 50% 50%/6px 6px;
+  mask-image:linear-gradient(transparent 46%,black 55%,transparent 84%);
+}
+.lobby::after {
+  background:radial-gradient(ellipse at 50% 43%,transparent 42%,#1b0c1a55 90%),linear-gradient(#260e1944,transparent 23%,transparent 74%,#0a0c19 100%);
+}
+.embers {
+  position:absolute; inset:0;
+  background:radial-gradient(circle,#fff6c4 1px,#ffa83288 2px,transparent 4px) 0 0/143px 127px,
+    radial-gradient(circle,#ffd563 1px,transparent 2px) 0 0/87px 113px;
+  mask-image:linear-gradient(transparent 20%,black 60%,transparent 90%);
+  animation:float-up 15s linear infinite; opacity:.72;
+}
+@keyframes float-up {to {background-position:143px -127px,0 -226px}}
+.cast {
+  position:absolute; bottom:calc(max(18px,env(safe-area-inset-bottom)) + 114px + clamp(54px,8vh,80px)); left:0; width:100%; height:calc(59% - 170px); container-type:size; display:flex; justify-content:center;
+  transform:translate3d(var(--dx),var(--dy),0); z-index:1;
+}
+.cast::before {
+  content:""; position:absolute; bottom:0; width:min(100%, 112cqh); height:18%;
+  background:radial-gradient(ellipse 21% 30% at 30% 50%,#0a0818b5,transparent),
+    radial-gradient(ellipse 26% 36% at 70% 68%,#0a0818b5,transparent);
+}
+.cast .figure {
+  position:relative; display:block; width:48%; height:100%; pointer-events:none;
+  transform-origin:bottom center; transition:transform .22s;
+}
+/* Chase perspective: the chaser follows on the left, further back (smaller, higher baseline, behind);
+   the runner leads on the right in the foreground at full size. */
+.cast .figure.chaser {
+  width:43%; height:86%; margin-bottom:7%; z-index:1;
+}
+.cast .figure.runner {width:51%; z-index:2}
+.cast .figure img {
+  display:block; object-fit:contain; object-position:bottom center; width:100%; height:100%;
+  filter:drop-shadow(0 6px 8px #100e1b88) drop-shadow(0 0 5px var(--accent,#ffda35));
+  transition:filter .22s; transform-origin:bottom center; will-change:transform;
+}
+/* Both cutouts are drawn running to the left, so both are mirrored to run to the right.
+   Running stride: a two-beat bounce per cycle with a slight forward lean, phase-offset between the two. */
+.cast .figure.runner img {animation:stride-runner .62s ease-in-out infinite}
+.cast .figure.chaser img {animation:stride-chaser .66s ease-in-out infinite; animation-delay:-.23s}
+@keyframes stride-runner {
+  0%,100% {transform:scaleX(-1) translateY(0) rotate(1.2deg)}
+  25% {transform:scaleX(-1) translateY(-3.2%) rotate(2.6deg)}
+  50% {transform:scaleX(-1) translateY(-.4%) rotate(1.6deg)}
+  75% {transform:scaleX(-1) translateY(-2.6%) rotate(2.2deg)}
+}
+@keyframes stride-chaser {
+  0%,100% {transform:scaleX(-1) translateY(0) rotate(.6deg)}
+  25% {transform:scaleX(-1) translateY(-3.6%) rotate(2.2deg)}
+  50% {transform:scaleX(-1) translateY(-.3%) rotate(1deg)}
+  75% {transform:scaleX(-1) translateY(-2.8%) rotate(1.8deg)}
+}
+/* Ground contact shadow on the cobbles, pulsing with the stride (smaller and lighter at the top of the bounce). */
+.cast .figure::before {
+  content:""; position:absolute; bottom:-1.5%; left:50%; width:58%; height:6.5%; border-radius:50%;
+  background:radial-gradient(ellipse, #0a0706d9 0%, #0a070680 45%, transparent 72%);
+  transform:translateX(-50%); pointer-events:none; z-index:-1;
+}
+.cast .figure.runner::before {animation:contact-runner .62s ease-in-out infinite}
+.cast .figure.chaser::before {animation:contact-chaser .66s ease-in-out infinite; animation-delay:-.23s; width:54%}
+@keyframes contact-runner {
+  0%,50%,100% {transform:translateX(-50%) scale(1); opacity:.95}
+  25%,75% {transform:translateX(-50%) scale(.86); opacity:.7}
+}
+@keyframes contact-chaser {
+  0%,50%,100% {transform:translateX(-50%) scale(1); opacity:.9}
+  25%,75% {transform:translateX(-50%) scale(.84); opacity:.65}
+}
+/* Wardrobe accent: a pool of the worn colour on the cobbles under each figure (img::after never renders). */
+.cast .figure::after {
+  content:""; position:absolute; bottom:-3%; left:50%; width:70%; height:10%; border-radius:50%;
+  background:radial-gradient(ellipse, var(--accent,#ffda35) 0%, transparent 70%);
+  transform:translateX(-50%); opacity:.55; pointer-events:none; z-index:-2;
+  transition:opacity .22s;
+}
+.cast.sel-runner .figure.runner,
+.cast.sel-chaser .figure.chaser {transform:scale(1.055)}
+.cast.sel-runner .figure.runner img,
+.cast.sel-chaser .figure.chaser img {
+  filter:brightness(1.1) drop-shadow(0 0 12px var(--accent,#ffda35)) drop-shadow(0 6px 8px #100e1b88);
+}
+.cast.sel-runner .figure.runner::after,
+.cast.sel-chaser .figure.chaser::after {opacity:.9}
+
+.controls {position:absolute; inset:0; z-index:1}
+.lobby .bar {
+  position:absolute; top:max(14px,env(safe-area-inset-top)); left:max(var(--pad),env(safe-area-inset-left));
+  right:max(var(--pad),env(safe-area-inset-right)); display:flex; align-items:center; gap:8px;
+}
+.lobby button,.lobby #gear,.lobby #lang,.lobby #daily {
+  -webkit-appearance:none; appearance:none; -webkit-text-fill-color:currentColor;
+  display:flex; justify-content:center; align-items:center; gap:7px; color:white; background:var(--glass);
+  font:800 14px Arial,sans-serif; text-transform:uppercase; letter-spacing:.03em;
+  min-height:44px; margin:0; padding:0 12px; border-radius:30px; border:1px solid #fff5;
+  box-shadow:0 3px 8px #0003,inset 0 1px #fffa; transition:background .16s, color .16s;
+}
+.lobby button[hidden],.lobby #settings[hidden] {display:none}
+.lobby #gear,.lobby #lang {flex:none; min-width:46px; padding:0 10px}
+.lobby #gear[aria-expanded=true] {color:var(--gold)}
+.lobby svg {width:20px; height:20px}
+.lobby #city,.roles {
+  display:flex; background:var(--glass); padding:3px; border-radius:30px; border:1px solid #fff6;
+  box-shadow:0 4px 12px #100b154d;
+}
+.lobby #city {margin-right:auto; min-width:0}
+.lobby #city button,.lobby .roles button {min-height:40px; padding:0 clamp(10px,4vw,24px); background:transparent; border:none; box-shadow:none}
+.lobby #city button[aria-pressed=true],.lobby #daily[aria-pressed=true] {background:var(--gold); color:var(--ink)}
+.lobby .roles {width:min(86%,380px); margin:0 auto}
+.lobby .roles button {flex:1 1 0}
+.lobby .roles button {font:bold italic 17px Arial,sans-serif}
+.lobby .roles button[aria-pressed=true] {color:var(--ink); background:#fff5da}
+.lobby h1 {
+  position:absolute; top:max(10%,calc(env(safe-area-inset-top) + 60px)); width:100%; margin:0;
+  letter-spacing:-.07em; font-size:min(15.7vw,9.5vh); line-height:1;
+  -webkit-text-stroke:.115em var(--ink); transform:rotate(-5deg) skewX(-5deg);
+  text-shadow:0 .09em var(--ink),0 .145em #e55217,0 .19em var(--ink),.03em .23em .1em #130b16a3;
+}
+.lobby h1 em {color:var(--gold)}
+.lobby h1::after {
+  content:""; display:block; margin:.19em auto 0; width:68%; height:.1em;
+  background:linear-gradient(90deg,transparent 1%,#fff5ce 40%,var(--gold));
+  clip-path:polygon(0 85%,100% 0,95% 100%);
+}
+.dock {
+  padding:0; background:none;
+  position:absolute; bottom:max(18px,env(safe-area-inset-bottom)); width:min(88%,410px); left:50%;
+  transform:translateX(-50%); display:grid; gap:10px;
+}
+.dock strong {position:absolute; bottom:105%; width:100%}
+.lobby .play {
+  min-height:clamp(54px,8vh,80px); border:3px solid var(--ink); border-radius:18px;
+  color:var(--ink); background:linear-gradient(166deg,#ffec69 10%,#ffce17 65%,#ffac1a);
+  font:italic 1000 clamp(29px,4.6vh,42px)/1 Arial,sans-serif; letter-spacing:-.04em;
+  box-shadow:inset 0 3px #fff8ac,0 5px #dc6d0f,0 8px var(--ink),0 12px 20px #0006;
+  transform:skewX(-6deg);
+}
+.play::before {content:""; border:solid transparent; border-width:.29em 0 .29em .44em; border-left-color:currentColor; margin-right:5px}
+.lobby .play:active {transform:translateY(4px) skewX(-6deg)}
+.extras {display:flex; gap:9px; margin-top:6px}
+.lobby .extras button,.lobby #daily {font-size:clamp(11px,3vw,14px); padding:0 4px; letter-spacing:0}
+.extras svg {color:var(--gold)}
+#daily[aria-pressed=true] svg {color:inherit}
+.lobby .opts {
+  position:absolute; top:calc(max(14px,env(safe-area-inset-top)) + 58px); right:var(--pad);
+  width:min(420px,94%); max-height:calc(100% - 94px - env(safe-area-inset-top)); overflow:auto;
+  padding:16px; border-radius:20px; background:#101524fa; border:1px solid #fff5; box-shadow:0 12px 32px #0009;
+  touch-action:pan-y; pointer-events:auto;
+}
+.lobby .opts p {margin:10px auto 0; font-size:13px}
+@media (min-aspect-ratio: 4/5) and (max-aspect-ratio: 6/5) {
+  .panorama {height:55%}
+  .cast {height:calc(57% - 170px)}
+}
+@media (min-aspect-ratio: 6/5) {
+  .panorama {height:calc(100% + 20px)}
+  .street,.street[data-place=lviv] {object-position:60% 50%}
+  .cast {width:44%; height:calc(77% - 175px); bottom:calc(128px + clamp(54px,8vh,80px))}
+  .lobby h1 {left:0; width:44%; top:max(78px,10%); font-size:min(7vw,10vh)}
+  .dock {width:min(39%,450px); left:22%; bottom:20px}
+  .lobby::before {mask-image:linear-gradient(transparent 62%,black 95%)}
+  .lobby::after {background:linear-gradient(90deg,#100b1f55,transparent 50%),linear-gradient(transparent 70%,#100c20aa)}
+  .ground {height:36%}
+}
+@media (min-aspect-ratio: 9/5) {
+  .street,.street[data-place=lviv] {object-position:50% 80%}
+}
+@media (max-height:680px) and (max-aspect-ratio:6/5) {
+  .dock {gap:6px; bottom:max(10px,env(safe-area-inset-bottom))}
+  .cast {bottom:calc(max(10px,env(safe-area-inset-bottom)) + 152px); height:calc(62% - 154px)}
+  .lobby h1 {top:72px; font-size:min(13vw,9vh)}
+}
+@media (max-height:580px) and (min-aspect-ratio: 6/5) {
+  .lobby .bar {top:6px}
+  .lobby h1 {top:60px; font-size:min(7vw,10vh)}
+  .panorama {height:calc(100% - 48px)}
+  .cast {height:calc(100% - 164px); bottom:60px}
+  .dock {bottom:max(12px,env(safe-area-inset-bottom)); width:94%; left:50%; gap:10px; grid-template-columns:1fr .8fr 1fr; align-items:center}
+  .lobby .extras {margin:0; gap:4px}
+  .lobby .extras button,.lobby #daily {font-size:11px}
+  .lobby .roles button {padding:0 4px; font-size:14px}
+  .lobby .play {min-height:48px; font-size:24px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .embers {animation:none}
+  .street,.lobby button {transition:none}
+  .cast .figure img, .cast .figure::before {animation:none}
+  .cast .figure img {transform:scaleX(-1)}
+  .ground {transform:none}
+}

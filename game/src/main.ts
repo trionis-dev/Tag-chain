@@ -11,7 +11,7 @@ import { dailyOn, dailyWallet, markDaily, readDaily, seedOf, shownStreak, today 
 import { runScenery } from './scenery'
 import { render } from './render'
 import { admit, controls, dashRules } from './input'
-import { content, home, readCity } from './content'
+import { content, readCity } from './content'
 import { loadLooks, loaded, progress, type Looks } from './photo'
 import { Quality, throughput, chosenSetting, readSetting, writeSetting, type Setting } from './tier'
 import { runSteps, type Step } from './loading'
@@ -22,7 +22,7 @@ import * as ui from './ui'
 import { Countdown, Picture } from './picture'
 import { cue, prepareMusic } from './audio/control'
 import { camFeel } from './visual/chasecam'
-import { prefetch, texture } from './skins/kit'
+import { texture } from './skins/kit'
 import { heroesFor } from './visual/tiers'
 import { readStyle, writeStyle, type Style } from './visual/style'
 import { nextTurn } from './visual/daytime'
@@ -89,7 +89,6 @@ function graphics(): ui.Graphics {
       writeStyle(localStorage, next)
       if (onTitle) title()
     },
-    redraw: () => void title(),
     change(next) {
       setting = next
       quality.choose(next)
@@ -182,44 +181,27 @@ async function loadScreen(
   if (report.timedOut) console.warn('Loading took too long, starting with what is ready', report)
   return view
 }
-/** Loading screen, then the title scene and menu. `error` says there why the run or the opened link did not start. */
+/** Show the city and character menu. `error` says there why the run or the opened link did not start. */
 async function title(error: ui.Trouble | null = null) {
   closeMenu()
   closeMenu = () => {}
-  const dressed = (role: Role) => load({ ...create(role), cosmetics: worn(localStorage, role) })
-  const designs = { runner: dressed('runner'), chaser: dressed('chaser') }
-  let view: ReturnType<typeof render>
+  if (debug.on) debug.stats.tier = ''
+  let dispose: () => void
   try {
-    view = await loadScreen(home.theme, (looks) => render(designs, new Route(3, current), designs.runner.theme, looks ? tier() : 'lite', looks, undefined, styled()))
-  } catch (error) {
-    console.error(error)
+    const { openMenu } = await import('./menu')
+    dispose = openMenu(start, error, graphics(), dailyOn ? shownStreak(readDaily(localStorage), today()) : undefined)
+  } catch (problem) {
+    console.error(problem)
     return ui.broken()
   }
-  let id = 0
-  function loop(now: number) {
-    view.title(now / 1000)
-    id = requestAnimationFrame(loop)
-  }
-  loop(performance.now())
   perf.phase = 'menu'
   onTitle = true
   cue('menu')
   closeMenu = () => {
     onTitle = false
-    cancelAnimationFrame(id)
-    view.dispose()
+    dispose()
   }
-  ui.menu(start, error, graphics(), dailyOn ? shownStreak(readDaily(localStorage), today()) : undefined)
-  // Offline cache for repeat visits (docs/visual/offline): registered once the menu is up, never before first paint.
   void import('./offline').then((m) => m.offline()).catch(() => {})
-  // While the menu shows: download the run-only route sheets (compressed, skins/kit.ts), so the loading screen before
-  // a run only decodes and uploads them. Not decoded here: the title's textures end with the title view.
-  const street = loaded.get(home.theme)?.street
-  if (street?.detail) {
-    for (const n of ['shops', 'courtyard', 'park', 'underpass']) prefetch(n)
-    // And the code only a run uses.
-    for (const code of [import('./hud'), runScenery(), import('./visual/tiles'), import('./visual/fleet'), import('./visual/pedestrians')]) code.catch(() => {})
-  }
 }
 /** The state a run starts with: a playtest may ask for a later moment (endurance.ts). */
 const staged = (items: Route, state: ReturnType<typeof initial>) => hooks?.staged(items, state) ?? state

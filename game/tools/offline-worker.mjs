@@ -34,6 +34,8 @@ export function offlineWorker() {
         for (const i of manifest[k].imports ?? []) walk(i)
       }
       walk(entryKey)
+      // The starting screen is a lazy module. Include its imports and stylesheet even on a cold HTTP cache.
+      walk('src/menu.ts')
       const files = readdirSync(join(out, 'assets')).map((f) => 'assets/' + f)
       const info = {
         id: buildId(files, readFileSync(join(out, 'index.html'), 'utf8')),

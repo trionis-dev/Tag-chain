@@ -56,7 +56,9 @@ sw.addEventListener('install', (e) =>
   e.waitUntil(
     (async () => {
       const cache = await caches.open(name)
-      await Promise.all(build.shell.map((f) => keep(cache, scope + f, true)))
+      // Public menu images can finish before the first worker takes control.
+      const art = ['bg-kyiv', 'bg-lviv', 'runner', 'chaser'].map(name => `menu/${name}.webp`)
+      await Promise.all([...build.shell, ...art].map((f) => keep(cache, scope + f, true)))
       const page = await fetch(scope, { cache: 'no-cache' }).catch(quiet)
       if (page) await savePage(cache, page)
     })().catch(quiet),
@@ -91,11 +93,17 @@ sw.addEventListener('message', (e) => {
   // Only a page of this very build may make it take over: an older page keeps the older worker and its files.
   if (inBuild(d.entry, scope, build) && d.entry.endsWith('/' + build.entry)) e.waitUntil(sw.skipWaiting())
   const seen = Array.isArray(d.seen) ? d.seen.filter((u): u is string => typeof u === 'string' && inBuild(u, scope, build)) : []
-  if (seen.length) e.waitUntil(caches.open(name).then((c) => Promise.all(seen.map((u) => keep(c, u, false)))).catch(quiet))
+  if (seen.length) e.waitUntil(existingCache().then((c) => c && Promise.all(seen.map((u) => keep(c, u, false)))).catch(quiet))
 })
 
+// A worker can still serve late menu requests after ?nosw has unregistered it.
+// Only installation and activation may create the cache.
+async function existingCache() {
+  if (await caches.has(name)) return caches.open(name)
+}
+
 async function page(e: Fetching): Promise<Response> {
-  const cache = await caches.open(name).catch(quiet)
+  const cache = await existingCache().catch(quiet)
   // Always revalidated (cache: 'no-cache'), so a host's max-age on index.html (Pages: 600 s) cannot hide a new build.
   const net = fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }).then((r) => {
     if (cache) e.waitUntil(savePage(cache, r.clone()).catch(quiet))
@@ -107,16 +115,19 @@ async function page(e: Fetching): Promise<Response> {
 }
 async function asset(e: Fetching): Promise<Response> {
   const request = e.request
-  const cache = await caches.open(name).catch(quiet)
-  const hit = await cache?.match(request)
+  const cache = await existingCache().catch(quiet)
+  // Installation and module requests may send different Origin headers. A content-hashed
+  // file listed in this build always has the same bytes, even on hosts with Vary: Origin.
+  const listed = inBuild(request.url, scope, build)
+  const hit = await cache?.match(request, { ignoreVary: listed })
   if (hit) return hit
   const r = await fetch(request)
-  if (cache && inBuild(request.url, scope, build)) e.waitUntil(store(cache, request, r.clone()))
+  if (cache && listed) e.waitUntil(store(cache, request, r.clone()))
   return r
 }
 async function other(e: Fetching): Promise<Response> {
   const request = e.request
-  const cache = await caches.open(name).catch(quiet)
+  const cache = await existingCache().catch(quiet)
   try {
     const r = await fetch(request)
     if (cache) e.waitUntil(store(cache, request, r.clone()))

@@ -11,7 +11,7 @@ export interface Build {
   id: string
   /** Entry script, relative to the site root (for example assets/index-BNqcH2P3.js). */
   entry: string
-  /** Shell kept at install: the entry script, its static imports and its CSS (already downloaded by the page). */
+  /** Shell kept at install: the entry and menu modules, their static imports and stylesheets. */
   shell: string[]
   /** Every hashed file this build may load, relative to the site root. Only these are cached. */
   files: string[]
