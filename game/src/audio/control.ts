@@ -31,6 +31,22 @@ let piece: Piece | undefined
 let hushed = false
 const gestures = ['pointerup', 'touchend', 'keydown', 'click'] as const
 
+/** Whether there should be sound now: switched on, no pause, and the page in sight. */
+const live = () => on && !hushed && !document.hidden
+/**
+ * Bring the audio context in line with that. Asked again whenever something may have changed, and never trusted to have
+ * worked: a phone refuses to resume during a call, and tells so only by the state it leaves. Switched off, the context
+ * runs on until the music has faded (`apply`).
+ */
+function settle() {
+  if (!ctx) return
+  if (live()) void ctx.resume().catch(() => {})
+  else if (hushed || document.hidden) void ctx.suspend().catch(() => {})
+}
+/** The context changed by itself or a gesture came: act only if it is not as it should be. */
+function check() {
+  if (ctx && live() !== (ctx.state === 'running')) settle()
+}
 /** True when sound (music and effects) is switched on. */
 export function musicOn() {
   return on
@@ -51,9 +67,7 @@ export function setMusic(next: boolean) {
 /** Silence everything while a run is paused, whatever the setting; `false` brings the sound back if it is on. */
 export function hush(still: boolean) {
   hushed = still
-  if (!ctx) return
-  if (still) void ctx.suspend().catch(() => {})
-  else if (on && !document.hidden) void ctx.resume().catch(() => {})
+  settle()
 }
 /** Flip the setting (the sound button on the run screen) and return the new state. Same key as the menu switch. */
 export function toggleMusic() {
@@ -83,7 +97,7 @@ export async function prepareMusic(use: MusicUse) {
 function apply() {
   if (!ctx || !player) return
   const c = ctx
-  if (on && !hushed && !document.hidden && c.state !== 'running') void c.resume().catch(() => {})
+  if (c.state !== 'running') settle()
   void player
     .then((p) => p.play(on ? piece : undefined))
     .then(() => {
@@ -102,7 +116,7 @@ function unlock() {
   } catch {
     return
   }
-  for (const g of gestures) removeEventListener(g, unlock, true)
+  // Resumed inside the gesture even during a pause, which is what unlocks it on iOS; `settle` stops it again below.
   void ctx.resume().catch(() => {})
   // A one-sample silent buffer started inside the gesture unlocks output on older iOS.
   const silent = ctx.createBufferSource()
@@ -117,13 +131,15 @@ function unlock() {
   })
   // Retry once in a later frame: some engines leave the context suspended until the gesture has finished.
   ctx.addEventListener('statechange', () => c.state === 'running' && apply(), { once: true })
+  // A call takes the sound away and gives it back without a word to the page: only the state tells.
+  ctx.addEventListener('statechange', check)
+  if (!live()) settle()
   apply()
 }
 if (typeof window !== 'undefined') {
-  for (const g of gestures) addEventListener(g, unlock, { capture: true, passive: true })
-  document.addEventListener('visibilitychange', () => {
-    if (!ctx) return
-    if (document.hidden) void ctx.suspend().catch(() => {})
-    else if (on && !hushed) void ctx.resume().catch(() => {})
-  })
+  // The first gesture opens the context; a later one brings back what the phone did not give back by itself.
+  const gesture = () => (ctx ? check() : unlock())
+  for (const g of gestures) addEventListener(g, gesture, { capture: true, passive: true })
+  document.addEventListener('visibilitychange', settle)
+  for (const back of ['focus', 'pageshow']) addEventListener(back, check)
 }
