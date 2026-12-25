@@ -27,7 +27,7 @@ Reports from any phone help; see the [playtest guide](playtest.md).
 | Starter tasks: string parity test, more edge-case tests, a new cap, a guide to the tools | [good first issues](https://github.com/trionis-dev/Tag-chain/labels/good%20first%20issue) |
 | Decide whether Medium stays a separate level, after the 30-minute session | this page |
 
-The start-up bundle is close to its 230 KB limit, so anything new in it means moving something else into a file loaded on demand.
+The start-up bundle limit is 240 KB, so anything new in it still means watching what loads with the first frame.
 
 ## Later
 
@@ -47,6 +47,7 @@ Newest first. All of it is on the public site.
 | Coffee that fuels a sprint and a whistle that points the runner out: sets `city-24` and `city-25` | [coffee and whistle](coffee-whistle/README.md) |
 | Cash that flies to the wallet, a lit edge on a close call, a visible shield, pigeons and startled passers-by | [run feedback](run-feedback/README.md) |
 | Sections of each city's own: a cable-stayed bridge in Kyiv, narrow cobbled streets in Lviv | [city sections](city-sections/README.md) |
+| Dawn over the city for a runner free after 30 minutes, clothes for 2 to 20 minutes on the way | [dawn](dawn/README.md) |
 | A clock that quickens, a slipstream for the chaser, slaloms and scooter pairs: sets `city-18` and `city-19` | [quicker chase](quicker-chase/README.md) |
 | Neighbouring sections that fit together, tram tracks that lead somewhere: sets `city-22` and `city-23` | [route transitions](route-transitions/README.md) |
 | Forks in the road, a shortcut with officers or a long way with cash: sets `city-20` and `city-21` | [forks](fork/README.md) |

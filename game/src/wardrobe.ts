@@ -9,6 +9,11 @@ import { wear, worn } from './wear'
 
 const main = document.querySelector('main')!
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0')
+/** Colour of a piece on its button: a plain one, or both of the dawn. */
+const colour = (id: string) => {
+  const { tint, fade } = content.cosmetics.get(id)
+  return fade === undefined ? hex(tint!) : `linear-gradient(${hex(tint!)} 25%,${hex(fade)} 90%)`
+}
 /** Show the wardrobe over the menu. `done(changed)` closes it; `changed` says that somebody wears something else now. */
 export function wardrobe(lang: Lang, done: (changed: boolean) => void) {
   const s = strings[lang],
@@ -17,18 +22,18 @@ export function wardrobe(lang: Lang, done: (changed: boolean) => void) {
     before = JSON.stringify([worn(localStorage, 'runner'), worn(localStorage, 'chaser')])
   const root = document.createElement('article')
   root.className = 'wardrobe'
-  const piece = (role: Role, slot: Slot, id: string, on: boolean, colour: number, name: string, note: string, locked = false) =>
-    `<button type="button" data-role="${role}" data-slot="${slot}" data-id="${id}" aria-pressed="${on}"${locked ? ' disabled' : ''}><i class="${slot}" style="--c:${hex(colour)}"></i><b>${name}</b><span>${on ? w.worn : note}</span></button>`
+  const piece = (role: Role, slot: Slot, id: string, on: boolean, fill: string, name: string, note: string, locked = false) =>
+    `<button type="button" data-role="${role}" data-slot="${slot}" data-id="${id}" aria-pressed="${on}"${locked ? ' disabled' : ''}><i class="${slot}" style="--c:${fill}"></i><b>${name}</b><span>${on ? w.worn : note}</span></button>`
   const draw = () => {
     const rows = (['runner', 'chaser'] as const).map((role) => {
       const mine = worn(localStorage, role),
         def = content.characters.get(role)
       const usual = (['outfit', 'cap'] as const)
         .filter((slot) => goals.some((g) => g.role === role && g.slot === slot))
-        .map((slot) => piece(role, slot, defaults[slot], mine[slot] === defaults[slot], slot === 'cap' ? def.hat : def.jacket, w.usual, ''))
+        .map((slot) => piece(role, slot, defaults[slot], mine[slot] === defaults[slot], hex(slot === 'cap' ? def.hat : def.jacket), w.usual, ''))
       const prizes = goals
         .filter((g) => g.role === role)
-        .map((g) => piece(role, g.slot, g.prize, mine[g.slot] === g.prize, content.cosmetics.get(g.prize).tint!, w.pieces[g.prize], task(lang, g), !open.has(g.id)))
+        .map((g) => piece(role, g.slot, g.prize, mine[g.slot] === g.prize, colour(g.prize), w.pieces[g.prize], task(lang, g), !open.has(g.id)))
       return `<h3>${role === 'runner' ? s.runnerRole : s.chaserRole}</h3><div class="pieces">${usual.join('')}${prizes.join('')}</div>`
     })
     const at = root.scrollTop

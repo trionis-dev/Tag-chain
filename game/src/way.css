@@ -1,0 +1,7 @@
+/* Result of a caught runner: how far into the night the run got, with a mark for every step that opens clothes. */
+.way{width:min(100%,420px);margin:6px 0 12px;color:#ffe359;font:700 14px Arial,sans-serif;text-shadow:0 1px 3px #101f42}
+.way>div{position:relative;height:8px;margin-top:6px;border-radius:4px;background:linear-gradient(90deg,#ffdc2f,#ff8a3c) 0/var(--at) 100% no-repeat #0b1531cc}
+.way i{position:absolute;top:-2px;width:12px;height:12px;margin:0 0 0 -6px;border-radius:50%;background:#8b97bd;border:2px solid #101f42;box-sizing:border-box}
+.way i:last-child{margin-left:-12px}
+.way i.on{background:#ffdc2f}
+@media(max-height:550px){.way{display:flex;align-items:center;gap:14px;margin:4px 0 2px;font-size:12px}.way span{white-space:nowrap}.way>div{flex:1;height:6px;margin:0}.way i{top:-3px}}

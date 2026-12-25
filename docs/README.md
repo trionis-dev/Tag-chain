@@ -29,6 +29,7 @@ The notes below record why something was built and what was measured at the time
 | Challenge links and duels | [duel](duel/README.md) |
 | Chasing a friend's recording | [catch me](catch-me/README.md) |
 | Goals and wardrobe | [goals](goals/README.md) |
+| Dawn after 30 minutes, steps on the way | [dawn](dawn/README.md) |
 | Hints, HUD and result screen | [first run](first-run/README.md), [feedback](feedback/README.md) |
 | Countdown, small screens | [quick wins](quick-wins/README.md) |
 

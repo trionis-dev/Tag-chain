@@ -1,0 +1,9 @@
+/* The dawn after 30 minutes (dawn.ts): the run's own display goes, a flash covers the cuts, two lines say what happened. */
+.dawn~*{visibility:hidden}
+.dawn,.dawn>i{position:absolute;inset:0;pointer-events:none}
+.dawn>i{width:100%;height:100%;margin:0;background:#fff1cf;opacity:0}
+.dawn>div{position:absolute;inset:max(9%,calc(env(safe-area-inset-top) + 24px)) 16px auto;display:grid;justify-items:center;gap:8px;text-align:center;opacity:0;transform:translateY(10px);transition:opacity .8s .3s,transform .8s .3s}
+.dawn.on>div{opacity:1;transform:none}
+.dawn b{font:italic 1000 min(17vw,110px)/1 Arial,sans-serif;letter-spacing:-.05em;color:#ffdc2f;text-shadow:0 4px #101f42,0 0 24px #101f4299}
+.dawn span{padding:8px 14px;border-radius:12px;background:#101f42d9;color:#fff;font:700 clamp(15px,4.4vw,22px) Arial,sans-serif}
+@media(prefers-reduced-motion:reduce){.dawn>div{transition:none;transform:none}}

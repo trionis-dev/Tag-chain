@@ -10,6 +10,7 @@ Something to come back for that costs nothing and changes no rule.
 | Runner: 1,500 m | black cap |
 | Daily run 3 days in a row | violet hoodie |
 | Runner: 4,000 m | black hoodie |
+| Runner: 2, 5, 10, 15, 20 and 30 minutes free in a run | [six more pieces](../dawn/README.md) |
 | Chaser: a catch | night uniform |
 | Chaser: take 3 bribes in a run | sand uniform |
 | Beat a friend's challenge | winter uniform |
