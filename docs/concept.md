@@ -1,6 +1,6 @@
 # Concept
 
-The rules of the current game. Exact values live in `game/src/config.ts` and in the route set `city-24` (`game/src/routes.ts`); the daily run uses the same data as `city-25`.
+The rules of the current game. Exact values live in `game/src/config.ts` and in the route set `city-26` (`game/src/routes.ts`); the daily run uses the same data as `city-27`.
 
 ## Roles
 
@@ -25,7 +25,7 @@ Recordings stay in the player's browser. A challenge link carries one to another
 
 ## Moves
 
-- **Hit:** running into something costs 3 m.
+- **Hit:** running into something costs 3 m. What hits is what is drawn: a car takes its whole length and width, and a lane change takes nine ticks, during which the player is [between the lanes](collisions/README.md).
 - **Sprint and lunge:** a ring starts 60 % full. When full, it gives the runner a sprint (3 m gained over 1.2 s) or the chaser a lunge. A lunge starts only in the runner's lane, within 2.7 m.
 - **Close call:** a dodge at the last moment. A series of them raises the value of bundles.
 - **Slipstream:** a chaser who stays in the runner's lane for a second, 4.4 to 30 m behind, runs faster until either changes lane or the chaser is hit.

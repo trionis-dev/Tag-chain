@@ -496,7 +496,7 @@ export function crowd(scene: T.Scene, route:Route, photo: boolean, map?: T.Textu
   const reach = tier === 'max' ? 67 : tier === 'medium' ? 39 : 31
   /**
    * A lite car at world z (minus path distance): across the path (cross traffic) or along it (parked, road), front
-   * towards +x (across, dir 1) or along the path (dir 1). Cars that block keep the simulation's 2.52 by 1.42 m.
+   * towards +x (across, dir 1) or along the path (dir 1). Cars that block have the simulation's footprint.
    */
   function car(x: number, wz: number, along: boolean, tint: number, dir = 1, dy = 0, size = liteSizes.blocker) {
     auto(x, dy, wz, size, tint, along ? (dir < 0 ? Math.PI : 0) : (-dir * Math.PI) / 2)

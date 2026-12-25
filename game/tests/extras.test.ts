@@ -31,7 +31,7 @@ it('city-13 is city-12 with the extras, a higher early edge and fewer late half-
   expect([edge, extras]).toEqual([edge13, extras13])
   expect(before).toBe(stages9)
   expect(stages!.map(({ cash: _, ...s }) => s)).toEqual(stages9.map(({ cash: _, ...s }) => s))
-  for (const s of sets.all()) expect(!!s.extras, s.id).toBe(['city-13', 'city-14', 'city-15', 'city-16', 'city-17', 'city-18', 'city-19', 'city-20', 'city-21', 'city-22', 'city-23', 'city-24', 'city-25'].includes(s.id))
+  for (const s of sets.all()) expect(!!s.extras, s.id).toBe(['city-13', 'city-14', 'city-15', 'city-16', 'city-17', 'city-18', 'city-19', 'city-20', 'city-21', 'city-22', 'city-23', 'city-24', 'city-25', 'city-26', 'city-27'].includes(s.id))
 })
 
 it('older sets get none of it', () => {

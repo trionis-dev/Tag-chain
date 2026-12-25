@@ -326,7 +326,7 @@ async function runCurve(vite, set) {
     return local < stairsSpan || local > length - stairsSpan
   }
   /** What the actor passed this tick: the row it consumed, if any. */
-  const passed = (route, before, after) => (after.lastZ !== before.lastZ ? route.ahead(before.z, before.lastZ, before.fork) : undefined)
+  const passed = (route, before, after) => (after.lastZ !== before.lastZ ? route.ahead(after.lastZ - 1e-6, after.lastZ - 1e-6, before.fork) : undefined)
 
   // Load pass.
   const load = {}

@@ -1,7 +1,8 @@
 import * as fc from 'fast-check'
 import { expect, it } from 'vitest'
 import { capTicks, config as c } from '../src/config'
-import { chaseTick, current, dailySet, length, Route, sets } from '../src/routes'
+import { chaseTick, current, dailySet, length, Route, sets, solid26 } from '../src/routes'
+import { across, reachOf, settle, slide } from '../src/footprint'
 import { actor, advance, initial, step } from '../src/simulation'
 import type { Action, Role } from '../src/types'
 
@@ -20,36 +21,63 @@ const lanes = [-1, 0, 1]
 const nominal = (role: Role, z: number) =>
   role === 'runner' ? Math.round(((z - c.lead) * c.hz) / c.speed.runner) : chaseTick(sets.get(current).edge!, z)
 
+/** Most ticks of lean a state here can have: a new change waits for `rest`, longer than the slide of the one before. */
+const full = slide + settle
+/** Metres before the middle of an obstacle at which an actor can touch it. */
+const reach = reachOf(solid26)
+
 /**
  * Follows every way through a stretch of road at once, from any lane, and returns the z where the last one ends in a
- * hit, or null when at least one gets through. Without a hit the lane does not change how far an actor moves, so per
- * lane only the earliest tick of the next possible lane change matters. The game's own `advance` decides what hits.
+ * hit, or null when at least one gets through. Without a hit the lane does not change how far an actor moves, so a way is
+ * its lane and how far the change into it has got (`lean`). The game's own `advance` decides what hits.
  * At a fork the lane decides which alley comes next, so each way is walked on its own: `short` picks it at every fork.
  */
 function blockedAt(route: Route, role: Role, from: number, tick: number, ticks: number, pressure: number, short: boolean) {
-  let ready = [0, 0, 0]
+  const at = (lane: number, lean: number) => (lane + 1) * (2 * full + 1) + lean + full
+  let ways = new Uint8Array(3 * (2 * full + 1))
+  for (const lane of lanes) ways[at(lane, 0)] = 1
   let z = from,
     lastZ = from - 1e-6
   for (const end = tick + ticks; tick < end; tick++) {
-    const next = lanes.map((_, i) => {
-      let at = ready[i]
-      for (const j of [i - 1, i + 1]) if (ready[j] <= tick) at = Math.min(at, tick + rest)
-      return at
-    })
-    let moved = from
+    route.focus(z)
+    const next = new Uint8Array(ways.length)
+    for (const lane of lanes)
+      for (let lean = -full; lean <= full; lean++) {
+        if (!ways[at(lane, lean)]) continue
+        const eased = lean - Math.sign(lean)
+        next[at(lane, eased)] = 1
+        if (full - Math.abs(lean) >= rest) for (const d of [-1, 1]) if (Math.abs(lane + d) < 2) next[at(lane + d, d * full)] = 1
+      }
     const fork = route.forkAt(z) ? (short ? 1 : -1) * route.shortcut(z) : 0
-    for (const [i, lane] of lanes.entries()) {
-      const a = { ...actor(z), lane, lastZ, fork }
-      advance(a, role, [], route, () => {}, tick, pressure)
-      if (a.hit) next[i] = Infinity
-      else moved = a.z
-      // Nothing was passed on this tick: the other lanes move alike.
-      if (a.lastZ === lastZ) break
-      if (i === 2) lastZ = a.lastZ
-    }
-    if (next.every((at) => at === Infinity)) return z
+    let moved = NaN,
+      passed = lastZ,
+      left = false
+    // Nothing within reach: every way moves alike, so one step stands for all of them.
+    const item = route.ahead(z - reach, lastZ, fork),
+      free = !item || item.z - reach > z + 0.5
+    const hits = new Map<number, boolean>()
+    for (const lane of lanes)
+      for (let lean = -full; lean <= full; lean++) {
+        const k = at(lane, lean)
+        if (!next[k]) continue
+        const x = free ? 0 : across({ lane, lean })
+        let hit = hits.get(x)
+        if (hit === undefined) {
+          const a = { ...actor(z), lane, lean: lean + Math.sign(lean), lastZ, fork }
+          advance(a, role, [], route, () => {}, tick, pressure)
+          hits.set(x, (hit = a.hit > 0))
+          if (!hit) {
+            moved = a.z
+            passed = a.lastZ
+          }
+        }
+        if (hit) next[k] = 0
+        else left = true
+      }
+    if (!left) return z
     z = moved
-    ready = next
+    lastZ = passed
+    ways = next
   }
   return null
 }
@@ -101,7 +129,8 @@ it('finds a row that covers all three lanes', () => {
   }
   const at = blockedAt(route, 'runner', c.lead, 1, 120 * c.hz, 0, true)
   expect(wall - at!).toBeGreaterThanOrEqual(0)
-  expect(wall - at!).toBeLessThan(0.2)
+  // The wall is met at its front.
+  expect(wall - at!).toBeLessThan(0.2 + reach)
 })
 
 it('any input keeps the state sound, and the same input gives the same run', () => {

@@ -6,9 +6,9 @@ import * as T from 'three'
  * length, width and height. Front towards -z like the fleet model. White vertices take the instance's paint.
  */
 export const liteNominal = { length: 3.0, width: 1.5, height: 1.45 }
-/** Drawn sizes in metres: cars that block keep the simulation's footprint (2.52 by 1.42 m, no overhang). */
+/** Drawn sizes in metres: cars that block are as long and as wide as on medium and max, the footprint they collide with (`solid26`). */
 export const liteSizes = {
-  blocker: { length: 2.52, width: 1.42, height: 1.45 },
+  blocker: { length: 3.95, width: 1.72, height: 1.48 },
   street: { length: 3.6, width: 1.66, height: 1.45 },
 }
 const paint = 0xffffff,

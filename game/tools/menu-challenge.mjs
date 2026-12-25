@@ -98,7 +98,7 @@ async function choices() {
   await page.tap('#dare')
   assert.equal(Number((await page.textContent('#dare-seed')).slice(2)), shown)
   await page.tap('#dare-play')
-  assert.deepEqual(await running(page), { seed: shown, set: 'city-24' })
+  assert.deepEqual(await running(page), { seed: shown, set: 'city-26' })
   await page.context().close()
 }
 async function copying() {

@@ -18,8 +18,9 @@ it('a close call lights the side the obstacle stood on, and nothing when it was 
     for (const item of route.at(i).items) {
       if (!blocks(item, 'runner', route.rules) || item.wide || item.flow) continue
       const tick = Math.round((item.z / 11) * 60),
-        { lane, open } = pose(item, tick)
-      if (open || Math.abs(lane) > 1) continue
+        { lane, open, slide } = pose(item, tick)
+      // Someone on the way from one lane to the next stands beside neither.
+      if (open || slide || Math.abs(lane) > 1) continue
       const a = { ...actor(item.z + 0.1), lastZ: item.z }
       if (lane > -1) expect(brushed(route, { ...a, lane: lane - 1 }, 'runner', tick) & 2).toBe(2)
       if (lane < 1) expect(brushed(route, { ...a, lane: lane + 1 }, 'runner', tick) & 1).toBe(1)

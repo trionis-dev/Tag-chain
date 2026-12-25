@@ -2,6 +2,8 @@ import { config as c, capTicks, type DashLaw } from './config'
 import { Route, edgeAt } from './routes'
 import { generate, pose, type Item } from './world'
 import type { Action, Events, Reach, Role } from './types'
+import { across, clearance, close, depth, leanTo, reachOf, type Solid } from './footprint'
+import { width } from './path'
 /** Course encounters shared by both roles. */
 export type { Item } from './world'
 /** Build the current straight street segment. */
@@ -125,6 +127,98 @@ function charge(a: Actor, role: Role, actions: Action[], law: DashLaw, emit: Emi
   }
   emit('dash', role)
 }
+/** Take what lies on the road, if it is this role's and in its lane. Returns whether the item is something to take at all. */
+function collect(a: Actor, role: Role, item: Item, route: Route | undefined, emit: Emit, tick: number) {
+  const law = route && route.rules >= 9 ? route.dash : undefined
+  if (item.obstacle.kind === 'power') {
+    const p = route?.pickups
+    if (!p || !law || item.obstacle.for !== role || item.lane !== a.lane) return true
+    if (item.obstacle.id === 'shield') a.shieldUntil = tick + p.shield
+    else if (item.obstacle.id === 'magnet') a.magnetUntil = tick + p.magnet
+    else {
+      a.dashE = Math.min(law.max, (a.dashE ?? 0) + p[item.obstacle.id as 'radio' | 'coffee' | 'whistle']!)
+      if (item.obstacle.id !== 'radio') a.perk = tick
+    }
+    emit('pickup', { role, id: item.obstacle.id })
+    return true
+  }
+  if (item.obstacle.kind !== 'cash') return false
+  // Rules 9: a magnet takes bundles in the lanes next to the runner's too.
+  if (role === 'runner' && (item.lane === a.lane || (tick <= (a.magnetUntil ?? 0) && Math.abs(item.lane - a.lane) === 1))) {
+    if (!law) a.wallet += c.bundle
+    else {
+      // Rules 9: the bundle's value grows with the combo, and it fills the meter.
+      a.wallet += bundleValue(a.combo ?? 0, law) * (item.share ?? 1)
+      a.dashE = Math.min(law.max, (a.dashE ?? 0) + law.cashEnergy * (item.share ?? 1))
+    }
+  }
+  return true
+}
+/** The actor runs into the item: a setback, unless his shield takes it. Returns whether it threw him back. */
+function strike(a: Actor, role: Role, item: Item, route: Route | undefined, emit: Emit, tick: number) {
+  const law = route && route.rules >= 9 ? route.dash : undefined
+  if (law && tick <= (a.shieldUntil ?? 0)) {
+    // Rules 9: the shield takes the hit once and is gone.
+    a.shieldUntil = 0
+    a.absorbed = tick
+    emit('absorbed', role)
+    return false
+  }
+  // The first seconds of a set with an opening: a hit costs less.
+  const start = route?.opening
+  a.z -= start && tick <= start.ticks ? start.penalty : c.penalty
+  a.hit = c.hitTicks
+  a.knock = item.vehicle ? 57 : 19
+  // Rules 9: a hit ends a sprint or lunge (with no recovery) and the combo.
+  if (law) a.dashT = a.dashRec = a.combo = 0
+  return true
+}
+/** The actor gets past the item right beside it; `slack`: ticks more for a close call past something deep. */
+function brush(a: Actor, role: Role, law: DashLaw | undefined, emit: Emit, tick: number, slack = 0) {
+  emit('nearMiss', role)
+  // Rules 9: a close call, a near miss shortly after the actor's own lane change, raises the combo and the meter.
+  if (law && tick - (a.moved ?? -1000) <= law.close + slack) {
+    a.combo = (a.combo ?? 0) + 1
+    a.comboUntil = tick + law.combo
+    a.dashE = Math.min(law.max, (a.dashE ?? 0) + law.closeEnergy)
+  }
+}
+/**
+ * Encounters on a set with real footprints: from the front of an item to its back the actor meets it wherever the two
+ * overlap across the road, and it is behind him (`lastZ`) once he has passed its back or run into it.
+ */
+function meet(a: Actor, role: Role, route: Route, solid: Solid, emit: Emit, tick: number) {
+  const deep = reachOf(solid),
+    x = across(a)
+  // An item stays open while its back is still ahead; the ones after it can be reached already (two boards of a gate).
+  let open = false
+  for (let seen = a.lastZ; ; ) {
+    // Half a metre more than the deepest item: the step past its back is longer than nothing.
+    const item = route.ahead(a.z - deep - 0.5, seen, a.fork)
+    if (!item || item.z - deep > a.z) return
+    seen = item.z
+    const solidly = item.obstacle.kind !== 'cash' && blocks(item, role, route.rules),
+      d = solidly ? depth(item, solid) : 0
+    if (item.z - d > a.z + 1e-9 || (open && !solidly)) {
+      open = true
+      continue
+    }
+    if (!solidly) {
+      a.lastZ = item.z
+      collect(a, role, item, route, emit, tick)
+      continue
+    }
+    const w = width(route, item.z),
+      gap = clearance(item, tick, x, w, solid)
+    if (gap < 0) {
+      a.lastZ = item.z
+      if (strike(a, role, item, route, emit, tick)) return
+    } else if (!open && item.z + d <= a.z) {
+      a.lastZ = item.z
+      if (close(item, gap, w)) brush(a, role, route.dash, emit, tick, Math.round((2 * d * c.hz) / c.speed.runner))
+    } else open = true
+  }
+}
 /**
  * Mutate a private actor copy. Passing a row consumes it even after a setback. Rules 9 (the route's `dash` law): the
  * meter, sprint, lunge and close-call combo of this actor (see `charge`); `other` is the runner, already advanced
@@ -145,14 +239,17 @@ export function advance(
 ) {
   if (a.knock) a.knock--
   if (a.lean) a.lean -= Math.sign(a.lean)
-  const before = a.lane
+  const before = a.lane,
+    from = across(a)
   if (a.hit) a.hit--
   for (const action of actions) {
     if (action === 'L') a.lane = Math.max(-1, a.lane - 1)
     if (action === 'R') a.lane = Math.min(1, a.lane + 1)
   }
-  if (before !== a.lane) a.lean = Math.sign(a.lane - before) * 16
-  const road = items instanceof Route
+  const road = items instanceof Route,
+    solid = road ? items.solid : undefined
+  // Real footprints: a second change goes on from where the first one has got to.
+  if (before !== a.lane) a.lean = solid ? leanTo(a.lane, from) : Math.sign(a.lane - before) * 16
   const law = road && items.rules >= 9 ? items.dash : undefined
   // At a fork the lane picks the alley; the middle lane leads to the long way.
   if (road && items.fork) {
@@ -162,7 +259,7 @@ export function advance(
   /** The other actor runs in the same lane of the same road. */
   const near = !!other && other.lane === a.lane && !apart(items, a, other)
   if (law) charge(a, role, actions, law, emit, tick, before !== a.lane, near, other)
-  const target = road ? items.ahead(a.z, a.lastZ, a.fork) : undefined
+  const target = road && !solid ? items.ahead(a.z, a.lastZ, a.fork) : undefined
   let speed = (road && role === 'chaser' ? c.route.chaseSpeed : c.speed[role])
   // Rules 7: the chaser's edge over the runner grows by run minute (set data, `edgeAt`).
   if (road && role === 'chaser' && items.rules >= 7 && items.edge) speed = c.speed.runner + edgeAt(items.edge, tick) + pressure
@@ -201,64 +298,24 @@ export function advance(
     }
     a.z += move
   }
+  if (solid) {
+    a.next = 0
+    return meet(a, role, items as Route, solid, emit, tick)
+  }
   const rows = road ? (target ? [target] : []) : items
   if (road) a.next = 0
   while (a.next < rows.length && rows[a.next].z <= a.z + 1e-9) {
     const item = rows[a.next++]
     a.lastZ = item.z
-    if (item.obstacle.kind === 'power') {
-      const p = road ? items.pickups : undefined
-      if (!p || !law || item.obstacle.for !== role || item.lane !== a.lane) continue
-      if (item.obstacle.id === 'shield') a.shieldUntil = tick + p.shield
-      else if (item.obstacle.id === 'magnet') a.magnetUntil = tick + p.magnet
-      else {
-        a.dashE = Math.min(law.max, (a.dashE ?? 0) + p[item.obstacle.id as 'radio' | 'coffee' | 'whistle']!)
-        if (item.obstacle.id !== 'radio') a.perk = tick
-      }
-      emit('pickup', { role, id: item.obstacle.id })
-      continue
-    }
-    if (item.obstacle.kind === 'cash') {
-      // Rules 9: a magnet takes bundles in the lanes next to the runner's too.
-      if (role === 'runner' && (item.lane === a.lane || (tick <= (a.magnetUntil ?? 0) && Math.abs(item.lane - a.lane) === 1))) {
-        if (!law) a.wallet += c.bundle
-        else {
-          // Rules 9: the bundle's value grows with the combo, and it fills the meter.
-          a.wallet += bundleValue(a.combo ?? 0, law) * (item.share ?? 1)
-          a.dashE = Math.min(law.max, (a.dashE ?? 0) + law.cashEnergy * (item.share ?? 1))
-        }
-      }
-      continue
-    }
+    if (collect(a, role, item, road ? items : undefined, emit, tick)) continue
     if (!blocks(item, role, road ? items.rules : 1)) continue
     const { lane, open } = pose(item, tick)
     if (open) continue
     // Road works cover the lanes from `lane` to `last`; everything else stands in one.
     const last = lane + (item.wide ?? 1) - 1
     if (a.lane >= lane && a.lane <= last) {
-      if (law && tick <= (a.shieldUntil ?? 0)) {
-        // Rules 9: the shield takes the hit once and is gone.
-        a.shieldUntil = 0
-        a.absorbed = tick
-        emit('absorbed', role)
-        continue
-      }
-      // The first seconds of a set with an opening: a hit costs less.
-      const start = road ? items.opening : undefined
-      a.z -= start && tick <= start.ticks ? start.penalty : c.penalty
-      a.hit = c.hitTicks
-      a.knock = item.vehicle ? 57 : 19
-      // Rules 9: a hit ends a sprint or lunge (with no recovery) and the combo.
-      if (law) a.dashT = a.dashRec = a.combo = 0
-    } else if (a.lane === lane - 1 || a.lane === last + 1) {
-      emit('nearMiss', role)
-      // Rules 9: a close call, a near miss shortly after the actor's own lane change, raises the combo and the meter.
-      if (law && tick - (a.moved ?? -1000) <= law.close) {
-        a.combo = (a.combo ?? 0) + 1
-        a.comboUntil = tick + law.combo
-        a.dashE = Math.min(law.max, (a.dashE ?? 0) + law.closeEnergy)
-      }
-    }
+      strike(a, role, item, road ? items : undefined, emit, tick)
+    } else if (a.lane === lane - 1 || a.lane === last + 1) brush(a, role, law, emit, tick)
   }
 }
 /**

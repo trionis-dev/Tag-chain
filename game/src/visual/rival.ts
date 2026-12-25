@@ -5,6 +5,7 @@ import { width } from '../path'
 import { ground } from '../places'
 import { flat } from '../skins/people'
 import { actor, apart, type Actor } from '../simulation'
+import { across } from '../footprint'
 import type { Design } from '../look'
 import type { Defined } from './comic'
 import type { Track } from '../duel'
@@ -108,7 +109,7 @@ export function rival(scene: T.Scene, route: Route, design: Design, role: Role, 
       if (!model.root.visible) return
       for (let i = 0; i < paint.length; i++) paint[i].opacity = shown
       model.update(a, tick * 0.23, 1, done ? 'chaser' : null)
-      const x = (a.lane - Math.sign(a.lean) * Math.max(0, (Math.abs(a.lean) - 7) / 9)) * width(route, a.z) + swing(route, a.z, a.fork)
+      const x = across(a) * width(route, a.z) + swing(route, a.z, a.fork)
       const p = path(x, a.z, spot)
       model.root.position.set(p.x, ground(route, a.z), p.z)
       model.root.rotation.y = p.yaw

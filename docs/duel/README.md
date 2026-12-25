@@ -52,7 +52,7 @@ A caught runner's link can also be played as the chaser of that recording: `docs
 
 ## Sets, styles and screens
 
-- New links are made on city-24, daily ones on city-25. Links made on city-11 to city-23 replay there. Links from normal runs before the sprint name city-10 and replay there
+- New links are made on city-26, daily ones on city-27. Links made on city-11 to city-25 replay there. Links from normal runs before the sprint name city-10 and replay there
   without it. Older ones name city-8 or city-9 and replay there, with the
   courtyard parking they were run with. `tests/duel.test.ts` holds two such links as frozen samples.
 - Comic: the challenger gets the ink line inside the body, on every tier. Classic has no code for it.
