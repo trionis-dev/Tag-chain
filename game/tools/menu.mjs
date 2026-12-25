@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { preview } from 'vite'
 import sharp from 'sharp'
+import { menu } from './play.mjs'
 
 const { chromium, webkit } = createRequire(import.meta.url)('playwright')
 const server = await preview({ preview: { host: '127.0.0.1' }, logLevel: 'warn' })
@@ -22,8 +23,10 @@ async function check(engine, tier, executablePath) {
     page.on('pageerror', e => errors.push(e.message))
     await page.addInitScript(() => localStorage.setItem('tag-chain.goals.v1', '["run-500","near-8","catch-1"]'))
     await page.goto(server.resolvedUrls.local[0] + '?debug&tier=' + tier)
-    const canvas = await page.waitForSelector('.cast canvas')
-    await page.waitForSelector('.cast img', { state: 'detached' })
+    await menu(page)
+    // The menu is illustrated: no canvas, so no WebGL context stays open behind it.
+    assert.equal(await page.locator('.lobby canvas').count(), 0)
+    const cast = page.locator('.cast')
     async function shot(viewport, label) {
       await page.setViewportSize(viewport)
       await page.waitForFunction(() => [...document.querySelectorAll('.street')].every(i => i.naturalWidth))
@@ -52,8 +55,8 @@ async function check(engine, tier, executablePath) {
     assert.equal(await page.textContent('h1'), 'У квача')
     await city('lviv')
     await shot(tall, 'lviv')
-    // With motion off, require a visible change to both figures on the original canvas.
-    const pixels = async () => sharp(await canvas.screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+    // With motion off, new clothes must visibly change the glow of both figures.
+    const pixels = async () => sharp(await cast.screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true })
     const before = await pixels()
     await page.click('#clothes')
     for (const id of ['green', 'sun', 'night']) await page.click('[data-id=' + id + ']')
@@ -78,7 +81,7 @@ async function check(engine, tier, executablePath) {
     await page.click('#daily')
     await page.click('[data-pick=chaser]')
     assert(await page.isVisible('#chaser'))
-    assert(await canvas.evaluate(c => c.isConnected))
+    assert.equal(await page.locator('.cast.sel-chaser .figure img').count(), 2)
     assert.deepEqual(errors, [])
     console.log(name, tier, 'passed, changed pixels', changed)
   } finally {
