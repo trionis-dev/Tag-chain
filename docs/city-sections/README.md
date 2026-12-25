@@ -9,8 +9,9 @@ Some straight streets of the course now look like a place that only one city has
   lanterns on brackets, shop boards, café tables and strings of lights. Houses stand closer than on a usual street.
 - **The course is the same.** Lanes, officers, cash, speeds and turns do not change, so there is no new route set. Every
   recording, link and daily run replays as before, in either city.
-- **Where:** the bridge takes about two in three of the straight streets that have no van, from the fourth section on, and never two sections in a
-  row. The narrow look takes the straight sections of the three streets.
+- **Where:** the bridge takes the straight streets that have no van and lie between open streets or crossings, from the fourth section on, and
+  never two in a row. The narrow look takes the straight sections of the three streets under the same condition
+  ([which sections may meet](../route-transitions/README.md)).
 - The sign in the HUD reads "Bridge" or "Old street" (in Lviv, the street's name where the street begins).
 
 ## In the code
