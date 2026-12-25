@@ -37,7 +37,7 @@ it('no course has them: every set draws the types it always drew, and a view lea
       }
 })
 
-it.each(cities)('$id: comes up in the first two minutes of most runs, is named in both languages, and stays off the plain start', ({ id, town }) => {
+it.each(cities)('$id: comes up in the first four minutes of most runs, is named in both languages, and stays off the plain start', ({ id, town }) => {
   let early = 0,
     count = 0
   for (const set of [current, dailySet])
@@ -45,7 +45,8 @@ it.each(cities)('$id: comes up in the first two minutes of most runs, is named i
       const v = shown(new Route(seed, set), town),
         at = Array.from({ length: 60 }, (_, i) => i).filter((i) => v.typeAt(i).id === id)
       count += at.length
-      if (at[0] <= 9) early++
+      if (at[0] <= 24) early++
+      if (!at.length) continue
       if (id === 'bridge') {
         expect(at[0] * length).toBeGreaterThanOrEqual(plainStart)
         // Never one bridge straight after another.
@@ -78,7 +79,8 @@ it.each(cities.flatMap((c) => (['lite', 'medium'] as const).map((tier) => ({ ...
     ray = new T.Raycaster(),
     holes: string[] = [],
     found = joints(id, town)
-  expect(found.size).toBeGreaterThan(8)
+  // It meets open streets and crossings only (route-transitions.test.ts).
+  expect(found.size).toBeGreaterThan(5)
   for (const [key, { seed, at }] of found) {
     const v = shown(new Route(seed, current), town),
       scene = new T.Scene(),

@@ -71,6 +71,16 @@ segments.register({ id: 'fork', group: 1, width: 2.1, surface: 0x4a6a3a, crowd: 
 /** Looks a city gives to ordinary streets and pavements (cities/, visual/sections.ts). No set names them, so no course has one. */
 segments.register({ ...segments.get('street'), id: 'bridge' })
 segments.register({ ...segments.get('street'), id: 'lane', width: 1.7 })
+/** Plain streets: any place may open onto one. */
+const hubs = ['street', 'pavement', 'turn']
+/** Places that may also meet one another without a plain street between. */
+const kin = [
+  ['crossing', 'park', 'fork'],
+  ['crossing', 'bridge'],
+  ['crossing', 'lane'],
+]
+/** Whether a city could have these two section types side by side, in either order (docs/route-transitions/README.md). A metro run keeps its own order inside. */
+export const joins = (a: string, b: string) => hubs.includes(a) || hubs.includes(b) || kin.some((k) => k.includes(a) && k.includes(b))
 /** Section types of a metro run, in order: descent, station, tunnel (one or two), ascent. */
 export const metroKinds = ['metro-down', 'station', 'metro-tunnel', 'metro-up'] as const
 /**
@@ -127,6 +137,8 @@ export interface RouteSet {
   steady?: boolean
   /** Forks in the road (see `fork.ts`); needs the type `fork` in the weights and stages. Absent: none. */
   fork?: ForkLaw
+  /** Only sections that a city could have side by side meet (see `joins`). Absent: almost any two types do. */
+  joins?: boolean
   /** The chaser's slipstream (see `Draft`). Absent: none. */
   draft?: Draft
   /**
@@ -482,12 +494,19 @@ export const edge20 = [[0, 0], [1, 0], [2, 0.035], [8, 0.005], [20, -0.029]] as 
 sets.register({ ...sets.get('city-18'), id: 'city-20', weights: { ...sets.get('city-18').weights, fork: 3 }, stages: stages20, edge: edge20, fork: fork20 })
 /** city-21 (the daily run): city-20 under a name of its own. */
 sets.register({ ...sets.get('city-20'), id: 'city-21' })
+/**
+ * city-22: city-20 whose neighbouring sections always fit together (docs/route-transitions/README.md). Yards and forks weigh
+ * more, because half the sections can no longer draw them, and streets too, so that Kyiv's bridge finds its place.
+ */
+sets.register({ ...sets.get('city-20'), id: 'city-22', weights: { ...sets.get('city-20').weights, street: 4, courtyard: 4, fork: 4 }, joins: true })
+/** city-23 (the daily run): city-22 under a name of its own. */
+sets.register({ ...sets.get('city-22'), id: 'city-23' })
 /** Stages of city-24: half as many whistles as there were radios, because a whistle fills the whole meter. */
 export const stages24: readonly Stage[] = stages20.map((s) => ({ ...s, radio: (s.radio ?? 0) / 2 }))
 /** Chaser edge of city-24: above city-20's after the first minute, because coffee gives the runner more sprints. */
 export const edge24 = [[0, 0], [1, 0], [2, 0.042], [8, 0.013], [20, -0.024]] as const
-/** city-24: city-20 with coffee for the runner and a whistle in the radio's place (docs/coffee-whistle/README.md). */
-sets.register({ ...sets.get('city-20'), id: 'city-24', stages: stages24, edge: edge24, pickups: pickup24 })
+/** city-24: city-22 with coffee for the runner and a whistle in the radio's place (docs/coffee-whistle/README.md). */
+sets.register({ ...sets.get('city-22'), id: 'city-24', stages: stages24, edge: edge24, pickups: pickup24 })
 /** city-25 (the daily run): city-24 under a name of its own. */
 sets.register({ ...sets.get('city-24'), id: 'city-25' })
 /** Set for new runs and the scripted recordings. Replays always use the set stored in the recording. */
@@ -894,13 +913,15 @@ export class Route {
    * Rules 6: an odd section next to a bend draws no bend (the path frame shows one bend at a time); one next to a
    * type with stairs draws no type with stairs (no stairs up and straight down again between two halls) and no
    * crossing; one next to a crossing draws no type with stairs (triangle budgets, see `SegmentType.traffic`).
+   * Sets with `joins`: only types that `joins` lets meet the neighbours; a plain street always does.
    */
   private mixed(i: number) {
     // Rules 8: a metro run is placed as a unit; a section beside one draws as if beside a type with stairs.
     const m = this.rules >= 8 ? (j: number) => this.metroType(j) : () => undefined
     const own = m(i)
     if (own) return own
-    const last = Math.floor((c.lead + c.speed.runner * 60 * c.maxMinutes) / length)
+    const last = Math.floor((c.lead + c.speed.runner * 60 * c.maxMinutes) / length),
+      strict = sets.get(this.set).joins
     const draw = (j: number, a?: SegmentType, b?: SegmentType) => {
       const bend = this.rules >= 6 && (a?.bend || b?.bend),
         stairs = this.rules >= 6 && (a?.stairs || b?.stairs),
@@ -914,7 +935,8 @@ export class Route {
           (j !== last || !t.bend) &&
           !(bend && t.bend) &&
           !(stairs && (t.stairs || t.traffic)) &&
-          !(traffic && t.stairs)
+          !(traffic && t.stairs) &&
+          !(strict && [a, b].some((n) => n && !joins(id, n.id)))
         )
       })
       let n = sample(this.seed, j) * candidates.reduce((a, [, w]) => a + w, 0)
