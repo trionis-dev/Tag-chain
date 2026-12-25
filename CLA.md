@@ -32,7 +32,7 @@ A published version of this text is not changed; a change gets a new version num
 
 ## 2. Copyright licence
 
-**To the Owner.** You grant to the Owner a non-exclusive, worldwide copyright licence in Your Contributions, free of charge, for the full term of copyright, including any extension. It is irrevocable to the extent the law allows.
+**To the Owner.** You grant to the Owner a non-exclusive, worldwide copyright licence in Your Contributions, free of charge, for the full term of copyright, including any extension. It is irrevocable to the extent the law allows. If the law gives You a right to end it that cannot be excluded, You agree to the longest notice period the law permits, and versions of the Work already published are not affected.
 
 The Owner may use Your Contributions, alone or as part of the Work or of other works, in every form and medium. This includes the right to reproduce, change, adapt, translate, combine, publish, publicly display and perform, communicate to the public, make available online, stream, distribute, sell and rent them, in source or compiled form, and to do the same with derivative works. It covers websites, applications, application and game stores, consoles, other games, film, video, sound recordings, print, merchandise and advertising.
 
