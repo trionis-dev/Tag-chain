@@ -31,7 +31,8 @@ this in the city, and the bends, crossings and yards along them come from the ga
 - Yards between old houses have galleries with iron rails on every storey; Sykhiv keeps the panel yard.
 - Two trams run on the road beside the pavement, one in each lane, and change lanes from street to street: the new
   low-floor one (30 m, five parts, lime yellow, black glass, green roof edge) and the old one (18 m, two halves, red and
-  white). They bend at their joints, and carry no lettering or badges.
+  white). They bend at their joints, and carry no lettering or badges. The tracks turn into the side streets with them
+  ([route transitions](../route-transitions/README.md)).
 
 ![Top: a capture of the game on Rynok Square; bottom: the two models alone, outside the game](trams.webp)
 

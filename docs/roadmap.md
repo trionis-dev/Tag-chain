@@ -2,7 +2,7 @@
 
 What is being worked on, what may follow, and what has shipped. Items are not promises, and there are no dates.
 
-**Current state.** Normal runs use the route set `city-20`, and the daily run uses the same rules as `city-21`. The game has two cities, challenge links, Classic and Comic looks and three quality levels. Recordings live in the player's browser; there is no server.
+**Current state.** Normal runs use the route set `city-24`, and the daily run uses the same rules as `city-25`. The game has two cities, challenge links, Classic and Comic looks and three quality levels. Recordings live in the player's browser; there is no server.
 
 **Performance targets.** Max aims for 60 fps on a Pixel 6 Pro class phone. A Redmi 7 class phone stays supported on Lite and Medium. New visual work is built for Max and reaches Lite only when it costs nothing there.
 
@@ -44,10 +44,12 @@ Newest first. All of it is on the public site.
 
 | What | Where |
 |---|---|
+| Coffee that fuels a sprint and a whistle that points the runner out: sets `city-24` and `city-25` | [coffee and whistle](coffee-whistle/README.md) |
 | Cash that flies to the wallet, a lit edge on a close call, a visible shield, pigeons and startled passers-by | [run feedback](run-feedback/README.md) |
 | Sections of each city's own: a cable-stayed bridge in Kyiv, narrow cobbled streets in Lviv | [city sections](city-sections/README.md) |
 | Dawn over the city for a runner free after 30 minutes, clothes for 2 to 20 minutes on the way | [dawn](dawn/README.md) |
 | A clock that quickens, a slipstream for the chaser, slaloms and scooter pairs: sets `city-18` and `city-19` | [quicker chase](quicker-chase/README.md) |
+| Neighbouring sections that fit together, tram tracks that lead somewhere: sets `city-22` and `city-23` | [route transitions](route-transitions/README.md) |
 | Forks in the road, a shortcut with officers or a long way with cash: sets `city-20` and `city-21` | [forks](fork/README.md) |
 | Goals that open clothes, a wardrobe, a shorter menu and HUD | [goals](goals/README.md) |
 | "Catch me": a friend chases a caught runner's recording from its link | [catch me](catch-me/README.md) |

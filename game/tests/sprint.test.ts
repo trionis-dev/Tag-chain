@@ -30,7 +30,7 @@ function run(seed: number, wallet: number) {
 }
 
 it('city-12 is the daily run of city-11 with its own dash law, edge and autopilot; new runs keep its sprint', () => {
-  expect(current).toBe('city-20')
+  expect(current).toBe('city-24')
   // The sprint is the same; the lunge of new runs is longer (tests/steady.test.ts).
   expect({ ...sets.get(current).dash, lunge: 0 }).toEqual({ ...dash12, lunge: 0 })
   const { id: _a, dash, edge, pilot, ...now } = sets.get('city-12')

@@ -25,7 +25,7 @@ function pilotDigest(set: string, seeds = 8, ticks = 4 * 60 * c.hz) {
 }
 
 it('city-8 carries the rules 8 autopilot table; earlier sets and routes have none', () => {
-  expect(current).toBe('city-20')
+  expect(current).toBe('city-24')
   expect(sets.get('city-8').pilot).toBe(pilot8)
   expect(new Route(1, 'city-8').pilot).toBe(pilot8)
   for (const n of [1, 2, 3, 4, 5, 6, 7]) {
@@ -104,8 +104,8 @@ it('rules 8 autopilot runner: few mistakes at the start, the flat share from min
 it('scripted runners start with the wallet and are the autopilot runner from the first tick; legacy ones unchanged', () => {
   const runners = scriptedRecordings().filter((r) => r.role === 'runner')
   expect(runners.map((r) => [r.seed, r.setId, r.startWallet])).toEqual([
-    [56, 'city-20', scriptedWallet],
-    [27, 'city-20', scriptedWallet],
+    [56, 'city-24', scriptedWallet],
+    [27, 'city-24', scriptedWallet],
   ])
   expect(scriptedWallet).toBe(c.bribe)
   // Chasers keep their wallet; the released legacy recordings keep theirs.

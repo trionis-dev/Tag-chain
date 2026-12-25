@@ -3,11 +3,12 @@ import type { City, CityStreet, Dresser, P3 } from '../city'
 import { config } from '../config'
 import { frame } from '../path'
 import { places } from '../places'
-import { length, segments, type Route, type Section, type SegmentType } from '../routes'
+import { joins, length, segments, type Route, type Section, type SegmentType } from '../routes'
 import { Mesher, type UV } from '../skins/kit'
+import { pavementKerb } from '../scenery'
 import { restyle } from './restyle'
 import { facadeStyles } from '../visual/facade'
-import { mouth, pavementRoad } from '../visual/joints'
+import { mouth, pavementRoad, sideReach } from '../visual/joints'
 import { trams } from './trams'
 
 /**
@@ -47,10 +48,10 @@ function levelOf(route: Route, i: number): SegmentType {
   // A run of four: street, pavement, street, pavement; of five: as listed.
   return segments.get(surface[run ? run.k : 0])
 }
-/** The narrow old-town streets are lanes from wall to wall wherever the route runs straight on. */
+/** The narrow old-town streets are lanes from wall to wall wherever the route runs straight on between streets (`joins`). */
 function typeOf(route: Route, i: number): SegmentType {
   const type = levelOf(route, i)
-  return streetOf(i).narrow && ['street', 'pavement'].includes(type.id) && !route.van(i) ? segments.get('lane') : type
+  return streetOf(i).narrow && ['street', 'pavement'].includes(type.id) && !route.van(i) && [i - 1, i + 1].every((k) => joins('lane', levelOf(route, k).id)) ? segments.get('lane') : type
 }
 const view = (route: Route) => restyle(route, typeOf)
 
@@ -374,21 +375,112 @@ function prismFace(k: Dresser, x: number, d: number, y: number, r: number, tint:
 /** Track centres on a street and half the metre gauge. */
 export const tracks = [-1.75, 1.75],
   gauge = 0.5
-function rails(k: Dresser, kind: string, start: number) {
-  const beds = kind === 'pavement' ? pavementRoad : tracks,
-    from = kind === 'pavement' ? mouth.centre : 0
-  for (let j = 0; j < length; j += 3)
-    if (j + 3 > from && j < length - from)
-      for (const c of beds)
-        for (const s of [-gauge, gauge]) {
-          k.flat(k.paint, c + s - 0.08, c + s + 0.08, start + j, start + j + 3, 0.012, 0x3a3834)
-          k.flat(k.paint, c + s - 0.035, c + s + 0.035, start + j, start + j + 3, 0.016, 0xb4b8ba)
+/** A point of a track: x from the path centre, metres into the section. */
+type Spot = readonly [x: number, d: number]
+/** Tracks of a section as lines of points, and where a track simply ends (metres into the section). */
+export interface Tracks {
+  lines: Spot[][]
+  stops: number[]
+}
+/** Last metres of a street on which its tracks already lean over to a side street, and where a track ends before a joint without one. */
+const lean = 6,
+  stop = 2
+const onRoad = ['street', 'turn', 'crossing']
+/**
+ * Whether the tracks run down the middle of section i. A tram street has them on all of its road or on none of it: a yard, a
+ * park or a fork in its middle would cut them in two. The road beside a pavement has tracks of its own (`tracksOf`).
+ */
+export function railed(route: Route, i: number) {
+  const street = streetOf(i)
+  if (i < 0 || !street.tram || !onRoad.includes(route.typeAt(i).id)) return false
+  let from = i
+  while (from > 0 && streetOf(from - 1) === street) from--
+  const open: number[] = []
+  for (let k = from; streetOf(k) === street; k++) if (route.typeAt(k).id === 'pavement' || onRoad.includes(route.typeAt(k).id)) open.push(k)
+  return open.length > 1 && open[open.length - 1] - open[0] === open.length - 1
+}
+/** Quarter of an ellipse from (x0, d0), along the road, to (x1, d1), across it. */
+const bend = (x0: number, d0: number, x1: number, d1: number, n: number): Spot[] =>
+  Array.from({ length: n + 1 }, (_, k) => [x1 + (x0 - x1) * Math.cos((k * Math.PI) / 2 / n), d0 + (d1 - d0) * Math.sin((k * Math.PI) / 2 / n)] as const)
+/**
+ * The tracks of section i. On the road beside a pavement they turn into the side streets at both ends, as the trams do
+ * (visual/joints.ts `roadCar`), and the tracks of a street before or after it leave through the same side street.
+ */
+export function tracksOf(route: Route, i: number, fine = 16): Tracks {
+  const kind = route.typeAt(i).id,
+    lines: Spot[][] = [],
+    stops: number[] = []
+  if (railed(route, i)) {
+    const [from, to] = [i - 1, i + 1].map((k) => {
+      if (k < 0 || railed(route, k)) return 0
+      if (route.typeAt(k).id === 'pavement') return lean
+      stops.push(k < i ? stop : length - stop)
+      return stop
+    })
+    for (const x of tracks) lines.push([[x, from], [x, length - to]])
+  }
+  if (kind !== 'pavement') return { lines, stops }
+  const own = !!streetOf(i).tram,
+    ends = [railed(route, i - 1), railed(route, i + 1)]
+  for (const [r, x] of pavementRoad.entries()) {
+    // Distance of this track's side street from either end of the section, and its corner.
+    const across = mouth.centre + (r ? 2 : -2),
+      corner = 3
+    for (const [e, met] of ends.entries()) {
+      const at = (l: Spot[]) => (e ? l.map(([a, d]) => [a, length - d] as const) : l)
+      if (own || met) lines.push(at([[x - corner, across], [-sideReach, across]]))
+      if (own) lines.push(at(bend(x, across + corner, x - corner, across, fine / 4)))
+      if (met) lines.push(at(bend(tracks[r ? 1 : 0], -lean, x - corner, across, fine)))
+    }
+    if (own) lines.push([[x, across + corner], [x, length - across - corner]])
+  }
+  return { lines, stops }
+}
+function rails(k: Dresser, route: Route, i: number, start: number) {
+  const kind = route.typeAt(i).id,
+    { lines, stops } = tracksOf(route, i, k.lite ? 8 : 16),
+    kerb = places.get('pavement').level,
+    // The pavement and the footway across its road's end are higher than the road.
+    level = ([x, d]: Spot) => (kind === 'pavement' && d >= 0 && d <= length && (x > pavementKerb || Math.min(d, length - d) < mouth.centre - mouth.half) ? kerb : 0),
+    // Straight pieces need no more corners than the road's bend asks for.
+    piece = kind === 'turn' ? 3 : 12
+  for (const line of lines)
+    for (let n = 1; n < line.length; n++) {
+      const [a, b] = [line[n - 1], line[n]],
+        along = a[0] === b[0],
+        parts = along ? Math.ceil(Math.abs(b[1] - a[1]) / piece) : 1,
+        // Across each end of the piece: square to the curve there, so that the pieces meet.
+        square = (m: number) => {
+          const p = line[Math.max(0, m - 1)],
+            q = line[Math.min(line.length - 1, m + 1)],
+            l = Math.hypot(q[0] - p[0], q[1] - p[1])
+          return [(q[1] - p[1]) / l, (p[0] - q[0]) / l] as const
         }
-  if (k.lite) return
-  // Contact wires in 6 m lengths, a span wire across the street between the houses every 24 m.
-  const w = kind === 'pavement' ? 17 : 8.5
-  for (const c of beds) for (let j = 0; j < length; j += 6) k.box(c, 5.7, start + j + 3, 0.035, 0.035, 6.05, 0x2a2c30)
-  for (let j = 12; j < length; j += 24) k.box(kind === 'pavement' ? -10 : 0, 5.85, start + j, kind === 'pavement' ? 14 : 2 * w, 0.03, 0.03, 0x2a2c30)
+      const u = square(n - 1),
+        v = square(n)
+      for (let part = 0; part < parts; part++) {
+        const p = (t: number): Spot => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t],
+          [f, g] = [p(part / parts), p((part + 1) / parts)],
+          y = Math.max(level(f), level(g))
+        const strip = (from: number, to: number, h: number, tint: number) => {
+          const at = (s: Spot, w: readonly [number, number], o: number): P3 => [s[0] + w[0] * o, h, start + s[1] + w[1] * o]
+          k.quad(k.paint, at(f, u, from), at(f, u, to), at(g, v, to), at(g, v, from), tint)
+        }
+        for (const s of [-gauge, gauge]) {
+          strip(s - 0.08, s + 0.08, y + 0.012, 0x3a3834)
+          strip(s - 0.035, s + 0.035, y + 0.016, 0xb4b8ba)
+        }
+        // The contact wire over it.
+        if (!k.lite) strip(-0.02, 0.02, 5.7, 0x2a2c30)
+      }
+    }
+  // Where the tracks end: a band of pale stone across the road that they run up to.
+  for (const d of stops) k.flat(k.paint, -tracks[1] - 1, tracks[1] + 1, start + d - 0.3, start + d + 0.3, 0.02, 0xcfc8ba)
+  if (k.lite || !lines.length) return
+  // Span wires across the street between the houses every 24 m, and one that holds the wires where they end.
+  const span = (d: number) => k.box(kind === 'pavement' ? -10 : 0, 5.85, start + d, kind === 'pavement' ? 14 : 17, 0.03, 0.03, 0x2a2c30)
+  if (kind !== 'pavement' || streetOf(i).tram) for (let j = 12; j < length; j += 24) span(j)
+  for (const d of stops) span(d)
 }
 
 /** Name plates: one canvas with every street's name, a mesh of its own (`live`). */
@@ -547,7 +639,7 @@ export const lviv: City = {
   dress(k, route, s, start) {
     const street = streetOf(s.index),
       kind = s.type.id
-    if (street.tram && ['street', 'turn', 'crossing', 'pavement'].includes(kind)) rails(k, kind, start)
+    rails(k, route, s.index, start)
     if (kind === 'lane') lane(k, route, s.index, start)
     if (kind === 'street' && street.back)
       for (const e of [-1, 1]) {

@@ -130,9 +130,14 @@ export interface PickupLaw {
   readonly shield: number
   readonly magnet: number
   readonly radio: number
+  /** From city-24: energy of a coffee (runner) and of a whistle (chaser, in the radio's place). Absent: the set has neither. */
+  readonly coffee?: number
+  readonly whistle?: number
 }
 /** Rules 9 pickups of city-9 (see `PickupLaw`). Frozen with the set. */
 export const pickup9: PickupLaw = { shield: 900, magnet: 600, radio: 500 }
+/** Pickups of city-24 (docs/coffee-whistle/README.md): a coffee or a whistle fills the whole meter. */
+export const pickup24: PickupLaw = { ...pickup9, coffee: 1000, whistle: 1000 }
 /**
  * Rules 9 dash law of city-12, the normal runs (docs/sprint/README.md). `dash9` with a weaker lunge (4 -> 2.45 m/s,
  * recovery 2 -> 0.45 m/s), so most touches are run down and not lunged, and a meter that starts at 600, so the first

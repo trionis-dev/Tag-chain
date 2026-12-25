@@ -414,7 +414,7 @@ export function render(
     fx?.update(player.z, state.tick, config.speed[role], (player.dashT ?? 0) > 0, !!state.result, dt)
     toon?.action(player, Math.abs(state.runner.z - state.chaser.z), !!state.result, dt, reducedMotion())
     // Bundles are the runner's: they leave the street when the runner passes them, never at the chaser.
-    cast(z, state.runner.lastZ, state.tick, eye, traffic, pedestrians, models.runner.root.position, state.result ? 0 : sub, state.runner, z + state.runner.z - player.z, lane('runner') + way('runner', z + state.runner.z - player.z))
+    cast(z, state.runner.lastZ, state.tick, eye, traffic, pedestrians, models.runner.root.position, state.result ? 0 : sub, state.runner, z + state.runner.z - player.z, lane('runner') + way('runner', z + state.runner.z - player.z), state.chaser, lane('chaser') + way('chaser', state.chaser.z))
     pfx?.glow(bundles, state.tick / config.hz, camera.position)
     debug.stats.section = route.typeAt(Math.floor(z / length)).id
     built.update(z, player.next, state.tick / config.hz, camera)
