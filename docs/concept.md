@@ -1,6 +1,6 @@
 # Concept
 
-The rules of the current game. Exact values live in `game/src/config.ts` and in the route set `city-20` (`game/src/routes.ts`); the daily run uses the same data as `city-21`.
+The rules of the current game. Exact values live in `game/src/config.ts` and in the route set `city-22` (`game/src/routes.ts`); the daily run uses the same data as `city-23`.
 
 ## Roles
 

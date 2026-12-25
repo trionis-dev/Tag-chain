@@ -27,7 +27,7 @@ Tools marked * need Playwright with Chromium, which is not a project dependency:
 | `npm run check:webgl` * | WebGL errors and live GPU memory of a run on every tier and look |
 | `npm run check:invariants` | Terminology and a deterministic simulation |
 | `npm run check:privacy`, `npm run check:images` | Email addresses and file paths; image metadata and duplicates |
-| `npm run balance -- --curve city-20` | Bot runs over the 30 minutes of a route set. `-- --all` prints per-seed data of the fixed sample |
+| `npm run balance -- --curve city-22` | Bot runs over the 30 minutes of a route set. `-- --all` prints per-seed data of the fixed sample |
 | `npm run shots -- <outDir> <tiers>` * | Screenshots of the built game. More modes are described at the top of `tools/shots.mjs` |
 | `npm run assets` * | Regenerates the street and character textures. `node tools/make-lviv.mjs` does the same for Lviv |
 
@@ -55,7 +55,7 @@ The result is one JSON line in the console and `window.__TAG_BENCH`, with `frame
 
 ## Routes
 
-A course is a sequence of 108 m sections derived from a seed. Section types are registered in `src/routes.ts`. A **route set** (`city-1` to `city-21`) fixes the types, weights and rules used to generate and play a course. New runs use `city-20` and the daily run uses `city-21`, which holds the same data.
+A course is a sequence of 108 m sections derived from a seed. Section types are registered in `src/routes.ts`. A **route set** (`city-1` to `city-23`) fixes the types, weights and rules used to generate and play a course. New runs use `city-22` and the daily run uses `city-23`, which holds the same data.
 
 Released sets are frozen, because a recording or a challenge link replays on the set it names. To change generation, physics or balance, register a new set and point `current` and `dailySet` at it.
 
