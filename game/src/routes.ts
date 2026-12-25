@@ -503,7 +503,7 @@ sets.register({ ...sets.get('city-20'), id: 'city-22', weights: { ...sets.get('c
 sets.register({ ...sets.get('city-22'), id: 'city-23' })
 /** Stages of city-24: half as many whistles as there were radios, because a whistle fills the whole meter. */
 export const stages24: readonly Stage[] = stages20.map((s) => ({ ...s, radio: (s.radio ?? 0) / 2 }))
-/** Chaser edge of city-24: above city-20's after the first minute, because coffee gives the runner more sprints. */
+/** Chaser edge of city-24: above city-22's after the first minute, because coffee gives the runner more sprints. */
 export const edge24 = [[0, 0], [1, 0], [2, 0.042], [8, 0.013], [20, -0.024]] as const
 /** city-24: city-22 with coffee for the runner and a whistle in the radio's place (docs/coffee-whistle/README.md). */
 sets.register({ ...sets.get('city-22'), id: 'city-24', stages: stages24, edge: edge24, pickups: pickup24 })
