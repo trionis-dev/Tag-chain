@@ -2,7 +2,7 @@
 
 [English](README.md) | **Українська**
 
-**3D-доганялки в браузері на вулицях Києва та Львова** («Доганялки / У квача»).
+**3D-гра «У квача» в браузері на вулицях Києва та Львова**.
 Тікай або доганяй, а потім надішли другові посилання на свій забіг: він побіжить тією ж вулицею поруч із твоїм **записом**.
 
 [![CI](https://github.com/trionis-dev/Tag-chain/actions/workflows/ci.yml/badge.svg)](https://github.com/trionis-dev/Tag-chain/actions/workflows/ci.yml)
