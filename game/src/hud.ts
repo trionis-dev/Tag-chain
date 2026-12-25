@@ -22,7 +22,7 @@ import { help, language, touch } from './ui'
 export { pausing } from './pause'
 const main = document.querySelector('main')!
 /** This run's bribes (paid or taken), near misses and best close-call combo, counted by the HUD for the result screen. */
-export const run = { bribes: 0, near: 0, combo: 0 }
+export const run = { bribes: 0, near: 0, combo: 0, moves: 0, dashes: 0, hits: 0, cash: 0 }
 /** Reduced motion: no kick and no floating; text still shows and fades. */
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 /** Speaker icon of the sound button (music and effects): waves while sound is on, a cross when it is off (CSS shows one). */
@@ -95,7 +95,8 @@ export function hud(bus: Bus, role: Role, law?: DashLaw, course?: Route, self?: 
   const near = main.querySelector<HTMLElement>('#near')!
   const canvas = document.querySelector('canvas')
   const calm = still()
-  run.bribes = run.near = run.combo = 0
+  run.bribes = run.near = run.combo = run.moves = run.dashes = run.hits = run.cash = 0
+  let purse = Infinity
   // Feedback (docs/feedback): Web Animations on a few DOM nodes, no layout reads; each animation ends by itself.
   const pops: HTMLElement[] = []
   const row = new Row(),
@@ -232,7 +233,11 @@ export function hud(bus: Bus, role: Role, law?: DashLaw, course?: Route, self?: 
     mult = label?.nextElementSibling
   // The meter is explained the first time it turns green, when the move works; using it dismisses the line.
   let teach = !!law && hintsDue(localStorage, `dash-${role}`)
-  bus.on('dash', (who) => who === role && !teach && showHint(-1))
+  bus.on('dash', (who) => {
+    if (who !== role) return
+    run.dashes++
+    if (!teach) showHint(-1)
+  })
   // A coffee or a whistle: the ring it has just filled jumps and shines.
   bus.on('pickup', (e) => {
     if (e.role !== role || (e.id !== 'coffee' && e.id !== 'whistle')) return
@@ -307,6 +312,9 @@ export function hud(bus: Bus, role: Role, law?: DashLaw, course?: Route, self?: 
     edge.style.opacity = e.hit ? '' : (near * 0.85).toFixed(2)
     taken = e.taken
     fundsText.textContent = money(language(), role, e)
+    if (e.wallet > purse) run.cash++
+    purse = e.wallet
+    if (e.hit && !hit) run.hits++
     // Start of a hit: a short decaying kick of the 3D view (a CSS transform on the canvas, not the camera).
     if (e.hit && !hit && canvas && !calm)
       canvas.animate(
@@ -336,6 +344,7 @@ export function hud(bus: Bus, role: Role, law?: DashLaw, course?: Route, self?: 
   })
   return () => {
     actedAt = tick
+    run.moves++
     if (!hint) return
     hints.acted()
     showHint(hints.at(tick))

@@ -19,6 +19,16 @@ Checked on 360×740, 320×568 and 740×360 (touch), Ukrainian and English, by sc
 
 ![Result on its side: before, after](result-landscape.webp)
 
+## One tip after a short run
+
+A runner caught within a minute used to see how far away the dawn is. Now that place says the one thing that would have helped,
+the plainest first: steer at all, change lanes sooner after two knocks or more, pick up cash, sprint. A run that did all of it, or lasted
+longer, shows the way to the dawn as before. Duels and the chaser have no tip. The rule and its words are in `game/src/tip.ts`.
+
+![Three short runs and their tips](tip.webp)
+
+To check with new players: whether the tip names what they felt went wrong. The order is a guess.
+
 **Paths:** again is one tap (Enter or Space on a keyboard); a challenge link is one tap to accept, and Menu leaves it.
 
 **Tests:** new in `ux.test.ts` (dash hint, both languages complete, the end line). Changed: one line in `rules5.test.ts` (the chaser's end text).
