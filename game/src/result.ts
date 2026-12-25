@@ -7,8 +7,8 @@ import { duelWords } from './duel-strings'
 import { config as c } from './config'
 import type { Role } from './types'
 import { clock, readBest, recordBest } from './feedback'
-import { collect, nextGoal, openGoal, reached, steps } from './goals'
-import { goalStrings, task } from './goal-strings'
+import { collect, nextGoal, openGoal, progress, reached, steps, totals } from './goals'
+import { goalStrings, sofar, task } from './goal-strings'
 import { readDaily } from './daily'
 import { verdict, type Goal } from './challenge'
 import type { CardFacts } from './card'
@@ -72,12 +72,14 @@ export function result(
       : ''
   // One thing to go for next (a duel already names its own).
   const next = nextGoal(metres, best.best, best.beaten, role === 'runner' && winner === 'chaser' ? price - wallet : 0)
-  const open = openGoal(role, had)
+  const all = totals(localStorage)
+  const open = openGoal(role, had, all)
+  const far = open && sofar(lang, open, progress(open, all))
   const target = won.length
-    ? `<p class="next won">${w.won.replace('{n}', won.map((g) => w.pieces[g.prize]).join(', '))}</p>`
+    ? `<p class="next won">${won.length > 3 ? w.many.replace('{n}', String(won.length)) : w.won.replace('{n}', won.map((g) => w.pieces[g.prize]).join(', '))}</p>`
     : duel
       ? ''
-      : `<p class="next">${open && next.kind !== 'cash' ? `${task(lang, open)}: ${w.pieces[open.prize]}` : s.goals[next.kind].replace('{n}', next.kind === 'cash' ? s.currency + next.n : `${next.n} ${s.m}`)}</p>`
+      : `<p class="next">${open && next.kind !== 'cash' ? `${task(lang, open)}${far && ` (${far})`}: ${w.pieces[open.prize]}` : s.goals[next.kind].replace('{n}', next.kind === 'cash' ? s.currency + next.n : `${next.n} ${s.m}`)}</p>`
   // How far into the night a caught runner got, with the steps that open clothes. A duel has a target of its own.
   const end30 = c.maxMinutes * 60 * c.hz
   const way = role === 'runner' && !free && !duel

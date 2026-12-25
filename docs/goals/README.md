@@ -15,7 +15,28 @@ Something to come back for that costs nothing and changes no rule.
 | Chaser: take 3 bribes in a run | sand uniform |
 | Beat a friend's challenge | winter uniform |
 
-- The result screen names the easiest open goal of the role; missing cash for the bribe (up to $300) still comes first. A reached
+Long goals add up over all runs of the role, so that every run brings one nearer:
+
+| Goal | Opens |
+|---|---|
+| Runner: 100 close calls | mint cap |
+| Runner: pay 20 bribes | denim hoodie |
+| Runner: 25 km | pink hoodie |
+| Chaser: 5 catches | forest uniform |
+| Chaser: 10 km | brick uniform |
+| Chaser: take 30 bribes | plum uniform |
+| Chaser: 25 catches | coal uniform |
+
+![Wardrobe with bars, the result of a run, two of the new pieces](long-goals.webp)
+
+- Counting starts with this release: older runs left no such numbers (`tag-chain.totals.v1`). A run that was not saved does not count.
+- The wardrobe shows a bar under an open long goal. The result screen names a long goal ahead of the others once it is four
+  fifths done, and says how far it is.
+- A run that opens more than three pieces says how many instead of naming each.
+- To check on a phone: the bars' small text, and the new colours in daylight and in the evening. The numbers are guesses, to be
+  tuned once people have played.
+
+- The result screen names the easiest open goal of the role (or a long one that is nearly there); missing cash for the bribe (up to $300) still comes first. A reached
   goal shows there and the piece is put on at once. All of them are in the *Wardrobe* on the menu.
 - Records and streaks from before count. Debug runs do not.
 - `goals.ts` (list, rules), `goal-strings.ts` (words), `wear.ts` (what is worn), `wardrobe.ts` (screen, a lazy chunk).

@@ -42,7 +42,7 @@ Captured from the game at phone size, Max quality.
 - **Daily run:** one street a day and $1,000 to start with, the same for everyone, with a streak. The rules are those of normal runs.
 - **The chain:** your finished runs are saved in your browser and come back once each as **opponents** when you play the other role. Otherwise scripted opponents play. There is no server yet, so other people's runs reach you only through challenge links.
 - **Pace:** the run quickens up to 1.3 times. A chaser who stays in the runner's lane is pulled along by the slipstream.
-- **Goals and clothes:** nine goals open hoodies, caps and uniforms in the wardrobe. They change looks only.
+- **Goals and clothes:** goals of one run and of many open hoodies, caps and uniforms in the wardrobe. They change looks only.
 - **Two looks:** Classic (the default) and Comic, switched in the menu.
 - **Three quality levels:** Lite, Medium and Max. New players start on Max, which steps down if frames drop; Auto picks one for your device.
 - **Ukrainian and English**, music and sound, a result card to share. It can be added to the home screen, and files already downloaded are kept for the next visit.
