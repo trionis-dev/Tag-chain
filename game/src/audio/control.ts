@@ -27,6 +27,8 @@ let ctx: AudioContext | undefined
 let player: Promise<Player> | undefined
 let wanted: MusicUse = 'menu'
 let piece: Piece | undefined
+/** The run is paused: no sound until it goes on. */
+let hushed = false
 const gestures = ['pointerup', 'touchend', 'keydown', 'click'] as const
 
 /** True when sound (music and effects) is switched on. */
@@ -45,6 +47,13 @@ export function setMusic(next: boolean) {
   } catch {}
   if (on) unlock()
   apply()
+}
+/** Silence everything while a run is paused, whatever the setting; `false` brings the sound back if it is on. */
+export function hush(still: boolean) {
+  hushed = still
+  if (!ctx) return
+  if (still) void ctx.suspend().catch(() => {})
+  else if (on && !document.hidden) void ctx.resume().catch(() => {})
 }
 /** Flip the setting (the sound button on the run screen) and return the new state. Same key as the menu switch. */
 export function toggleMusic() {
@@ -74,7 +83,7 @@ export async function prepareMusic(use: MusicUse) {
 function apply() {
   if (!ctx || !player) return
   const c = ctx
-  if (on && !document.hidden && c.state !== 'running') void c.resume().catch(() => {})
+  if (on && !hushed && !document.hidden && c.state !== 'running') void c.resume().catch(() => {})
   void player
     .then((p) => p.play(on ? piece : undefined))
     .then(() => {
@@ -115,6 +124,6 @@ if (typeof window !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return
     if (document.hidden) void ctx.suspend().catch(() => {})
-    else if (on) void ctx.resume().catch(() => {})
+    else if (on && !hushed) void ctx.resume().catch(() => {})
   })
 }
