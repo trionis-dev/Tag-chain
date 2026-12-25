@@ -47,6 +47,6 @@ it('an officer behind a parked car steps out into the middle, so the far side st
   expect(officers).toBeGreaterThan(5)
 })
 it('new runs and the daily run use the new parking', () => {
-  expect(new Set(scriptedRecordings().map((r) => r.setId))).toEqual(new Set(['city-20']))
-  expect(dailyOpponent('runner', 100001).setId).toBe('city-21')
+  expect(new Set(scriptedRecordings().map((r) => r.setId))).toEqual(new Set(['city-24']))
+  expect(dailyOpponent('runner', 100001).setId).toBe('city-25')
 })

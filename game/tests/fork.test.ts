@@ -23,8 +23,8 @@ function clear(seed = 1) {
   return { route, start }
 }
 
-it('new runs are on city-20: city-18 with forks and an edge of its own; no released set has a fork', () => {
-  expect([current, dailySet]).toEqual(['city-20', 'city-21'])
+it('city-20 is city-18 with forks and an edge of its own; no earlier set has a fork, and new runs keep it', () => {
+  for (const id of [current, dailySet]) expect(sets.get(id).fork).toBe(fork20)
   const { id: _a, edge, stages, weights, fork: law, ...now } = sets.get('city-20')
   const { id: _b, edge: _c, stages: _d, weights: old, ...before } = sets.get('city-18')
   expect(now).toEqual(before)

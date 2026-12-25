@@ -30,11 +30,11 @@ function pass(item: Item, route: Route, role: Role, tick: number) {
   return { hit: a.hit, near }
 }
 
-it('city-5 keeps city-4 law plus rules 5, the old sets keep their rules; new runs use city-20', () => {
-  expect(current).toBe('city-20')
+it('city-5 keeps city-4 law plus rules 5, the old sets keep their rules; new runs use city-24', () => {
+  expect(current).toBe('city-24')
   expect(sets.get('city-5')).toMatchObject({ rules: 5, ambush: 0.3, weights: sets.get('city-4').weights })
   expect([1, 2, 3, 4].map((n) => sets.get('city-' + n).rules ?? 1)).toEqual([1, 1, 3, 4])
-  expect(scriptedRecordings().every((r) => r.setId === 'city-20')).toBe(true)
+  expect(scriptedRecordings().every((r) => r.setId === 'city-24')).toBe(true)
 })
 
 it('an officer slows only the runner on rules 5, both roles on rules 4; vehicles still hit both', () => {

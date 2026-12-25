@@ -108,7 +108,10 @@ export function readyHeroes(tier: Tier) {
 /** The colours a design's clothes bring; undefined for the usual ones, which are painted in the atlas. */
 export function dyeOf(design?: Design): Dye | undefined {
   const colors = design?.equipment.filter(item => item.tint !== undefined)
-  return colors?.length ? Object.fromEntries(colors.map(item => [item.slot, item.tint])) : undefined
+  const dye: Dye | undefined = colors?.length ? Object.fromEntries(colors.map(item => [item.slot, item.tint])) : undefined
+  // The dawn outfit fades from the shoulders to the hem and cuffs (main).
+  const fade = design?.equipment.find(item => item.slot === 'outfit')?.fade
+  return fade === undefined ? dye : { ...dye, fade }
 }
 /** Load both heroes for a tier, in the clothes of their designs. */
 export async function loadHeroes(tier: Tier, blob: T.Texture, env: T.Texture | null, speeds: Record<Role, number>, designs?: Record<Role, Design>) {

@@ -1,6 +1,6 @@
 # Concept
 
-The rules of the current game. Exact values live in `game/src/config.ts` and in the route set `city-20` (`game/src/routes.ts`); the daily run uses the same data as `city-21`.
+The rules of the current game. Exact values live in `game/src/config.ts` and in the route set `city-24` (`game/src/routes.ts`); the daily run uses the same data as `city-25`.
 
 ## Roles
 
@@ -20,7 +20,7 @@ Recordings stay in the player's browser. A challenge link carries one to another
 - **Touch:** both in one lane with a gap under 1.15 m, or crossing in one lane within a tick. A runner who falls level with or behind the chaser is touched in any lane.
 - **Bribe:** a touched runner with enough cash pays the chaser automatically. The first bribe is $1,000, and each payment doubles the next. The runner is then immune for 2 seconds, and the chaser drops back by 1.5 seconds of running.
 - **Catch:** a touched runner who cannot pay loses.
-- **Escape:** a runner still free after 30 minutes of game time wins.
+- **Escape:** a runner still free after 30 minutes of game time wins. The night ends in the last three of them, and the run closes with a [dawn](dawn/README.md) over the city.
 - **Wallet:** the balance carries over between normal runs. The bribe price resets. A daily run starts the runner with $1,000 and leaves the saved wallet alone, as do challenges.
 
 ## Moves
@@ -41,7 +41,8 @@ Recordings stay in the player's browser. A challenge link carries one to another
 | Cars, scooters, road works | blocks | blocks |
 | Cash bundles, cash trails | collects | passes |
 | Shield, magnet | collects | passes |
-| Radio, which fills half the ring | passes | collects |
+| Coffee, which fills the ring | collects | passes |
+| Whistle, which fills the ring | passes | collects |
 
 Runs get harder by stage. Crossings, underpasses and the metro come later in a run, and rows of officers grow denser.
 

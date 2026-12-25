@@ -7,13 +7,14 @@ import { duelWords } from './duel-strings'
 import { config as c } from './config'
 import type { Role } from './types'
 import { clock, readBest, recordBest } from './feedback'
-import { collect, nextGoal, openGoal, reached } from './goals'
+import { collect, nextGoal, openGoal, reached, steps } from './goals'
 import { goalStrings, task } from './goal-strings'
 import { readDaily } from './daily'
 import { verdict, type Goal } from './challenge'
 import type { CardFacts } from './card'
 import { run } from './hud'
 import { button, language } from './ui'
+import './way.css'
 const main = document.querySelector('main')!
 /**
  * Copy a link in the tap that asked for it. Without clipboard access the link appears in a selected field, ready to be
@@ -87,17 +88,21 @@ export function result(
   // The card is a lazy chunk: asked for now, so it is here by the time the player shares.
   const cards = import('./card')
   cards.catch(() => {})
+  const w = goalStrings[lang]
+  // The runner nobody caught: the run ended at dawn (dawn.ts).
+  const free = role === 'runner' && winner === 'runner'
   const duel = goal && verdict(goal, role, winner, metres)
   const end = duel
     ? {
         title: duel.outcome === 'win' ? s.win : duel.outcome === 'draw' ? s.duelDraw : s.loss,
         line: (duel.outcome === 'win' ? s.duelWin : duel.outcome === 'draw' ? s.duelDrawLine : role === 'runner' ? s.duelShort : s.duelTooLate).replace('{n}', String(Math.abs(duel.margin))),
       }
-    : outcome(lang, role, winner, taken, price ? { wallet, price } : undefined)
+    : free
+      ? { title: w.dawn, line: w.free }
+      : outcome(lang, role, winner, taken, price ? { wallet, price } : undefined)
   // Goals open clothes. A debug run and a failed save (false) reach nothing; the ones reached before are read first.
   const had = reached(localStorage)
-  const won = saved === false ? [] : collect(localStorage, { role, winner, metres, bribes: run.bribes, near: run.near, streak: readDaily(localStorage).streak, beat: duel?.outcome === 'win' }, had)
-  const w = goalStrings[lang]
+  const won = saved === false ? [] : collect(localStorage, { role, winner, metres, minutes: ticks / c.hz / 60, bribes: run.bribes, near: run.near, streak: readDaily(localStorage).streak, beat: duel?.outcome === 'win' }, had)
   // Personal best per role: only a saved run counts (a debug stage start or a failed save is not a record).
   const best = saved ? recordBest(localStorage, role, metres) : { best: readBest(localStorage, role), beaten: false }
   const mark = best.beaten
@@ -113,11 +118,16 @@ export function result(
     : duel
       ? ''
       : `<p class="next">${open && next.kind !== 'cash' ? `${task(lang, open)}: ${w.pieces[open.prize]}` : s.goals[next.kind].replace('{n}', next.kind === 'cash' ? s.currency + next.n : `${next.n} ${s.m}`)}</p>`
+  // How far into the night a caught runner got, with the steps that open clothes. A duel has a target of its own.
+  const end30 = c.maxMinutes * 60 * c.hz
+  const way = role === 'runner' && !free && !duel
+    ? `<div class="way"><span>${w.left.replace('{m}', clock(end30 - ticks, c.hz))}</span><div style="--at:${((100 * ticks) / end30).toFixed(1)}%">${steps.map((n) => `<i${ticks >= n * 60 * c.hz ? ' class="on"' : ''} style="left:${(100 * n) / c.maxMinutes}%"></i>`).join('')}</div></div>`
+    : ''
   // A counter that stayed at zero says nothing: left out.
   const cell = (value: string | number, label: string) => (value ? `<div><b>${value}</b>${label}</div>` : '')
   main.innerHTML = `<article><strong>${duel ? s.duel + s.dot + goal!.metres + ' ' + s.m : s.chain + ' ' + depth}</strong>
     <h2>${end.title}</h2><p${duel ? ` class="verdict ${duel.outcome}"` : ''}>${end.line}</p>
-    <b class="metres">${Math.floor(metres)} ${s.m}</b>${mark}${target}
+    <b class="metres">${Math.floor(metres)} ${s.m}</b>${mark}${target}${way}
     <div class="stats">${cell(clock(ticks, c.hz), s.time)}${role === 'runner' ? cell(wallet && s.currency + wallet, s.wallet) : cell(taken && s.currency + taken, s.taken)}${cell(run.bribes, role === 'runner' ? s.bribesPaid : s.bribesTaken)}${cell(run.near, s.nearMisses)}</div>
     <div class="buttons main"><button id="retry">${duel && duel.outcome !== 'win' ? s.rematch : s.retry}</button></div>
     <div class="buttons more">${same ? `<button id="same">${s.same}</button>` : ''}<button id="back">${s.menu}</button></div>
@@ -148,6 +158,7 @@ export function result(
       depth,
       ...(streak === undefined ? {} : { streak }),
       ...(duel && goal ? { duel: { ...duel, goal: goal.metres } } : {}),
+      ...(free ? { free } : {}),
       ...(link ? { dare: true, chase } : {}),
     }
     share.disabled = true

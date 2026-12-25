@@ -59,6 +59,8 @@ export const debug = {
   set: asked.set,
   /** Playtest (`?debug&set=city-8&metro`): start a few seconds before a metro run (see main.ts `trial`). */
   metro: asked.metro,
+  /** Playtest (`?debug&dawn`): a runner's run starts half a minute before its 30 minutes are over; nothing is stored. */
+  dawn: typeof location !== 'undefined' && new URLSearchParams(location.search).has('dawn'),
   /** The local role plays itself (runner: the attentive bot, chaser: the autopilot); actions are recorded as inputs. */
   auto: false,
   timeScale: 1,

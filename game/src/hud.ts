@@ -2,6 +2,8 @@
 import './run.css'
 import { brushed } from './dodge'
 import { fork } from './fork'
+import { goalStrings } from './goal-strings'
+import { steps } from './goals'
 import { strings, outcome, paid, funds as money } from './strings'
 import type { City } from './city'
 import { config as c, dangerLevel, type DashLaw } from './config'
@@ -229,6 +231,12 @@ export function hud(bus: Bus, role: Role, law?: DashLaw, course?: Route, self?: 
   // The meter is explained the first time it turns green, when the move works; using it dismisses the line.
   let teach = !!law && hintsDue(localStorage, `dash-${role}`)
   bus.on('dash', (who) => who === role && !teach && showHint(-1))
+  // A coffee or a whistle: the ring it has just filled jumps and shines.
+  bus.on('pickup', (e) => {
+    if (e.role !== role || (e.id !== 'coffee' && e.id !== 'whistle')) return
+    const glow = e.id === 'coffee' ? '#ff9a3d' : '#ffdc2f'
+    ring?.animate([{ transform: 'none', boxShadow: `0 0 0 0 ${glow}` }, { transform: calm ? 'none' : 'scale(1.7)', boxShadow: `0 0 14px 6px ${glow}`, offset: 0.25 }, { transform: 'none', boxShadow: `0 0 0 14px ${glow}00` }], { duration: 700, easing: 'ease-out' })
+  })
   const cost = law ? (role === 'runner' ? law.sprint.cost : law.lunge.cost) : 0
   let step = -1,
     ready: boolean | undefined,
@@ -282,6 +290,11 @@ export function hud(bus: Bus, role: Role, law?: DashLaw, course?: Route, self?: 
       .join(':')
     score.textContent = Math.floor(e.metres) + s.m
     tick = e.tick
+    const minute = tick / 60 / c.hz
+    if (role === 'runner' && minute < c.maxMinutes && steps.includes(minute)) {
+      notify(goalStrings[language()].step.replace('{n}', String(minute)).replace('{m}', String(c.maxMinutes - minute)))
+      until = tick + 210
+    }
     if (bribed) notify(paid(language(), bribed, e.price))
     bribed = 0
     if (hint) showHint(hints.at(tick))

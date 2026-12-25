@@ -30,6 +30,8 @@ export interface DashState {
   /** Rules 9 pickups (set when taken, absent before): last tick of the runner's shield (0: used) and magnet. */
   shieldUntil?: number
   magnetUntil?: number
+  /** Tick of the last coffee (runner) or whistle (chaser); no rule reads it, the view does. */
+  perk?: number
   /** Rules 9: tick of the last hit the shield absorbed (`step` counts it as a mistake for the pressure, F3). */
   absorbed?: number
   /** Chaser on a set with a slipstream: ticks in a row spent in it (see `RouteSet.draft`). */
@@ -129,7 +131,7 @@ function charge(a: Actor, role: Role, actions: Action[], law: DashLaw, emit: Emi
  * this tick, when `a` is the chaser (omitted: a lunge never starts). Rules 9 pickups (the route's `pickups`): passing
  * one of the actor's own role in its lane takes it. A shield absorbs the actor's next hit within its time (no
  * setback, the sprint, lunge and combo go on; `absorbed` marks the tick), a magnet takes bundles in the next lanes too,
- * a radio fills the meter. Own state, own inputs and the route only, so a recorded runner replays exactly (F2).
+ * a radio, coffee or whistle fills the meter. Own state, own inputs and the route only, so a recorded runner replays exactly (F2).
  */
 export function advance(
   a: Actor,
@@ -209,7 +211,10 @@ export function advance(
       if (!p || !law || item.obstacle.for !== role || item.lane !== a.lane) continue
       if (item.obstacle.id === 'shield') a.shieldUntil = tick + p.shield
       else if (item.obstacle.id === 'magnet') a.magnetUntil = tick + p.magnet
-      else a.dashE = Math.min(law.max, (a.dashE ?? 0) + p.radio)
+      else {
+        a.dashE = Math.min(law.max, (a.dashE ?? 0) + p[item.obstacle.id as 'radio' | 'coffee' | 'whistle']!)
+        if (item.obstacle.id !== 'radio') a.perk = tick
+      }
       emit('pickup', { role, id: item.obstacle.id })
       continue
     }

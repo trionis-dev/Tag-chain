@@ -8,7 +8,7 @@ import { dyeOf } from '../src/visual/hero'
 import { wear, wearKey, worn } from '../src/wear'
 
 const shelf = (data: Record<string, string> = {}) => ({ data, getItem: (k: string) => data[k] ?? null, setItem: (k: string, v: string) => void (data[k] = v) })
-const run = (over: Partial<Facts> = {}): Facts => ({ role: 'runner', winner: 'chaser', metres: 120, bribes: 0, near: 0, streak: 0, beat: false, ...over })
+const run = (over: Partial<Facts> = {}): Facts => ({ role: 'runner', winner: 'chaser', metres: 120, minutes: 0, bribes: 0, near: 0, streak: 0, beat: false, ...over })
 
 describe('goals', () => {
   it('open one registered piece each, named in both languages', () => {

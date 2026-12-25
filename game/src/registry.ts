@@ -28,6 +28,8 @@ export interface Cosmetic {
   /** The role whose goals open it (goals.ts). Without one it is everybody's usual piece. */
   role?: Role
   tint?: number
+  /** Second colour, at the hem: the piece runs from it up to `tint` (medium and max). */
+  fade?: number
   animation?: 'flee-react' | 'win-dance'
 }
 /** Street art direction only. Courses do not depend on the theme, so recordings replay in any city. */
