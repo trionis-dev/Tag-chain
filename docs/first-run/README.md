@@ -28,6 +28,15 @@ longer, shows the way to the dawn as before. Duels and the chaser have no tip. T
 ![Three short runs and their tips](tip.webp)
 
 To check with new players: whether the tip names what they felt went wrong. The order is a guess.
+## A run on a phone's side
+
+The panel stood in the middle and the notices over the player's head: on 740×360 they hid the road ahead and the runner. On a
+screen up to 480 px high the panel now sits in the left corner, the place sign in the right one, notices beside the panel and the
+close call under it. Upright nothing changes. Checked at 740×360, 568×320 and 915×412 in both languages.
+
+![On its side: before on the left, now on the right](on-its-side.webp)
+
+To check on a phone: that the corner clears the camera cutout, and that the panel is still read at a glance.
 
 **Paths:** again is one tap (Enter or Space on a keyboard); a challenge link is one tap to accept, and Menu leaves it.
 
