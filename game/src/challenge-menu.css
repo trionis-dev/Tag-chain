@@ -1,0 +1,31 @@
+/* The menu's challenge screen: one sheet over the illustrated street. */
+.dare.dare{grid-template-columns:minmax(0,1fr);align-content:safe center;overflow-y:auto;pointer-events:auto;touch-action:pan-y;background:#0a0d1cc7;z-index:2}
+.dare .sheet{width:min(100%,410px);padding:14px;border-radius:22px;background:#121522f7;border:1px solid #fff5;box-shadow:0 12px 32px #0009;text-align:left}
+.dare header{position:static;transform:none;width:auto}
+.dare h2{font-size:30px}
+.dare h3{margin:0 0 8px;font:700 15px Arial,sans-serif;color:#ffda35}
+.dare h3 label{font:inherit;color:inherit}
+.dare section,.dare form{position:static;width:auto;margin-top:12px;padding:12px;border-radius:16px;background:#ffffff12}
+.dare .line{display:flex;align-items:center;gap:8px}
+.dare.dare p{margin:8px 0 10px;font:400 13px/1.35 Arial,sans-serif;color:#d0ddff;text-shadow:none}
+.dare.dare #dare-problem{margin:8px 0 0;color:#ffb3a8;font-weight:700}
+.dare.dare #dare-problem:empty{display:none}
+.dare.dare button{flex:1 1 0;min-width:0;min-height:48px;padding:4px 10px;border:1px solid #fff5;border-radius:14px;background:#ffffff1a;color:#fff;box-shadow:none;font:800 14px Arial,sans-serif;letter-spacing:0}
+.dare.dare button:disabled{opacity:.55;cursor:default}
+.dare.dare #dare-close{flex:0 0 48px;padding:0;border-radius:50%;font-size:18px}
+.dare .side{display:flex;gap:3px;margin-top:10px;padding:3px;border:1px solid #fff6;border-radius:30px}
+.dare.dare .side button{min-height:44px;border:0;border-radius:30px;background:none;font:italic 700 17px Arial,sans-serif}
+.dare.dare .side button[aria-pressed=true]{background:#fff5da;color:#10121e}
+.dare.dare #dare-seed{position:static;transform:none;flex:1 1 0;width:auto;padding:0;background:none;font:italic 1000 26px Arial,sans-serif;letter-spacing:-.02em;white-space:nowrap;color:#fff}
+.dare.dare #dare-play,.dare.dare #dare-go{background:linear-gradient(166deg,#ffec69 10%,#ffce17 65%,#ffac1a);color:#10121e;border-color:#10121e}
+.dare.dare #dare-play{font-size:18px}
+.dare.dare #dare-go{flex:0 0 auto;padding:0 12px}
+.dare input{flex:1 1 0;min-width:0;width:auto;height:48px;padding:0 9px;border:2px solid #fff6;border-radius:14px;background:#fff;color:#10121e;font:400 16px Arial,sans-serif;pointer-events:auto;user-select:text;-webkit-user-select:text;touch-action:auto}
+.dare input[aria-invalid=true]{border-color:#ff4553}
+.dare #link{display:block;width:100%;margin-top:10px}
+/* Phone on its side: the two ways stand next to each other. */
+@media(max-height:550px) and (min-width:560px){
+.dare .sheet{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;width:min(100%,760px);padding:10px}
+.dare header,.dare .side{margin:0}.dare h2{font-size:24px}.dare.dare #dare-seed{font-size:22px}.dare .side{align-self:center}
+.dare section,.dare form{margin:0;padding:10px}
+}

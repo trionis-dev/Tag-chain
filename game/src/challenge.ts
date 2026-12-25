@@ -1,7 +1,9 @@
 import type { Role } from './types'
 
-const reserved = new Set([3, 5, 8, 27, 56])
-const valid = (seed: number) => Number.isSafeInteger(seed) && seed >= 1 && seed <= 999999 && !reserved.has(seed)
+/** Seeds of the scripted opponents: a seed alone cannot name them. */
+export const reserved = new Set([3, 5, 8, 27, 56])
+/** Whether a seed can be shared on its own. */
+export const valid = (seed: number) => Number.isSafeInteger(seed) && seed >= 1 && seed <= 999999 && !reserved.has(seed)
 
 /** Build a relative link or use the supplied page URL, dropping unrelated parameters and fragments.
  * An empty string keeps sharing card-only for unavailable seeds. */

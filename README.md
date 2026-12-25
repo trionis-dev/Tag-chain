@@ -34,7 +34,7 @@ Captured from the game at phone size, Max quality.
 - **One changing run:** streets, crossings, courtyards, parks, underpasses and the metro, with an hour and weather that differ from run to run.
 - **Two cities:** Kyiv, and Lviv along real streets: Rynok Square, Doroshenka, Pekarska, Sykhiv and more. Kyiv has a cable-stayed bridge over the river, Lviv has narrow cobbled streets. Choose one at the top of the menu.
 - **Catch me:** a caught runner's link lets a friend chase that very run.
-- **Challenge a friend:** a finished run becomes a link with the same street, the same wallet and your recording beside them.
+- **Challenge a friend:** a finished run becomes a link with the same street, the same wallet and your recording beside them. *Challenge* in the menu picks a new street to run and share, or takes a friend's number or link.
 - **Sprint, lunge and pickups:** a ring fills as you run. Green, it gives the runner a sprint and the chaser a lunge. Shields, magnets and coffee lie on the road for the runner, whistles for the chaser.
 - **On the street:** yellow arrows lead into a trail of five small bundles on a clear lane. Road works close two lanes out of three, and kick scooters cross from kerb to kerb. In a park the alley can part in two: a faster way with more officers, or a longer one with cash.
 - **In the courtyards:** cash lies before and after some parked cars. The middle lane past them is safe, the money is at the side.
@@ -110,7 +110,7 @@ Visual changes also need captures of the running game: `npm run shots`. Tools, t
 | `game/src/main.ts` | Entry point and game loop wiring |
 | `game/src/simulation.ts` | Deterministic 60 Hz gameplay simulation |
 | `game/src/recordings.ts`, `playback.ts` | Recording capture and opponent replay (the chain) |
-| `game/src/challenge.ts`, `duel.ts`, `card.ts` | Challenge links, duels and the result card |
+| `game/src/challenge.ts`, `challenge-menu.ts`, `duel.ts`, `card.ts` | Challenge links, their screen in the menu, duels and the result card |
 | `game/src/daily.ts` | Daily run and its streak |
 | `game/src/render.ts`, `tier.ts`, `look.ts` | Three.js renderer, quality tiers, look contracts |
 | `game/src/street.ts`, `world.ts`, `scenery.ts`, `routes.ts` | Route generation and scenery |

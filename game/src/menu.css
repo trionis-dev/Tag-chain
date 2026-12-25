@@ -169,7 +169,9 @@
 .play::before {content:""; border:solid transparent; border-width:.29em 0 .29em .44em; border-left-color:currentColor; margin-right:5px}
 .lobby .play:active {transform:translateY(4px) skewX(-6deg)}
 .extras {display:flex; gap:9px; margin-top:6px}
-.lobby .extras button,.lobby #daily {font-size:clamp(11px,3vw,14px); padding:0 4px; letter-spacing:0}
+/* Three ways side by side on a narrow phone: the picture stands above its word. */
+.lobby .extras button,.lobby #daily {flex-direction:column; gap:1px; min-width:0; min-height:46px; font-size:clamp(11px,3vw,13px); padding:3px; border-radius:16px; letter-spacing:0; white-space:nowrap}
+.lobby .extras svg {width:18px; height:18px; flex:none}
 .extras svg {color:var(--gold)}
 #daily[aria-pressed=true] svg {color:inherit}
 .lobby .opts {
@@ -208,7 +210,7 @@
   .cast {height:calc(100% - 164px); bottom:60px}
   .dock {bottom:max(12px,env(safe-area-inset-bottom)); width:94%; left:50%; gap:10px; grid-template-columns:1fr .8fr 1fr; align-items:center}
   .lobby .extras {margin:0; gap:4px}
-  .lobby .extras button,.lobby #daily {font-size:11px}
+  .lobby .extras button,.lobby #daily {font-size:clamp(9.5px,1.45vw,11px)}
   .lobby .roles button {padding:0 4px; font-size:14px}
   .lobby .play {min-height:48px; font-size:24px}
 }
