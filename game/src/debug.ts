@@ -71,6 +71,8 @@ export const debug = {
     geometries: 0,
     section: '',
     tick: 0,
+    /** The player's lane. */
+    lane: 0,
     calls: 0,
     triangles: 0,
     textures: 0,

@@ -15,7 +15,13 @@ class Node {
   onkeydown?: (e: { stopPropagation(): void }) => void
   private found = new Map<string, Node>()
   setAttribute() {}
-  focus() {}
+  focus() {
+    focused = this
+  }
+  /** The sheet's three buttons, in the order the player sees them. */
+  querySelectorAll() {
+    return ['#resume', '#again', '#leave'].map((id) => this.querySelector(id))
+  }
   append(n: Node) {
     n.parent = this
     this.children.push(n)
@@ -28,16 +34,23 @@ class Node {
     return this.found.get(selector)!
   }
 }
+let focused: Node | undefined
 let keys: Set<(e: unknown) => void>
 beforeEach(() => {
   keys = new Set()
-  vi.stubGlobal('document', { createElement: () => new Node() })
+  focused = undefined
+  vi.stubGlobal('document', {
+    createElement: () => new Node(),
+    get activeElement() {
+      return focused
+    },
+  })
   vi.stubGlobal('addEventListener', (_: string, fn: (e: unknown) => void) => keys.add(fn))
   vi.stubGlobal('removeEventListener', (_: string, fn: (e: unknown) => void) => keys.delete(fn))
 })
 afterEach(() => vi.unstubAllGlobals())
-const press = (code: string, repeat = false) => {
-  const e = { code, repeat, preventDefault: vi.fn() }
+const press = (code: string, repeat = false, shiftKey = false) => {
+  const e = { code, repeat, shiftKey, preventDefault: vi.fn() }
   for (const fn of keys) fn(e)
   return e
 }
@@ -82,6 +95,22 @@ it('keeps the keys of the sheet from the controls of the run', async () => {
   const e = { stopPropagation: vi.fn() }
   sheet()!.onkeydown!(e)
   expect(e.stopPropagation).toHaveBeenCalled()
+})
+it('keeps Tab on its three buttons, and leaves it alone without a sheet', async () => {
+  const { button, sheet } = await run()
+  expect(press('Tab').preventDefault).not.toHaveBeenCalled()
+  button.onclick!()
+  const at = () => ['#resume', '#again', '#leave'].findIndex((id) => sheet()!.querySelector(id) === focused)
+  const order = [at()]
+  for (const back of [false, false, false, true]) {
+    expect(press('Tab', false, back).preventDefault).toHaveBeenCalled()
+    order.push(at())
+  }
+  expect(order).toEqual([0, 1, 2, 0, 2])
+  // A tap beside the buttons takes the focus away; Tab starts again at the first.
+  focused = undefined
+  press('Tab', false, true)
+  expect(at()).toBe(0)
 })
 it('starts over or leaves on the word of the player, and takes everything away with the run', async () => {
   const { main, ways, button, sheet, end } = await run()

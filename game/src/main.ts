@@ -447,7 +447,7 @@ function play(
       tick()
       accumulator--
     }
-    if (debug.on) debug.stats.tick = state.tick
+    if (debug.on) Object.assign(debug.stats, { tick: state.tick, lane: state[role].lane })
     screen.sign(items, state[role].z, state.tick, content.themes.get(recording.mapThemeId).built)
     // The cars glide between ticks: the share of the next tick already elapsed (the clock runs ahead of the state).
     const sub = Math.min(1, Math.max(0, accumulator))

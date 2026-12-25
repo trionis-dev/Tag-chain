@@ -98,7 +98,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .ver{opacity:.5;font-size:.75rem;margin:.4rem 0 0}
 #sound{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:calc(max(3vh,env(safe-area-inset-bottom)) + 52px);
 width:48px;height:48px;flex:none;padding:0;border:2px solid #ffffffb0;border-radius:50%;background:#101f42c8;color:#fff;
-box-shadow:0 4px 10px #0006;display:grid;place-items:center;touch-action:manipulation}
+box-shadow:0 4px 10px #0006;display:grid;place-items:center;touch-action:none}
 #sound:active{transform:scale(.92);box-shadow:none}
 #sound svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #sound svg path:first-child{fill:currentColor}

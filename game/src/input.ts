@@ -63,6 +63,25 @@ export class Swipe {
     if (Math.abs(dx) > Math.abs(dy) && (far || quick)) this.send(dx > 0 ? 'R' : 'L')
   }
 }
+/** Buttons that lie where the thumb swipes: pause and sound. */
+const thumbButtons = '#pause,#sound'
+/** Tells a tap on a button from a swipe that started on it: a swipe has once been `config.swipe` away from its start. */
+export class Drags {
+  private x = 0
+  private y = 0
+  /** The last touch was a swipe, not a tap. */
+  swiped = false
+  /** A finger lands. */
+  down(x: number, y: number) {
+    this.x = x
+    this.y = y
+    this.swiped = false
+  }
+  /** The finger is here now. */
+  move(x: number, y: number) {
+    if (Math.max(Math.abs(x - this.x), Math.abs(y - this.y)) >= config.swipe) this.swiped = true
+  }
+}
 /**
  * While a run is bound, a back gesture or button must not leave the page: one extra history entry absorbs it (pushed
  * again on each back). Only one entry ever exists, so nothing piles up run after run.
@@ -89,20 +108,52 @@ export function controls(canvas: HTMLCanvasElement, send: (action: Action) => vo
   )
   if (!(history.state as { tagChainRun?: number } | null)?.tagChainRun) guard()
   window.addEventListener('popstate', guard, options)
-  const swipe = new Swipe(send, dash)
-  canvas.addEventListener(
-    'pointerdown',
+  const buttons = new Drags()
+  // A flick too short for a swipe steers as well, so it is no tap either.
+  const swipe = new Swipe((action) => {
+    buttons.swiped = true
+    send(action)
+  }, dash)
+  // A thumb steers from anywhere, also when it lands on a round button of the run screen.
+  const over = (e: Event) => {
+    const el = e.target as Element | null
+    return el === canvas ? canvas : el?.closest?.(thumbButtons)
+  }
+  const pointer = (type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel', act: (e: PointerEvent, el: Element) => void) =>
+    window.addEventListener(
+      type,
+      (e) => {
+        const el = over(e)
+        if (el) act(e, el)
+      },
+      options,
+    )
+  pointer('pointerdown', (e, el) => {
+    swipe.down(e.pointerId, e.clientX, e.clientY, e.timeStamp)
+    buttons.down(e.clientX, e.clientY)
+    try {
+      el.setPointerCapture(e.pointerId)
+    } catch {}
+  })
+  pointer('pointermove', (e) => {
+    swipe.move(e.pointerId, e.clientX, e.clientY)
+    buttons.move(e.clientX, e.clientY)
+  })
+  pointer('pointerup', (e) => {
+    buttons.move(e.clientX, e.clientY)
+    swipe.up(e.pointerId, e.clientX, e.clientY, e.timeStamp)
+  })
+  pointer('pointercancel', (e) => swipe.up(e.pointerId, e.clientX, e.clientY, e.timeStamp, true))
+  // The click a browser still sends after such a swipe presses nothing. `detail` is 0 for a click from the keyboard.
+  window.addEventListener(
+    'click',
     (e) => {
-      swipe.down(e.pointerId, e.clientX, e.clientY, e.timeStamp)
-      try {
-        canvas.setPointerCapture(e.pointerId)
-      } catch {}
+      if (!e.detail || !buttons.swiped || over(e) === canvas || !over(e)) return
+      e.preventDefault()
+      e.stopPropagation()
     },
-    options,
+    { ...options, capture: true },
   )
-  canvas.addEventListener('pointermove', (e) => swipe.move(e.pointerId, e.clientX, e.clientY), options)
-  canvas.addEventListener('pointerup', (e) => swipe.up(e.pointerId, e.clientX, e.clientY, e.timeStamp), options)
-  canvas.addEventListener('pointercancel', (e) => swipe.up(e.pointerId, e.clientX, e.clientY, e.timeStamp, true), options)
   // Long press: no context menu over the run.
   canvas.addEventListener('contextmenu', (e) => e.preventDefault(), options)
   return () => controller.abort()

@@ -33,9 +33,34 @@ try {
   // Everything the game keeps, except the hints shown and the hour of the next run.
   const saved = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => !/hints|hour/.test(k)).sort()))
   const before = await saved()
+  // A swipe that starts on a round button steers and presses nothing.
+  const lane = () => page.evaluate(() => window.tagChain.stats.lane)
+  for (const [id, to] of [['#pause', 60], ['#sound', -60]]) {
+    const box = await page.locator(id).boundingBox()
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+    const [from, sound] = [await lane(), await page.getAttribute('#sound', 'class')]
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + to / 2, y, { steps: 3 })
+    await page.mouse.move(x + to, y, { steps: 3 })
+    await page.mouse.up()
+    await page.waitForTimeout(300)
+    check(`a swipe from ${id} steers and does not press it`, (await lane()) !== from && !(await page.$('.pause')) && (await page.getAttribute('#sound', 'class')) === sound)
+  }
   await page.click('#pause')
   await page.waitForSelector('.pause')
   await page.waitForTimeout(200)
+  const focus = () => page.evaluate(() => document.activeElement.id || document.activeElement.tagName)
+  const round = []
+  for (const key of ['Tab', 'Tab', 'Tab', 'Shift+Tab']) {
+    await page.keyboard.press(key)
+    round.push(await focus())
+  }
+  check(`Tab stays on the sheet: ${round.join(' ')}`, round.join() === 'again,leave,resume,leave')
+  await page.mouse.click(12, 12)
+  await page.keyboard.press('Tab')
+  check('Tab comes back to the sheet after a tap beside it', (await focus()) === 'resume')
+  check('the sound button is not shown', !(await page.isVisible('#sound')))
   check('the run stands still', (await moves()) === 0)
   if (out) {
     await page.screenshot({ path: join(out, 'pause-portrait.jpg'), type: 'jpeg', quality: 85 })
@@ -49,6 +74,7 @@ try {
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Space')
   check('Space presses the button in focus: resume', !(await page.$('.pause')))
+  check('the focus is back on the run, the sound button too', (await focus()) === 'BODY' && (await page.isVisible('#sound')))
   check('a countdown comes first', await page.waitForSelector('#count', { timeout: 5000 }).then(() => true, () => false))
   await page.waitForFunction(() => !document.querySelector('#count'), null, { timeout: 20000 })
   check('the run goes on', (await moves()) > 0)

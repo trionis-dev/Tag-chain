@@ -73,6 +73,13 @@ export function pausing(lang: Lang, ways: Ways, main: HTMLElement = document.que
     sheet.querySelector<HTMLButtonElement>('#resume')!.focus({ preventScroll: true })
   }
   const key = (e: KeyboardEvent) => {
+    // Tab goes round the sheet's buttons, also after a tap beside them has taken the focus away.
+    if (sheet && e.code === 'Tab') {
+      e.preventDefault()
+      const all = [...sheet.querySelectorAll('button')]
+      const at = all.indexOf(document.activeElement as HTMLButtonElement)
+      return all[at < 0 ? 0 : (at + (e.shiftKey ? -1 : 1) + all.length) % all.length].focus()
+    }
     if ((e.code !== 'Escape' && e.code !== 'KeyP') || e.repeat) return
     e.preventDefault()
     if (sheet) resume()
