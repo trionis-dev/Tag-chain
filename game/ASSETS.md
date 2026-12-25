@@ -2,7 +2,7 @@
 
 Shipped images come from two sources, except the character and people files built from MakeHuman (CC0) and Rocketbox (MIT) data, which have sections of their own below. No font file is shipped.
 
-- **Procedural (P):** `tools/paint/*.js` paints a texture on a canvas in headless Chromium from seeded noise and canvas drawing. Licence: same as this repository (original work).
+- **Procedural (P):** `tools/paint/*.js` paints a texture on a canvas in headless Chromium from seeded noise and canvas drawing. Licence: [`ASSETS-LICENSE.md`](../ASSETS-LICENSE.md) (original work); the code that draws them is GPL-3.0.
 - **Source images (O):** images in `game/assets-src/`, supplied by the project owner, 2026-12-12 (see `game/assets-src/README.md`). They are not CC0 and not photographs of real places or people (exceptions among the reference sheets are marked in `game/assets-src/gameplay-v2/README.md`). "Photo" in file and tier names is only the name of the textured look. The originals are kept in the repository but never shipped: `tools/make-assets.mjs` crops, keys, resizes and composes them into the atlases below. `ref-runner.jpg` and `ref-chaser.jpg` were used as visual references only, not shipped and not sampled.
 - **Build:** `tools/make-assets.mjs` (`npm run assets`) paints and encodes everything with sharp. If a source file in `assets-src/` is missing, the procedural painter for that part takes over.
 - **Format:** each image ships as WebP; an AVIF copy ships beside it when AVIF measured smaller. The browser downloads one of them (AVIF if it can decode it). Sizes below are bytes in `src/skins/assets/`; the build adds hashes to the file names.
@@ -27,7 +27,7 @@ Shipped images come from two sources, except the character and people files buil
 
 ## Lviv day photo theme
 
-Painted by `tools/make-lviv.mjs` (`tools/paint/lviv.js`), downloaded only when that city is chosen; everything else is shared with Kyiv. No photograph of a real place is used; what was looked at is listed in `docs/lviv/README.md`. Licence: procedural parts as this repository, sheet cells as the other source images.
+Painted by `tools/make-lviv.mjs` (`tools/paint/lviv.js`), downloaded only when that city is chosen; everything else is shared with Kyiv. No photograph of a real place is used; what was looked at is listed in `docs/lviv/README.md`. Licence: [`ASSETS-LICENSE.md`](../ASSETS-LICENSE.md).
 
 | File | Pixels | WebP | AVIF | Source | Content |
 |------|--------|------|------|--------|---------|
@@ -75,7 +75,7 @@ To swap one in: replace the painter's output with the photo (same pixel size and
 | faces | 768² | 82,730 | Sheet of nine portraits of invented people, made for this project |
 | cloth | 512² | 39,698 | Sheet of front and rear cloth panels, made for this project |
 
-O denotes source images supplied by the project owner. These assets and the `faces` and `cloth` sheets are not CC0. A rights review of the last two is still open. Their WebPs are the compressed masters. The asset tool preserves both while rebuilding the two street atlases at quality 74. No reference sheet or real photograph is distributed.
+O denotes source images supplied by the project owner. These assets and the `faces` and `cloth` sheets are not CC0. All of them are covered by [`ASSETS-LICENSE.md`](../ASSETS-LICENSE.md). The WebPs of the last two are the compressed masters. The asset tool preserves both while rebuilding the two street atlases at quality 74. No reference sheet or real photograph is distributed.
 
 ## Look-dev slice (`src/visual/`)
 
@@ -142,4 +142,4 @@ Copied unchanged to the site root next to `index.html` (fixed names, so `manifes
 | `apple-touch-icon.png` | 180 | 2,715 | P: `tools/make-icons.mjs` | Opaque full-bleed navy (iOS rounds the corners), motif at 74 % |
 | `favicon-48.png` | 48 | 1,014 | P: `tools/make-icons.mjs` | Browser tab icon, motif at 86 % |
 
-P: procedural, drawn from an SVG written in `tools/make-icons.mjs` and rendered with sharp (`node tools/make-icons.mjs`); no metadata is written. Licence: same as this repository (original work). Together 28,690 bytes.
+P: procedural, drawn from an SVG written in `tools/make-icons.mjs` and rendered with sharp (`node tools/make-icons.mjs`); no metadata is written. Licence: [`ASSETS-LICENSE.md`](../ASSETS-LICENSE.md) (original work); the code that draws them is GPL-3.0. Together 28,690 bytes.

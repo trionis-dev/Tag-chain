@@ -1,0 +1,10 @@
+/* What answers the player during a run (docs/run-feedback): notes flying to the wallet and the lit side of a close call. */
+.note{position:absolute;left:0;top:0;width:34px;height:18px;border-radius:3px;background:linear-gradient(100deg,#58c46b,#a8f0a6 55%,#58c46b);
+border:2px solid #1c6b35;box-shadow:0 0 0 1px #e9ffe2 inset,0 2px 6px #0005;opacity:0;will-change:transform,opacity;pointer-events:none}
+.note::after{content:'';position:absolute;inset:3px 11px;border-radius:50%;background:#1c6b35aa}
+#funds>u{position:absolute;inset:-5px -9px;border-radius:10px;opacity:0;pointer-events:none;background:#7dff8e2e;box-shadow:0 0 16px 3px #7dff8e,0 0 0 2px #7dff8e inset}
+#funds>u.hot{background:#ffdc2f3d;box-shadow:0 0 24px 6px #ffc21f,0 0 0 2px #ffe98a inset}
+#funds>span{transform-origin:left center}
+.brush{position:absolute;top:0;bottom:0;width:34vw;max-width:260px;z-index:-1;opacity:0;pointer-events:none;will-change:opacity,transform}
+.brush.l{left:0;transform-origin:left;background:radial-gradient(ellipse 100% 60% at 0 55%,#fffbe6f2,#ffe98ab8 26%,#ffd84a00 72%)}
+.brush.r{right:0;transform-origin:right;background:radial-gradient(ellipse 100% 60% at 100% 55%,#fffbe6f2,#ffe98ab8 26%,#ffd84a00 72%)}

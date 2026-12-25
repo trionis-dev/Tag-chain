@@ -376,6 +376,8 @@ export function pedestrians(scene: T.Scene, max: boolean, tiles: Pick<ReturnType
     gaze(time, seed, toward, interest, look)
     rig.head.rotation.set(stoop * 0.6 + look.pitch, look.yaw, 0)
     rig.torso.rotation.z += -lean * 0.24 - fall * 0.55
+    // Whoever turns the head far turns the shoulders after it.
+    if (kind !== 'officer') rig.torso.rotation.y += interest * Math.sign(look.yaw) * Math.max(0, Math.abs(look.yaw) - 0.7) * 0.8
     rig.arms[1].shoulder.rotation.x += swing * 1.3 + reach * 0.48
     rig.arms[0].shoulder.rotation.x += reach
     root.updateMatrixWorld(true)
