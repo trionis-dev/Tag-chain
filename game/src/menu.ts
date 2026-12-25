@@ -1,5 +1,5 @@
 import { strings, type Lang } from './strings'
-import { content, home, writeCity } from './content'
+import { content, defaults, home, writeCity } from './content'
 import type { Role } from './types'
 import { current } from './routes'
 import type { Setting } from './tier'
@@ -11,6 +11,7 @@ import { readBest } from './feedback'
 import { button, language, toggleLanguage, type Graphics, type Trouble } from './ui'
 import { menuStage } from './menu-stage'
 import { backdrop } from './menu-state'
+import { worn } from './wear'
 import './menu.css'
 
 function graphicsControl(g: Graphics, lang: Lang) {
@@ -51,14 +52,43 @@ export function openMenu(start: (role: Role, daily: boolean) => void, error: Tro
   main.innerHTML = `<div class="lobby">
     <div class="panorama" aria-hidden="true">${themes.map(t =>
       `<img class="street" data-place="${t.cityId}" src="${art}${backdrop(t.id)}" alt="">`).join('')}</div>
-    <div class="embers"></div><div class="cast" aria-hidden="true">${roles.map(r =>
-      `<img src="${art}${r}.webp" alt="">`).join('')}</div><div class="controls"></div></div>`
+    <div class="ground" aria-hidden="true"></div>
+    <div class="embers"></div><div class="cast">${roles.map(r =>
+      `<span class="figure ${r}" aria-hidden="true"><img class="${r}" src="${art}${r}.webp" alt=""></span>`).join('')}<button class="view-toggle" type="button" aria-pressed="false">3D</button></div><div class="controls"></div></div>`
   const lobby = main.querySelector<HTMLElement>('.lobby')!
   const controls = lobby.querySelector<HTMLElement>('.controls')!
+  const cast = lobby.querySelector<HTMLElement>('.cast')!
   const stage = menuStage(lobby, graphics.tier)
+  // The illustrated cutouts are fixed art, so the worn outfit (or cap) colour shows as an accent glow on each figure.
+  function applyTints() {
+    for (const role of roles) {
+      const loadout = worn(localStorage, role)
+      const usual = content.characters.get(role)
+      const colour = loadout.outfit !== defaults.outfit ? content.cosmetics.get(loadout.outfit).tint ?? usual.jacket
+        : loadout.cap !== defaults.cap ? content.cosmetics.get(loadout.cap).tint ?? usual.hat
+        : usual.jacket
+      const figure = cast.querySelector<HTMLElement>(`.figure.${role}`)
+      figure?.style.setProperty('--accent', '#' + colour.toString(16).padStart(6, '0'))
+    }
+  }
+  const toggle = cast.querySelector<HTMLButtonElement>('.view-toggle')!
+  function toggleView() {
+    const is3d = cast.classList.toggle('view-3d')
+    toggle.textContent = is3d ? '2D' : '3D'
+    toggle.setAttribute('aria-pressed', String(is3d))
+    labelToggle()
+  }
+  function labelToggle() {
+    const s = strings[language()]
+    toggle.setAttribute('aria-label', cast.classList.contains('view-3d') ? s.previewArt : s.preview3d)
+  }
+  toggle.onclick = toggleView
+  for (const figure of cast.querySelectorAll<HTMLElement>('.figure')) figure.onclick = toggleView
+  cast.querySelector('canvas')?.setAttribute('aria-hidden', 'true')
   function draw() {
     const lang = language(), s = strings[lang]
     document.documentElement.lang = lang
+    labelToggle()
     document.title = lang === 'uk' ? s.name : `${s.first}-${s.second}`
     const bests = (['runner', 'chaser'] as const)
       .map((role) => [role === 'runner' ? s.runnerRole : s.chaserRole, readBest(localStorage, role)] as const)
@@ -87,7 +117,10 @@ export function openMenu(start: (role: Role, daily: boolean) => void, error: Tro
       lobby.inert = true
       m.wardrobe(lang, changed => {
         lobby.inert = false
-        if (changed) void stage.refresh()
+        if (changed) {
+          void stage.refresh()
+          applyTints()
+        }
         controls.querySelector<HTMLButtonElement>('#clothes')?.focus({ preventScroll: true })
       })
     }))
@@ -130,6 +163,8 @@ export function openMenu(start: (role: Role, daily: boolean) => void, error: Tro
     })
     function pick(role: Role) {
       selected = role
+      cast.classList.toggle('sel-runner', role === 'runner')
+      cast.classList.toggle('sel-chaser', role === 'chaser')
       for (const r of roles) {
         controls.querySelector(`[data-pick="${r}"]`)!.setAttribute('aria-pressed', String(role === r))
         controls.querySelector<HTMLButtonElement>('#' + r)!.hidden = role !== r
@@ -140,6 +175,7 @@ export function openMenu(start: (role: Role, daily: boolean) => void, error: Tro
       button('#' + r, () => { settings = false; start(r, today); today = false })
     }
     pick(selected)
+    applyTints()
   }
   draw()
   return stage.dispose

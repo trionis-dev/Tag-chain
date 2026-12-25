@@ -7,12 +7,23 @@
 .panorama {
   position:absolute; inset:-10px -12px auto; height:51%;
   transform:translate3d(calc(-1 * var(--dx)),calc(-1 * var(--dy)),0);
-  -webkit-mask-image:linear-gradient(black 80%,transparent);
-  mask-image:linear-gradient(black 80%,transparent);
+  -webkit-mask-image:linear-gradient(black 72%,transparent);
+  mask-image:linear-gradient(black 72%,transparent);
 }
 .street {position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:69% 50%; opacity:0; transition:opacity .65s}
 .street[data-place=lviv] {object-position:95% 50%}
 .street.active {opacity:1}
+.ground {
+  position:absolute; bottom:0; left:-8%; right:-8%; height:42%; pointer-events:none; z-index:0;
+  background:
+    radial-gradient(ellipse 9px 5px at 11px 7px,#9a7a56 55%,#4a3826 72%,transparent 78%) 0 0/44px 24px,
+    radial-gradient(ellipse 9px 5px at 33px 19px,#8d6c49 55%,#4a3826 72%,transparent 78%) 0 0/44px 24px,
+    radial-gradient(ellipse 90% 50% at 50% 15%,#c9a97a00,#6e553d 45%,#3f3024 100%),
+    linear-gradient(#7a5f44,#3a2c20);
+  mask-image:linear-gradient(to bottom,transparent 0%,black 22%,black 100%);
+  transform:perspective(280px) rotateX(7deg);
+  transform-origin:center bottom;
+}
 .lobby::before,.lobby::after {
   content:""; position:absolute; inset:0; pointer-events:none;
 }
@@ -33,15 +44,49 @@
 @keyframes float-up {to {background-position:143px -127px,0 -226px}}
 .cast {
   position:absolute; bottom:calc(max(18px,env(safe-area-inset-bottom)) + 114px + clamp(54px,8vh,80px)); left:0; width:100%; height:calc(59% - 170px); container-type:size; display:flex; justify-content:center;
-  transform:translate3d(var(--dx),var(--dy),0);
+  transform:translate3d(var(--dx),var(--dy),0); z-index:1;
 }
 .cast::before {
   content:""; position:absolute; bottom:0; width:min(100%, 112cqh); height:18%;
   background:radial-gradient(ellipse 25% 35% at 28% 65%,#0a0818b5,transparent),
     radial-gradient(ellipse 23% 32% at 71% 53%,#0a0818b5,transparent);
 }
-.cast img {object-fit:contain; width:48%; height:100%}
-.cast canvas {position:absolute; width:100%; height:100%; filter:drop-shadow(0 3px 2px #100e1bb3)}
+.cast .figure {
+  position:relative; display:block; width:48%; height:100%; cursor:pointer; pointer-events:auto;
+  animation:breathe 5.2s ease-in-out infinite; transform-origin:bottom center;
+  transition:transform .22s;
+}
+.cast .figure img {
+  display:block; object-fit:contain; object-position:bottom center; width:100%; height:100%;
+  filter:drop-shadow(0 6px 8px #100e1b88) drop-shadow(0 0 5px var(--accent,#ffda35));
+  transition:filter .22s;
+}
+/* Wardrobe accent: a pool of the worn colour on the cobbles under each figure (img::after never renders). */
+.cast .figure::after {
+  content:""; position:absolute; bottom:-2%; left:50%; width:64%; height:9%; border-radius:50%;
+  background:radial-gradient(ellipse,var(--accent,#ffda35) 0%,transparent 70%);
+  transform:translateX(-50%); opacity:.8; pointer-events:none; z-index:-1;
+  transition:opacity .22s;
+}
+.cast.sel-runner .figure.runner,
+.cast.sel-chaser .figure.chaser {transform:scale(1.055)}
+.cast.sel-runner .figure.runner img,
+.cast.sel-chaser .figure.chaser img {
+  filter:brightness(1.1) drop-shadow(0 0 12px var(--accent,#ffda35)) drop-shadow(0 6px 8px #100e1b88);
+}
+.cast.sel-runner .figure.runner::after,
+.cast.sel-chaser .figure.chaser::after {opacity:1}
+.cast canvas {position:absolute; width:100%; height:100%; filter:drop-shadow(0 3px 2px #100e1bb3); display:none !important}
+.cast.view-3d .figure {display:none}
+.cast.view-3d canvas {display:block !important}
+.view-toggle {
+  position:absolute; top:6px; right:6px; z-index:3;
+  min-height:32px; padding:0 11px; font-size:12px; letter-spacing:.04em;
+}
+@keyframes breathe {
+  0%,100% {transform:scale(1)}
+  50% {transform:scale(1.028) translateY(-1.5px)}
+}
 .controls {position:absolute; inset:0; z-index:1}
 .lobby .bar {
   position:absolute; top:max(14px,env(safe-area-inset-top)); left:max(var(--pad),env(safe-area-inset-left));
@@ -65,6 +110,8 @@
 .lobby #city {margin-right:auto; min-width:0}
 .lobby #city button,.lobby .roles button {min-height:40px; padding:0 clamp(10px,4vw,24px); background:transparent; border:none; box-shadow:none}
 .lobby #city button[aria-pressed=true],.lobby #daily[aria-pressed=true] {background:var(--gold); color:var(--ink)}
+.lobby .roles {width:min(86%,380px); margin:0 auto}
+.lobby .roles button {flex:1 1 0}
 .lobby .roles button {font:bold italic 17px Arial,sans-serif}
 .lobby .roles button[aria-pressed=true] {color:var(--ink); background:#fff5da}
 .lobby h1 {
@@ -117,6 +164,7 @@
   .dock {width:min(39%,450px); left:22%; bottom:20px}
   .lobby::before {mask-image:linear-gradient(transparent 62%,black 95%)}
   .lobby::after {background:linear-gradient(90deg,#100b1f55,transparent 50%),linear-gradient(transparent 70%,#100c20aa)}
+  .ground {height:36%}
 }
 @media (min-aspect-ratio: 9/5) {
   .street,.street[data-place=lviv] {object-position:50% 80%}
@@ -140,4 +188,6 @@
 @media (prefers-reduced-motion:reduce) {
   .embers {animation:none}
   .street,.lobby button {transition:none}
+  .cast .figure {animation:none}
+  .ground {transform:none}
 }

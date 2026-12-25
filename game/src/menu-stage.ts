@@ -26,6 +26,7 @@ export function menuStage(lobby: HTMLElement, tier: Tier) {
   const box = lobby.querySelector<HTMLElement>('.cast')!
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true })
   renderer.setPixelRatio(Math.min(2, devicePixelRatio))
+  renderer.domElement.setAttribute('aria-hidden', 'true')
   box.append(renderer.domElement)
   if (probe.on) probe.renderer = renderer
   const scene = new T.Scene()
@@ -77,7 +78,6 @@ export function menuStage(lobby: HTMLElement, tier: Tier) {
     }
     draw()
     if (box.querySelector('img')) {
-      box.querySelectorAll('img').forEach(img => img.remove())
       const total = Math.round(performance.now() - begin)
       const report = { kind: 'menu', tier: next.length ? tier : 'lite', ms: { heroes: total }, total, timedOut: false, skipped: [] }
       if (debug.on) {
