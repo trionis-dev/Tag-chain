@@ -147,6 +147,15 @@ it('draws the smooth trams of the photo tiers part by part as long as the plain 
   t.dispose()
 })
 
+it('keeps the plain trams of lite small enough for a pavement with both of them', () => {
+  const t = trams(lviv.view(new Route(4, 'city-14')), () => true, 'lite')
+  const size = (t.mesh.children as T.InstancedMesh[]).map((m) => m.geometry.index!.count / 3)
+  // New tram: front, second (used twice), middle and back part. Old tram: its two halves.
+  expect(size[0] + 2 * size[1] + size[2] + size[3]).toBeLessThan(950)
+  expect(size[4] + size[5]).toBeLessThan(600)
+  t.dispose()
+})
+
 it('draws the trams in few triangles, and none on a street without rails', () => {
   const r = lviv.view(new Route(4, 'city-14')),
     t = trams(r, (i) => !!streetOf(i).tram),
