@@ -65,12 +65,14 @@ export function menuStage(lobby: HTMLElement, tier: Tier) {
       return
     }
     clear()
+    // Lite has taller, wider proportions including its cap. Fit the full stride in the same frame.
+    const scale = next.length ? 1 : 0.74
     cast = next.length ? next : [simple(scene, designs.runner), simple(scene, designs.chaser)]
     for (const [i, figure] of cast.entries()) {
       const side = i ? 1 : -1
       figure.root.position.set(side * 0.46, i ? 0.03 : 0, i ? 0 : 0.5)
       figure.root.rotation.y = Math.PI - side * 0.32
-      figure.root.scale.setScalar(i ? 0.93 : 1)
+      figure.root.scale.setScalar(scale * (i ? 0.93 : 1))
       scene.add(figure.root)
     }
     draw()
