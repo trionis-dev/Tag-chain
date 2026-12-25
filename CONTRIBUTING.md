@@ -8,7 +8,7 @@ Bug reports, playtest notes, code, tests, translations, art and sound are all we
 
 - The code is open source under the **GNU General Public License v3.0** ([`LICENSE`](LICENSE)): anyone may read, run, modify and share it, and any distributed fork or derivative must stay open under GPL-3.0.
 - The look and sound of the game are covered separately by [`ASSETS-LICENSE.md`](ASSETS-LICENSE.md).
-- **Contributor License Agreement:** before a pull request can be merged, its author accepts the short [`CLA.md`](CLA.md) by ticking a box in the pull request description. You keep the copyright in your work and can use it elsewhere. You allow the project owner to use your contribution in the project and to license it under other terms too, not only under the licences above.
+- **Contributor License Agreement:** before a pull request can be merged, every author of it accepts [`CLA.md`](CLA.md) by posting the comment given there. You keep the copyright in your work and can use it elsewhere. Code you contribute is open to everyone under GPL-3.0. You also allow the project owner to use your contribution in any way and to license it under any other terms, including commercial and closed-source ones. This permission is permanent and free of charge. If you are under 18, a parent or guardian must accept too.
 - Submit only work you have the rights to. Name every third-party source and its licence in the pull request; shipped assets are also listed in [`game/ASSETS.md`](game/ASSETS.md).
 - Contributing does not make you an owner or a partner, and does not by itself create any payment. Any other arrangement is agreed in writing, starting from a GitHub issue.
 
@@ -37,7 +37,7 @@ Open the local URL Vite prints. [`game/README.md`](game/README.md) describes the
 2. Keep the change small and focused, one idea per pull request. Follow the [engineering rules](AGENTS.md), and [`game/AGENTS.md`](game/AGENTS.md) for rendering and performance.
 3. Run `npm run verify` in `game/`. It covers the type check, build, tests, wording, privacy, image hygiene and static budgets.
 4. If the change affects what the player sees, add captures made with `npm run shots`. If it affects rendering cost, run `npm run check:budget` too. Both need Playwright with Chromium.
-5. Open a **draft pull request** against `main` and fill in the template: what changed, results, and anything you could not check. Tick the [CLA](CLA.md) box if you accept the agreement.
+5. Open a **draft pull request** against `main` and fill in the template: what changed, results, and anything you could not check. If you accept the [CLA](CLA.md), post its acceptance comment.
 6. Mark it ready when CI is green.
 
 The maintainer reviews with the [review checklist](docs/review-checklist.md) and decides what is merged. A pull request may be accepted, sent back with changes, or declined.

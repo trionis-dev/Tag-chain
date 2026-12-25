@@ -26,7 +26,7 @@ Frame times from headless software rendering can show a regression, but they do 
 - **Compatibility:** released route sets are unchanged, older recordings and challenge links still replay, and registry ids are kept.
 - **Text:** both languages updated, project terminology used.
 - **Assets:** source and licence in `game/ASSETS.md`, WebP or AVIF, no metadata, no real brands or insignia.
-- **Agreement:** an outside contributor has ticked the [CLA](../CLA.md) box in the pull request description.
+- **Agreement:** before merging or copying any outside contribution, however small, every author has posted the [CLA](../CLA.md) acceptance comment from their own account, naming the current version. A maintainer never accepts for a contributor. Keep a dated copy of the comment.
 - **Privacy:** no personal data in files, images or commits.
 
 ## Play it
