@@ -86,7 +86,7 @@ Quality goes down when 40 percent of frames take over 20 ms for three seconds, w
 | `src/render.ts`, `scenery.ts`, `crowd.ts` | Renderer, street geometry, people and vehicles |
 | `src/visual/`, `src/skins/`, `src/cities/` | Light, models, looks, textures and city streets |
 | `src/tier.ts`, `photo.ts`, `look.ts` | Quality tiers and texture loading |
-| `src/ui.ts`, `strings.ts`, `input.ts` | HUD, menus, both languages and controls |
+| `src/ui.ts`, `strings.ts`, `lang.ts`, `input.ts` | HUD, menus, both languages (the chosen one is kept) and controls |
 | `src/audio/` | Music and sound effects |
 | `src/offline.ts`, `src/sw/` | Offline cache |
 

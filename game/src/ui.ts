@@ -1,9 +1,11 @@
+import './shelf'
+import { readLang, writeLang } from './lang'
 import { strings, type Lang } from './strings'
 import type { Tier } from './look'
 import type { Setting, Quality } from './tier'
 import type { Style } from './visual/style'
 const main = document.querySelector('main')!
-let lang: Lang = navigator.language.startsWith('uk') ? 'uk' : 'en'
+let lang: Lang = readLang(globalThis.localStorage, navigator.language)
 /** The language in use, for the lazy screens. */
 export const language = () => lang
 /** Set what a tap on a button of the current screen does. */
@@ -27,9 +29,10 @@ export interface Graphics {
   style: Style
   restyle: (style: Style) => void
 }
-/** Switch the shared language for this session. */
+/** Switch the shared language and remember it. */
 export function toggleLanguage() {
   lang = lang === 'uk' ? 'en' : 'uk'
+  writeLang(globalThis.localStorage, lang)
 }
 /** Show download progress (0..1) under the title, or hide it with null. */
 export function progress(fraction: number | null) {

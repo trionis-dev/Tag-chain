@@ -1,3 +1,4 @@
+import './shelf'
 import './style.css'
 import { challengeUrl, readChallenge, type Challenge } from './challenge'
 import type { Duel, Track } from './duel'
