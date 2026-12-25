@@ -2,7 +2,7 @@
 
 **English** | [Українська](README.uk.md)
 
-**A 3D chase game in the browser, on the streets of Kyiv and Lviv** (Ukrainian: «Доганялки / У квача»).
+**A 3D chase game in the browser, on the streets of Kyiv and Lviv** (Ukrainian: «У квача»).
 Run away or chase, then send your run to a friend as a link: they race your **recording** on the same street.
 
 [![CI](https://github.com/trionis-dev/Tag-chain/actions/workflows/ci.yml/badge.svg)](https://github.com/trionis-dev/Tag-chain/actions/workflows/ci.yml)
