@@ -1,3 +1,4 @@
+import type { Role } from './types'
 /**
  * Daily run: one seed per LOCAL calendar day, the same for every player that day, and a local streak. The date
  * is read here and in main only, never in the simulation; the run itself is a run on `dailySet` (routes.ts) with that seed.
@@ -69,4 +70,42 @@ export function markDaily(storage: Store | undefined, day: string): Streak {
     storage?.setItem(dailyKey, JSON.stringify(s))
   } catch {}
   return s
+}
+
+/** localStorage key of the day's own results (local only, never sent). */
+export const dayKey = 'tag-chain.daily-best.v1'
+/** What the player has made of one day's street: runs finished, and the best of each role in whole metres (0: none yet). */
+export interface DayBest {
+  day: string
+  tries: number
+  /** The farthest run. */
+  runner: number
+  /** The quickest catch: the fewest metres. */
+  chaser: number
+}
+/** The results of `day`; those of another day, corrupt or unreadable storage read as none. */
+export function readDay(storage: Pick<Storage, 'getItem'> | undefined, day: string): DayBest {
+  const fresh = { day, tries: 0, runner: 0, chaser: 0 }
+  try {
+    const s = JSON.parse(storage?.getItem(dayKey) ?? 'null') as Partial<DayBest> | null
+    return s && s.day === day ? { day, tries: count(s.tries), runner: count(s.runner), chaser: count(s.chaser) } : fresh
+  } catch {
+    return fresh
+  }
+}
+/**
+ * Note a finished daily run. A runner goes for distance; a chaser for a catch in fewer metres, as in a duel, so a runner
+ * who got away leaves the chaser's best alone. `before`: the day's best of the role until this run; `beaten`: this run is
+ * the best now (the first one of the day too).
+ */
+export function recordDay(storage: Store | undefined, day: string, role: Role, winner: Role, metres: number) {
+  const s = readDay(storage, day),
+    m = Math.max(0, Math.floor(metres)),
+    before = s[role]
+  const beaten = m > 0 && (role === 'runner' ? m > before : winner === 'chaser' && (!before || m < before))
+  const after: DayBest = { ...s, tries: s.tries + 1, ...(beaten ? { [role]: m } : {}) }
+  try {
+    storage?.setItem(dayKey, JSON.stringify(after))
+  } catch {}
+  return { before, best: after[role], beaten, tries: after.tries }
 }

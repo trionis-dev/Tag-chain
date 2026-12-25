@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { dailyKey, dayOf, markDaily, nextStreak, readDaily, seedOf, shownStreak } from '../src/daily'
+import { dailyKey, dayKey, dayOf, markDaily, nextStreak, readDaily, readDay, recordDay, seedOf, shownStreak } from '../src/daily'
 import { create, dailyOpponent, validate, LocalRecordingStore } from '../src/recordings'
 import { encode } from '../src/wire'
 import { playback } from '../src/playback'
@@ -108,4 +108,32 @@ it('daily strings exist in both languages', () => {
   for (const lang of ['uk', 'en'] as const)
     for (const k of ['daily', 'dailyPick', 'dailyStreak'] as const) expect(strings[lang][k].length).toBeGreaterThan(0)
   expect(Object.keys(strings.en).sort()).toEqual(Object.keys(strings.uk).sort())
+})
+
+it('best of the day: the farthest run, the quickest catch, every try counted, a new day starts clean', () => {
+  const data = new Map<string, string>()
+  const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) }
+  const day = '2026-12-31'
+  expect(recordDay(storage, day, 'runner', 'chaser', 812.9)).toEqual({ before: 0, best: 812, beaten: true, tries: 1 })
+  expect(recordDay(storage, day, 'runner', 'chaser', 812.2)).toEqual({ before: 812, best: 812, beaten: false, tries: 2 })
+  expect(recordDay(storage, day, 'runner', 'chaser', 900)).toEqual({ before: 812, best: 900, beaten: true, tries: 3 })
+  // A chaser is better with fewer metres, and only with a catch.
+  expect(recordDay(storage, day, 'chaser', 'runner', 9000)).toMatchObject({ best: 0, beaten: false })
+  expect(recordDay(storage, day, 'chaser', 'chaser', 1500)).toMatchObject({ before: 0, best: 1500, beaten: true })
+  expect(recordDay(storage, day, 'chaser', 'chaser', 1600)).toMatchObject({ best: 1500, beaten: false })
+  expect(recordDay(storage, day, 'chaser', 'runner', 100)).toMatchObject({ best: 1500, beaten: false })
+  expect(recordDay(storage, day, 'chaser', 'chaser', 1400)).toMatchObject({ before: 1500, best: 1400, beaten: true })
+  expect(readDay(storage, day)).toEqual({ day, tries: 8, runner: 900, chaser: 1400 })
+  expect(readDay(storage, '2027-01-01')).toEqual({ day: '2027-01-01', tries: 0, runner: 0, chaser: 0 })
+  expect(recordDay(storage, '2027-01-01', 'runner', 'chaser', 10)).toEqual({ before: 0, best: 10, beaten: true, tries: 1 })
+})
+it('best of the day: corrupt data and throwing storage read as a first try', () => {
+  const data = new Map<string, string>()
+  const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) }
+  for (const bad of ['{', '7', 'null', '[]', '{"day":"2026-12-31","tries":-1,"runner":"x","chaser":1.5}']) {
+    data.set(dayKey, bad)
+    expect(readDay(storage, '2026-12-31')).toEqual({ day: '2026-12-31', tries: 0, runner: 0, chaser: 0 })
+  }
+  const broken = { getItem: () => { throw new Error('no') }, setItem: () => { throw new Error('no') } }
+  expect(recordDay(broken, '2026-12-31', 'runner', 'chaser', 5)).toMatchObject({ beaten: true, tries: 1 })
 })
