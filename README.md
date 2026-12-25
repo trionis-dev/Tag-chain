@@ -28,6 +28,7 @@ Captured from the game at phone size, Max quality.
 |---|---|---|
 | Change lane | swipe sideways | Left / Right or A / D |
 | Sprint or lunge (when the ring is green; a lunge also needs the runner right ahead) | swipe up | Up, W or Space |
+| Pause | the button at the lower left | Escape or P |
 
 ## What's in the Game
 
