@@ -255,15 +255,6 @@ if (!process.argv.includes('--static-only')) {
         if (/\/assets\/[^/]+\.(webp|avif|ktx2)$/.test(path)) requested.add(imageName(path).replace(/\.ktx2$/, ''))
       })
       await page.goto(server.resolvedUrls.local[0] + '?tier=' + tier + '&debug')
-      await page.waitForFunction((t) => window.tagChain?.stats.tier === t, tier, { timeout: 60000 })
-      console.log(
-        tier,
-        await page.evaluate(() => {
-          const gl = document.querySelector('canvas').getContext('webgl2')
-          const info = gl.getExtension('WEBGL_debug_renderer_info')
-          return gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)
-        }),
-      )
       const heap = async () => {
         await cdp.send('HeapProfiler.collectGarbage')
         const m = await cdp.send('Runtime.getHeapUsage')
@@ -285,9 +276,22 @@ if (!process.argv.includes('--static-only')) {
         for (let k = 0; k < 3; k++) low = Math.min(low, await heap())
         return low
       }
-      await page.evaluate(() => document.querySelector('#chaser').click())
-      await page.waitForSelector('aside')
-      await page.waitForFunction(() => window.tagChain.endurance !== null)
+      // The menu is illustrated and opens no WebGL context: the tier, the renderer and the canvas exist only in a run.
+      // Play as the chaser through the menu's own controls: its start button shows once the role is picked.
+      await page.click('[data-pick=chaser]', { timeout: 60000 })
+      await page.click('#chaser')
+      await page.waitForSelector('aside', { timeout: 120000 })
+      await page.waitForFunction((t) => window.tagChain.endurance !== null && window.tagChain.stats.tier === t, tier, { timeout: 120000 })
+      // The detailed heroes and cars may join after the start: measure the full scene, never the one without them.
+      if (tier !== 'lite') await page.waitForFunction(() => window.tagChain.stats.heroes && window.tagChain.stats.traffic, null, { timeout: 180000 })
+      console.log(
+        tier,
+        await page.evaluate(() => {
+          const gl = document.querySelector('canvas').getContext('webgl2')
+          const info = gl.getExtension('WEBGL_debug_renderer_info')
+          return gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)
+        }),
+      )
       const frames = await page.evaluate(async () => {
         const s = window.tagChain.stats
         for (let i = 0; i < 20; i++) await new Promise(requestAnimationFrame)
