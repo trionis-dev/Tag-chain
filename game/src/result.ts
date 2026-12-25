@@ -9,7 +9,7 @@ import type { Role } from './types'
 import { clock, readBest, recordBest } from './feedback'
 import { collect, nextGoal, openGoal, reached, steps } from './goals'
 import { goalStrings, task } from './goal-strings'
-import { readDaily } from './daily'
+import { readDaily, recordDay } from './daily'
 import { verdict, type Goal } from './challenge'
 import type { CardFacts } from './card'
 import { run } from './hud'
@@ -39,6 +39,8 @@ export function result(
   goal?: Goal,
   /** The same street and opponent once more. Omit where Retry already is that. */
   same?: () => void,
+  /** The day of a daily run: its street has a best of its own. */
+  day?: string,
 ) {
   const lang = language()
   const s = duelWords(lang)
@@ -65,11 +67,19 @@ export function result(
   const won = saved === false ? [] : collect(localStorage, { role, winner, metres, minutes: ticks / c.hz / 60, bribes: run.bribes, near: run.near, streak: readDaily(localStorage).streak, beat: duel?.outcome === 'win' }, had)
   // Personal best per role: only a saved run counts (a debug stage start or a failed save is not a record).
   const best = saved ? recordBest(localStorage, role, metres) : { best: readBest(localStorage, role), beaten: false }
-  const mark = best.beaten
-    ? `<mark class="best">${s.newBest}!</mark>`
-    : best.best
-      ? `<span class="best">${s.best} ${best.best} ${s.m}</span>`
-      : ''
+  // The daily street can be run all day: its own best and the number of the try stand in for the all-time ones.
+  const today = day && saved ? recordDay(localStorage, day, role, winner, metres) : undefined
+  const badge = (text: string) => `<mark class="best">${text}!</mark>`,
+    line = (text: string) => `<span class="best">${text}</span>`
+  const mark = best.beaten && !(today && role === 'chaser')
+    ? badge(s.newBest)
+    : today?.beaten
+      ? badge(s.dayNew)
+      : today
+        ? today.best ? line(s.dayBest.replace('{n}', String(today.best))) : ''
+        : best.best
+          ? line(`${s.best} ${best.best} ${s.m}`)
+          : ''
   // One thing to go for next (a duel already names its own).
   const next = nextGoal(metres, best.best, best.beaten, role === 'runner' && winner === 'chaser' ? price - wallet : 0)
   const open = openGoal(role, had)
@@ -77,7 +87,14 @@ export function result(
     ? `<p class="next won">${w.won.replace('{n}', won.map((g) => w.pieces[g.prize]).join(', '))}</p>`
     : duel
       ? ''
-      : `<p class="next">${open && next.kind !== 'cash' ? `${task(lang, open)}: ${w.pieces[open.prize]}` : s.goals[next.kind].replace('{n}', next.kind === 'cash' ? s.currency + next.n : `${next.n} ${s.m}`)}</p>`
+      : today
+        ? `<p class="next">${dayGoal(today)}</p>`
+        : `<p class="next">${open && next.kind !== 'cash' ? `${task(lang, open)}: ${w.pieces[open.prize]}` : s.goals[next.kind].replace('{n}', next.kind === 'cash' ? s.currency + next.n : `${next.n} ${s.m}`)}</p>`
+  function dayGoal(t: NonNullable<typeof today>) {
+    if (t.beaten) return s.dayAgain
+    if (!t.best) return s.dayCatch
+    return (role === 'runner' ? s.dayRunner : s.dayChaser).replace('{n}', String(role === 'runner' ? t.best - Math.floor(metres) : t.best))
+  }
   // How far into the night a caught runner got, with the steps that open clothes. A duel has a target of its own.
   const end30 = c.maxMinutes * 60 * c.hz
   const way = role === 'runner' && !free && !duel
@@ -85,7 +102,7 @@ export function result(
     : ''
   // A counter that stayed at zero says nothing: left out.
   const cell = (value: string | number, label: string) => (value ? `<div><b>${value}</b>${label}</div>` : '')
-  main.innerHTML = `<article><strong>${duel ? s.duel + s.dot + goal!.metres + ' ' + s.m : s.chain + ' ' + depth}</strong>
+  main.innerHTML = `<article><strong>${duel ? s.duel + s.dot + goal!.metres + ' ' + s.m : today ? s.daily + s.dot + s.dayTry.replace('{n}', String(today.tries)) : s.chain + ' ' + depth}</strong>
     <h2>${end.title}</h2><p${duel ? ` class="verdict ${duel.outcome}"` : ''}>${end.line}</p>
     <b class="metres">${Math.floor(metres)} ${s.m}</b>${mark}${target}${way}
     <div class="stats">${cell(clock(ticks, c.hz), s.time)}${role === 'runner' ? cell(wallet && s.currency + wallet, s.wallet) : cell(taken && s.currency + taken, s.taken)}${cell(run.bribes, role === 'runner' ? s.bribesPaid : s.bribesTaken)}${cell(run.near, s.nearMisses)}</div>

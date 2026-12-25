@@ -18,6 +18,7 @@ The notes below record why something was built and what was measured at the time
 | Start of a run, courtyard cash | [first seconds](first-seconds/README.md) |
 | Speed on stairs and escalators | [steady stairs](steady-stairs/README.md) |
 | New streets, daily run | [fresh streets](fresh-streets/README.md) |
+| Best of the day in the daily run | [daily best](daily-best/README.md) |
 | Difficulty over 30 minutes | [decision](phase2/decision.md) |
 | Cross traffic, people in the chaser's way | [decision](rules6/decision.md) |
 | Metro | [decision](metro/decision.md) |

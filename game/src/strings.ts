@@ -148,6 +148,9 @@ export const strings = {
     daily: 'Забіг дня',
     dailyPick: 'Забіг дня: обери роль',
     dailyStreak: 'серія {n}',
+    // Above the roles once the daily run is chosen.
+    dailyAbout: 'Одна вулиця для всіх до півночі',
+    dailyBest: 'Рекорд дня: {n} м',
     // The menu's challenge screen. {n} is the number of the street (the seed).
     dare: {
       name: 'Виклик',
@@ -314,6 +317,8 @@ export const strings = {
     daily: 'Daily run',
     dailyPick: 'Daily run: pick a role',
     dailyStreak: 'streak {n}',
+    dailyAbout: 'One street for everyone until midnight',
+    dailyBest: 'Best of the day: {n} m',
     dare: {
       name: 'Challenge',
       close: 'Close',

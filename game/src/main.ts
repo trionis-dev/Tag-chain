@@ -7,7 +7,7 @@ import { Route, current, length, tempoAt } from './routes'
 import { initial, step } from './simulation'
 import { autopilot, steer } from './bot'
 import { create, load, reader, opponent as follow, dailyOpponent, scriptedWallet, LocalRecordingStore, type RecordingStore } from './recordings'
-import { dailyOn, dailyWallet, markDaily, readDaily, seedOf, shownStreak, today } from './daily'
+import { dailyOn, dailyWallet, markDaily, readDaily, readDay, seedOf, shownStreak, today } from './daily'
 import { runScenery } from './scenery'
 import { render } from './render'
 import { admit, controls, dashRules } from './input'
@@ -189,7 +189,7 @@ async function title(error: ui.Trouble | null = null) {
   let dispose: () => void
   try {
     const { openMenu } = await import('./menu')
-    dispose = openMenu(start, enter, error, graphics(), dailyOn ? shownStreak(readDaily(localStorage), today()) : undefined)
+    dispose = openMenu(start, enter, error, graphics(), dailyOn ? { ...shownStreak(readDaily(localStorage), today()), day: readDay(localStorage, today()) } : undefined)
   } catch (problem) {
     console.error(problem)
     return ui.broken()
@@ -458,6 +458,7 @@ function play(
           duel?.goal,
           // A plain run goes on to a new street; this one again only on request.
           day || challengeSeed !== undefined || test ? undefined : () => start(role, false, undefined, undefined, opponent),
+          test ? undefined : day,
         )
       })
     }
