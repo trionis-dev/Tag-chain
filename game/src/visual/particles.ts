@@ -3,6 +3,7 @@ import type { Tier } from '../look'
 import { config } from '../config'
 import { day } from './daytime'
 import { stepLength } from './chasecam'
+import { marked, spread, steam, warmth, wave } from './brew'
 /**
  * Small render-side particles in one instanced draw: dust on a hit, under the feet and where a body lands, sparks and a
  * flash on a tag, a glow behind every bundle in sight, a short trail while an actor dashes, a burst when a wallet grows, a
@@ -10,7 +11,7 @@ import { stepLength } from './chasecam'
  * the simulation; variation comes from a hash of the tick and index (no random numbers), so captures repeat.
  * Camera-facing quads with a soft falloff: no texture, no depth writes.
  */
-export type Kind = 'dust' | 'spark' | 'trail' | 'cash' | 'step' | 'slam' | 'flash' | 'notes' | 'shard'
+export type Kind = 'dust' | 'spark' | 'trail' | 'cash' | 'step' | 'slam' | 'flash' | 'notes' | 'shard' | 'steam'
 /** Per kind: count, r, g, b, alpha, life, life spread, start size, end size, speed, lift, gravity, drag. */
 const kinds: Record<Kind, number[]> = {
   dust: [6, 0.97, 0.9, 0.78, 0.7, 0.5, 0.2, 0.2, 0.95, 2.3, 1.35, -2.9, 3.4],
@@ -22,12 +23,16 @@ const kinds: Record<Kind, number[]> = {
   flash: [1, 1, 0.93, 0.6, 0.9, 0.3, 0, 0.3, 2.3, 0, 0, 0, 1],
   notes: [10, 0.55, 1, 0.55, 1, 0.7, 0.25, 0.26, 0.12, 2.9, 3.6, -7.5, 1.6],
   shard: [14, 0.5, 0.84, 1, 1, 0.62, 0.25, 0.42, 0.16, 3.4, 2.2, -8, 1.5],
+  steam: [1, 1, 0.98, 0.94, 0.62, 0.7, 0.3, 0.24, 0.95, 0.35, 1.9, 0.4, 1.2],
 }
-const code = { dust: 1, spark: 2, trail: 3, cash: 4, edge: 5, step: 6, slam: 7, flash: 8, notes: 9, shard: 11 }
+const code = { dust: 1, spark: 2, trail: 3, cash: 4, edge: 5, step: 6, slam: 7, flash: 8, notes: 9, shard: 11, steam: 15 }
 /** Shape of a bundle's glow in the shader: drawn from the bundles themselves, it takes no slot of the pool. */
 const glowShape = 10
 /** Shape of the shield's bubble: one quad around the runner, drawn from the state, no slot of the pool. */
 const bubbleShape = 12
+/** Shapes of the whistle: the light behind a runner it points out, and its wave over the road. Drawn from the state too. */
+const markShape = 13,
+  waveShape = 14
 /** The bubble's width in metres, the height of its middle, and the ticks before its end in which it flickers. */
 const bubble = { size: 2.35, y: 1, ending: 120 }
 /** Farthest bundle with a glow (metres); it fades in over the last third. */
@@ -37,7 +42,7 @@ const earth = [1.25, 0.98, 0.84, 0.62] as const
 const asphalt = [1, 0.97, 0.93, 0.86] as const
 const hall = [0.5, 0.8, 0.8, 0.82] as const
 const soils: Record<string, readonly number[]> = { courtyard: earth, park: earth, fork: earth, street: asphalt, bridge: asphalt, lane: asphalt, pavement: asphalt, crossing: asphalt, turn: asphalt }
-const profiles = [kinds.dust, kinds.spark, kinds.trail, kinds.cash, kinds.trail, kinds.step, kinds.slam, kinds.flash, kinds.notes, kinds.notes, kinds.shard]
+const profiles = [kinds.dust, kinds.spark, kinds.trail, kinds.cash, kinds.trail, kinds.step, kinds.slam, kinds.flash, kinds.notes, kinds.notes, kinds.shard, kinds.shard, kinds.shard, kinds.shard, kinds.steam]
 /** Fewer in a burst on medium, whose pool is smaller. */
 const medium: Partial<Record<Kind, number>> = { spark: 6, step: 1, slam: 6, notes: 6, shard: 9 }
 /** Pool size by tier: lite has no particles. */
@@ -52,7 +57,7 @@ export function hash(n: number) {
   n = Math.imul(n ^ (n >>> 16), 0x45d9f3b)
   return ((n ^ (n >>> 16)) >>> 0) / 4294967296
 }
-type Who = { hit: number; wallet: number; dashT?: number; z?: number; lean?: number; knock?: number; shieldUntil?: number; absorbed?: number }
+type Who = { hit: number; wallet: number; dashT?: number; z?: number; lean?: number; knock?: number; shieldUntil?: number; absorbed?: number; perk?: number }
 /** The part of the simulation state the particles read (the optional `dashT` arrives with the dash step). */
 export type Seen = { tick: number; result: string | null; runner: Who; chaser: Who }
 export type Particles = ReturnType<typeof particles>
@@ -94,8 +99,11 @@ void main(){
   }else if(shape==2.0){
     // The result captures the first contact frame. Start outside the overlapping bodies.
     c.xy+=dir*(0.56+0.19*sin(7.0*a)+t*0.85+position.x*size)+ortho*position.y*size*0.21;
-  }else if(shape==10.0){
-    // Behind the bundle, which stays as it is.
+  }else if(shape==14.0){
+    // Flat on the road.
+    c=modelViewMatrix*vec4(instanceMatrix[3].xyz+vec3(position.x,0.0,-position.y)*size,1.0);
+  }else if(shape==10.0 || shape==13.0){
+    // Behind the bundle or the runner, who stays as it is.
     c.xyz+=normalize(c.xyz)*0.6;
     c.xy+=position.xy*size;
   }else if(shape==11.0){
@@ -121,7 +129,7 @@ void main(){
   // Interpolated, a whole number may come out a hair off.
   float kind=floor(shape+0.5);
   float f=max(0.0,1.0-dot(vP,vP));
-  if(kind==1.0 || kind==6.0 || kind==7.0){
+  if(kind==1.0 || kind==6.0 || kind==7.0 || kind==15.0){
     // A puff with a ragged edge, darker underneath.
     vec2 q=turned(vA*3.0);
     float d=dot(vP,vP)*(1.0+0.2*q.x*(4.0*q.x*q.x-3.0)+0.12*q.x*q.y);
@@ -167,6 +175,22 @@ void main(){
     float gleam=exp(-18.0*pow(vP.x*0.6+vP.y-1.9*fract(vA*0.45)*1.6+1.5,2.0));
     float a1=(0.05+0.85*rim+0.42*comb*(0.12+r*r)+0.22*gleam)*(1.0-smoothstep(0.96,1.0,r));
     gl_FragColor=vec4(mix(vT.rgb,vec3(1.0),0.55*rim+0.4*gleam),vT.a*min(1.0,a1));
+    return;
+  }
+  if(kind==13.0){
+    // A warm light round the runner inside a turning ring of four arcs.
+    float r=length(vP), c=folded(turned(vA));
+    float arcs=smoothstep(0.0,0.35,c)*smoothstep(0.8,0.86,r)*(1.0-smoothstep(0.94,1.0,r));
+    float halo=0.75*pow(max(0.0,1.0-r),0.8);
+    gl_FragColor=vec4(mix(vT.rgb,vec3(1.0),0.35*arcs),vT.a*min(1.0,arcs+halo));
+    return;
+  }
+  if(kind==14.0){
+    // A front with a paler one behind it.
+    float r=length(vP);
+    float front=smoothstep(0.72,0.96,r)*(1.0-smoothstep(0.96,1.0,r));
+    float second=0.5*smoothstep(0.42,0.6,r)*(1.0-smoothstep(0.6,0.64,r));
+    gl_FragColor=vec4(mix(vT.rgb,vec3(1.0),0.4*front),vT.a*(front+second));
     return;
   }
   if(kind==4.0 || kind==9.0) f=1.0-smoothstep(0.68,1.0,max(abs(vP.x),abs(vP.y)));
@@ -353,6 +377,12 @@ void main(){
         kindId[s] = code.edge
         phase[s] = (j & 1 ? Math.PI : 0) + 1.16 * Math.sin(j * 3.7)
       }
+      // The sprint of a coffee burns: warmer, longer and thicker strokes.
+      if (!i && hot) {
+        rgba.set([1, 0.5 + 0.3 * hash(tick + 2), 0.16], s * 4)
+        size[s * 2] *= 1.7
+        life[s] *= 1.6
+      }
       trailTick[i] = tick
     }
     last.copy(at)
@@ -371,17 +401,57 @@ void main(){
     const caught = state.result === 'chaser' && result !== 'chaser' && (tick < 0 || !fresh)
     result = state.result
     tick = state.tick
+    hot = burns(state.runner, tick)
+    const hx = runner.x - previous[0].x,
+      hz = runner.z - previous[0].z,
+      far = Math.hypot(hx, hz) || 1
     side(state.runner, runner, 0, fresh)
     side(state.chaser, chaser, 1, fresh)
     if (caught) {
       emit('flash', (runner.x + chaser.x) / 2, Math.max(runner.y, chaser.y) + 1.1, (runner.z + chaser.z) / 2, tick)
       emit('spark', (runner.x + chaser.x) / 2, Math.max(runner.y, chaser.y) + 1.1, (runner.z + chaser.z) / 2, tick)
     }
+    const cup = state.runner.perk ? tick - state.runner.perk : steam
+    if (!fresh && cup >= 0 && cup < steam && tick >= steamed + 4 && !result) {
+      steamed = tick
+      const s = next
+      emit('steam', runner.x + 0.3 * (hash(tick) - 0.5), runner.y + 1.45, runner.z, tick)
+      // Carried along by the runner at first.
+      vel[s * 3] += (hx / far) * wake * 1.5
+      vel[s * 3 + 2] += (hz / far) * wake * 1.5
+    } else if (tick < steamed) steamed = -9
     update(0)
+    extra = 0
     shield(state.runner, runner, dt, fresh)
+    const since = state.chaser.perk ? tick - state.chaser.perk : -1
+    if (since < 0 || result) return
+    if (since < wave.ticks) place(waveShape, spread(since) * 2, 0, chaser, 0.07, 1, 0.8, 0.2, 0.95 * (1 - (since / wave.ticks) ** 2))
+    const lit = marked(since)
+    if (lit > 0) place(markShape, 3.1 * (1.25 - 0.25 * lit) * (1 + 0.04 * Math.sin(tick * 0.3)), tick * 0.05, runner, 1.05, 1, 0.78, 0.2, 0.95 * lit)
   }
+  const burns = warmth()
   let worn = 0,
-    absorbed = -1
+    absorbed = -1,
+    steamed = -9,
+    extra = 0,
+    hot = false
+  /** One quad drawn from the state this frame: it takes free room, or the place of the newest particles when there is none. */
+  function place(shape: number, size: number, phase: number, at: T.Vector3, up: number, r: number, g: number, b: number, a: number) {
+    const n = mesh.count < cap ? mesh.count++ : cap - 1 - extra
+    extra++
+    const m = n * 16
+    matrix[m] = size
+    matrix[m + 1] = shape
+    matrix[m + 2] = phase
+    matrix[m + 3] = 0
+    matrix[m + 12] = at.x
+    matrix[m + 13] = at.y + up
+    matrix[m + 14] = at.z
+    tint.array.set([r, g, b, a], n * 4)
+    mesh.visible = true
+    mesh.instanceMatrix.needsUpdate = true
+    tint.needsUpdate = true
+  }
   /** The shield: its bubble grows round the runner, flickers before its time is up, and breaks when it takes a hit. */
   function shield(a: Who, at: T.Vector3, dt: number, fresh: boolean) {
     const left = (a.shieldUntil ?? 0) - tick,
@@ -402,25 +472,8 @@ void main(){
     absorbed = broke
     if (left <= 0 || result) return void (worn = 0)
     worn += dt
-    if (mesh.count >= cap) mesh.count = cap - 1
-    const m = mesh.count * 16,
-      grow = Math.min(1, worn / 0.28)
-    matrix[m] = bubble.size * grow * (1 + 0.35 * Math.sin(Math.PI * grow) + 0.012 * Math.sin(worn * 5))
-    matrix[m + 1] = bubbleShape
-    matrix[m + 2] = worn
-    matrix[m + 3] = 0
-    matrix[m + 12] = at.x
-    matrix[m + 13] = at.y + bubble.y
-    matrix[m + 14] = at.z
-    const n = mesh.count * 4
-    tint.array[n] = 0.36
-    tint.array[n + 1] = 0.76
-    tint.array[n + 2] = 1
-    tint.array[n + 3] = left < bubble.ending && left % 20 < 7 ? 0.25 : 0.95
-    mesh.count++
-    mesh.visible = true
-    mesh.instanceMatrix.needsUpdate = true
-    tint.needsUpdate = true
+    const grow = Math.min(1, worn / 0.28)
+    place(bubbleShape, bubble.size * grow * (1 + 0.35 * Math.sin(Math.PI * grow) + 0.012 * Math.sin(worn * 5)), worn, at, bubble.y, 0.36, 0.76, 1, left < bubble.ending && left % 20 < 7 ? 0.25 : 0.95)
   }
   /** After `watch`: a glow at each of the bundles drawn this frame, in the room the particles leave. */
   function glow(bundles: T.InstancedMesh, time: number, camera: T.Vector3) {

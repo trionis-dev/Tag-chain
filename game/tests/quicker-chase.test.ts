@@ -16,7 +16,7 @@ it('city-18 is city-16 with a clock, a slipstream, new patterns and its own edge
   expect([edge, extras, draft, tempo]).toEqual([edge18, extras18, draft18, tempo18])
   expect({ ...sets.get('city-19'), id: 'city-18' }).toEqual(sets.get('city-18'))
   for (const s of sets.all()) {
-    const on = ['city-18', 'city-19', 'city-20', 'city-21'].includes(s.id)
+    const on = ['city-18', 'city-19', 'city-20', 'city-21', 'city-22', 'city-23', 'city-24', 'city-25'].includes(s.id)
     expect([!!s.draft, !!s.tempo, !!s.extras?.slalom, !!s.extras?.pair], s.id).toEqual([on, on, on, on])
   }
 })

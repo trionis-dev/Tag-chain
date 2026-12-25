@@ -1,4 +1,4 @@
-import { config as c, dash9, dash12, dash16, edge12, edge9, pickup9, type DashLaw, type PickupLaw } from './config'
+import { config as c, dash9, dash12, dash16, edge12, edge9, pickup24, pickup9, type DashLaw, type PickupLaw } from './config'
 import { Registry } from './registry'
 import { content } from './content'
 import type { Item } from './world'
@@ -482,10 +482,18 @@ export const edge20 = [[0, 0], [1, 0], [2, 0.035], [8, 0.005], [20, -0.029]] as 
 sets.register({ ...sets.get('city-18'), id: 'city-20', weights: { ...sets.get('city-18').weights, fork: 3 }, stages: stages20, edge: edge20, fork: fork20 })
 /** city-21 (the daily run): city-20 under a name of its own. */
 sets.register({ ...sets.get('city-20'), id: 'city-21' })
+/** Stages of city-24: half as many whistles as there were radios, because a whistle fills the whole meter. */
+export const stages24: readonly Stage[] = stages20.map((s) => ({ ...s, radio: (s.radio ?? 0) / 2 }))
+/** Chaser edge of city-24: above city-20's after the first minute, because coffee gives the runner more sprints. */
+export const edge24 = [[0, 0], [1, 0], [2, 0.042], [8, 0.013], [20, -0.024]] as const
+/** city-24: city-20 with coffee for the runner and a whistle in the radio's place (docs/coffee-whistle/README.md). */
+sets.register({ ...sets.get('city-20'), id: 'city-24', stages: stages24, edge: edge24, pickups: pickup24 })
+/** city-25 (the daily run): city-24 under a name of its own. */
+sets.register({ ...sets.get('city-24'), id: 'city-25' })
 /** Set for new runs and the scripted recordings. Replays always use the set stored in the recording. */
-export const current = 'city-20'
+export const current = 'city-24'
 /** Set for new daily runs. */
-export const dailySet = 'city-21'
+export const dailySet = 'city-25'
 /** Grandmothers against the chaser (rules 5): timings in ticks and placement in metres. */
 export const granny = {
   /** Never where the chaser can be within the first 10 s of a run. */
@@ -572,7 +580,7 @@ export interface Section {
 }
 /** Nominal (earliest) runner arrival tick at a distance. */
 const arrive = (z: number) => Math.round(((z - c.lead) * c.hz) / c.speed.runner)
-function populate(seed: number, index: number, section: Section, rules: number, van?: Van, chance = 0, st?: Stage, quiet = false, edge?: Route['edge'], sideParking = false, more?: Extras, k = 0, most = Infinity) {
+function populate(seed: number, index: number, section: Section, rules: number, van?: Van, chance = 0, st?: Stage, quiet = false, edge?: Route['edge'], sideParking = false, more?: Extras, k = 0, most = Infinity, law?: PickupLaw) {
   const start = index * length,
     type = section.type
   const random = (k: number) => sample(seed, index, k)
@@ -694,22 +702,24 @@ function populate(seed: number, index: number, section: Section, rules: number, 
     }
   else if (rules >= 5 && random(500) < chance)
     grandmother(random, start + ((Math.floor(random(501) * (rows - 1)) + 1) * length) / rows, items, 500, ['scarf', 'beret'])
-  if (st && rules >= 9) pickups(seed, start, items, st, spacing)
+  if (st && rules >= 9) pickups(seed, start, items, st, spacing, law)
   if (van) stage(seed, index, items, van, ambushFor(rules))
   else if (more && index) extras(random, start, length, type.id, k, items, more)
   items.sort((a, b) => a.z - b.z)
 }
 /** Rules 9: metres from a half slot to its pickups (F5: never on the half slot's own bundle) and the clear stretch round one. */
 export const pickupLaw = { offset: 3, clear: 3 }
+/** The runner's pickups; a set with coffee has one more. */
+const runnerTokens = ['shield', 'magnet', 'coffee']
 /**
  * Rules 9 pickups of one section (see `Stage.power`, `radio`): on each half slot k (halfway between two regular cash
  * slots, as the extra bundles), seeded by k: a runner pickup `offset` metres after it (salt 900 chance, 901 lane, 902
- * shield or magnet) and a chaser radio `offset` metres before it (903 chance, 904 lane). Added after every other item of
+ * shield, magnet or coffee) and a chaser radio or whistle `offset` metres before it (903 chance, 904 lane). Added after every other item of
  * the section, so rows, people and bundles lie exactly as without pickups (F5: no two items share a z); a pickup is
  * dropped where any other item that is not a bundle stands within `clear` metres (it never stands in a row or a person),
  * and a van's stretch removes it with the rows. Pickups never block anyone (`blocks`), so every lane stays free.
  */
-function pickups(seed: number, start: number, items: Item[], st: Stage, spacing: number) {
+function pickups(seed: number, start: number, items: Item[], st: Stage, spacing: number, law?: PickupLaw) {
   const add = (k: number, z: number, chance: number, salt: number, id: () => string) => {
     if (z < start || z >= start + length || !(sample(seed, k, salt) < chance)) return
     if (items.some((a) => a.z === z || (a.obstacle.kind !== 'cash' && Math.abs(a.z - z) < pickupLaw.clear))) return
@@ -717,8 +727,8 @@ function pickups(seed: number, start: number, items: Item[], st: Stage, spacing:
   }
   for (let k = Math.max(1, Math.floor((start - c.lead) / spacing - 0.5)); c.lead + (k + 0.5) * spacing - pickupLaw.offset < start + length; k++) {
     const half = c.lead + (k + 0.5) * spacing
-    add(k, half + pickupLaw.offset, st.power ?? 0, 900, () => (sample(seed, k, 902) < 0.5 ? 'shield' : 'magnet'))
-    add(k, half - pickupLaw.offset, st.radio ?? 0, 903, () => 'radio')
+    add(k, half + pickupLaw.offset, st.power ?? 0, 900, () => runnerTokens[Math.floor(sample(seed, k, 902) * (law?.coffee ? 3 : 2))])
+    add(k, half - pickupLaw.offset, st.radio ?? 0, 903, () => (law?.whistle ? 'whistle' : 'radio'))
   }
 }
 /**
@@ -980,13 +990,13 @@ export class Route {
         const short = side === this.shortcut(start),
           one = { ...s, type: segments.get('street'), items: [] as Item[] },
           seed = this.seed ^ (side < 0 ? 0x51ed27 : 0x2f6b1d)
-        populate(seed, j, one, this.rules, undefined, this.granny, { ...st.stage, rows: this.fork.rows[short ? 0 : 1], cash: 0 }, false, this.edge)
+        populate(seed, j, one, this.rules, undefined, this.granny, { ...st.stage, rows: this.fork.rows[short ? 0 : 1], cash: 0 }, false, this.edge, undefined, undefined, undefined, undefined, this.pickups)
         items.push(...lay(one.items, start, side, short, this.fork.share, Math.floor(sample(this.seed, j, 813) * 3) - 1))
       }
       s.items = items.sort((a, b) => a.z - b.z)
       return
     }
-    populate(this.seed, j, s, this.rules, s.van, this.granny, st?.stage, st?.quiet, this.edge, sets.get(this.set).sideParking, sets.get(this.set).extras, st?.k, this.opening?.rows[j])
+    populate(this.seed, j, s, this.rules, s.van, this.granny, st?.stage, st?.quiet, this.edge, sets.get(this.set).sideParking, sets.get(this.set).extras, st?.k, this.opening?.rows[j], this.pickups)
   }
   /** Whether z lies between the two ends of a fork. */
   forkAt(z: number) {

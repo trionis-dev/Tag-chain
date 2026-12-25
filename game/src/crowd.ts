@@ -670,8 +670,8 @@ export function crowd(scene: T.Scene, route:Route, photo: boolean, map?: T.Textu
   /** Items of the live window, refilled each frame. */
   const items: Route['slots'][number]['items'] = []
   // sub: share of the next tick already elapsed (0..1); only moving cars use it, so they glide between ticks.
-  // lead, x: the runner and where he is across the path (visual/alive.ts); front: his path distance.
-  return (z: number, next: number, tick: number,eye:{x:number;z:number}, fleet?: Fleet, near?: Pedestrians, runner?: Point, sub = 0, lead?: Actor, front = z, x = 0) => {
+  // lead, x: the runner and where he is across the path (visual/alive.ts); front: his path distance; rival, rx: the chaser.
+  return (z: number, next: number, tick: number,eye:{x:number;z:number}, fleet?: Fleet, near?: Pedestrians, runner?: Point, sub = 0, lead?: Actor, front = z, x = 0, rival?: Actor, rx = 0) => {
     fleet?.begin(eye)
     const road = frame(route, z)
     // What stands on an alley of a fork is placed from that alley's middle.
@@ -739,7 +739,7 @@ export function crowd(scene: T.Scene, route:Route, photo: boolean, map?: T.Textu
       }
       if (item.obstacle.kind === 'power') {
         // Rules 9 pickup: a spinning, bobbing diamond in its colour; shield tall and flat, magnet wide, radio slim.
-        if (item.z > next) {
+        if (item.z > (rival && item.obstacle.for === 'chaser' ? rival.lastZ : next) && !alive?.token(item.obstacle.id, x, item.z, time, add, tokens.put)) {
           const [w, h, d] = token[item.obstacle.id] ?? token.shield
           tokens.put(x, 1.05 + 0.12 * Math.sin(time * 4 + item.z), -item.z, w, h, d, item.obstacle.color, 'plain', 0, 0, time * 3)
         }
@@ -936,7 +936,10 @@ export function crowd(scene: T.Scene, route:Route, photo: boolean, map?: T.Textu
     startle(0, 0)
     if (alive && lead) {
       alive.birds(front, z, reach, time, add, round)
-      if (tier === 'lite') alive.guard(x, front, (lead.shieldUntil ?? 0) - tick, tick - (lead.absorbed ?? -99), tick, add)
+      if (tier === 'lite') {
+        alive.guard(x, front, (lead.shieldUntil ?? 0) - tick, tick - (lead.absorbed ?? -99), tick, add)
+        if (rival) alive.brew(lead, x, rival, rx, tick, add)
+      }
     }
     parked(z, path, eye, fleet)
     fleet?.end()

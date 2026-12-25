@@ -4,6 +4,8 @@
 import { places } from '../places'
 import { length, sample, type Route } from '../routes'
 import type { Tier } from '../look'
+import type { Actor } from '../simulation'
+import { marked, spread, steam, warmth, wave } from './brew'
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x))
 const smooth = (x: number) => {
@@ -60,7 +62,49 @@ export function react(route: Route, who: number, side: number, x: number, d: num
   startle.hop = 0.22 * Math.sin(Math.PI * clamp((near - gap) / 3.6))
 }
 
+/** Width to length of the boxes that make an octagon when four lie across each other. */
+const slab = Math.tan(Math.PI / 8)
+/** A coffee to go or a whistle at (x, d), floating before a plate in its colour (`plate`: an unlit piece); false for any other pickup. */
+function token(id: string, x: number, d: number, time: number, add: Put, plate: Put, lite: boolean) {
+  const cup = id === 'coffee'
+  if (!cup && id !== 'whistle') return false
+  const y = 1.05 + 0.1 * Math.sin(time * 4 + d),
+    turn = 0.45 * Math.sin(time * 2.2 + d)
+  plate(x, y, -d - 0.35, 1.32, 1.5, 0.05, cup ? 0xff8a2b : 0x2f62ff)
+  if (cup) {
+    // Boxes across each other read as a round cup. From the bottom: paper, sleeve, paper, lid, rim.
+    for (const [up, w, h, color] of [
+      [-0.31, 0.3, 0.16, 0xfff6e6],
+      [-0.09, 0.4, 0.3, 0x7a4526],
+      [0.14, 0.42, 0.18, 0xfff6e6],
+      [0.27, 0.5, 0.09, 0x3a2418],
+      [0.34, 0.38, 0.06, 0x3a2418],
+    ])
+      for (let k = 0; k < (lite ? 2 : 4); k++) add(x, y + up, -d, w, h, lite ? w : w * slab, color, 'plain', 0, 0, turn + (k * Math.PI) / 4)
+    return true
+  }
+  const cos = Math.cos(turn),
+    sin = Math.sin(turn),
+    piece = (dx: number, dy: number, w: number, h: number, l: number, color: number, roll = 0) => add(x + dx * cos, y + dy, -d - dx * sin, w, h, l, color, 'plain', roll, 0, turn)
+  // A round chamber with a pale side, a short mouthpiece level with its top, a cord ring, and the sound coming off it.
+  for (let k = 0; k < 4; k++) {
+    piece(-0.1, -0.12, 0.56, 0.56 * slab, 0.26, 0xffc928, (k * Math.PI) / 4)
+    piece(-0.1, -0.12, 0.3, 0.3 * slab, 0.3, 0xfff0b8, (k * Math.PI) / 4)
+  }
+  piece(0.24, 0.06, 0.46, 0.18, 0.24, 0xffc928)
+  piece(-0.4, 0.13, 0.15, 0.15, 0.06, 0xf4f7ff, Math.PI / 4)
+  const loud = 0.75 + 0.25 * Math.sin(time * 9)
+  for (const [k, dx, dy] of [
+    [-1, -0.1, 0.36],
+    [0, 0.1, 0.4],
+    [1, 0.3, 0.32],
+  ])
+    piece(dx, dy, 0.05, 0.17 * loud, 0.05, 0xffffff, -k * 0.5)
+  return true
+}
+
 export function alive(route: Route, tier: Tier) {
+  const burns = warmth()
   const birds = tier === 'lite' ? flock.lite : flock.birds
   /** Flocks of the live sections, worked out once each, and the farthest the runner has come (a setback does not bring birds back). */
   const nests = [0, 1, 2].map(() => ({ index: -1, d: NaN }))
@@ -98,6 +142,33 @@ export function alive(route: Route, tier: Tier) {
     for (let s = -1; s <= 1; s += 2) add(px + s * 0.23 * Math.cos(flap) * Math.cos(yaw), y + 0.04 + 0.23 * Math.sin(flap), -pd - s * 0.23 * Math.cos(flap) * Math.sin(yaw), 0.42, 0.02, 0.2, k % 2 ? color : 0xc9ced8, 'plain', s * flap, 0, yaw)
   }
   return {
+    token: (id: string, x: number, d: number, time: number, add: Put, plate: Put) => token(id, x, d, time, add, plate, tier === 'lite'),
+    /** Lite's coffee and whistle: steam and a warm trail at the runner, a wave from the chaser and a pointer over the runner. */
+    brew(runner: Actor, x: number, chaser: Actor, cx: number, tick: number, add: Put) {
+      const d = runner.z,
+        warm = burns(runner, tick),
+        puffs = runner.perk ? tick - runner.perk : steam,
+        since = chaser.perk ? tick - chaser.perk : 999
+      if (puffs >= 0 && puffs < steam)
+        for (let k = 0; k < 4; k++) {
+          const t = (puffs / 22 + k / 4) % 1,
+            w = 0.1 + 0.16 * t
+          add(x + 0.16 * Math.sin(k * 2.4 + t * 3), 1.75 + 0.8 * t, -d + 0.8 * t, w, w, w, 0xffffff, 'plain', t * 2, 0, k)
+        }
+      if (warm)
+        for (let k = 0; k < 6; k++) {
+          const t = (tick / 14 + k / 6) % 1
+          add(x + (k % 2 ? 0.22 : -0.22) + 0.08 * Math.sin(k * 5), 0.25 + 0.17 * k, -d + 0.4 + 1.9 * t, 0.07 * (1.2 - t), 0.07 * (1.2 - t), 0.75, k % 3 ? 0xff9a3d : 0xffd257)
+        }
+      if (since >= 0 && since < wave.ticks)
+        for (let k = 0; k < 18; k++) {
+          const a = (k * Math.PI) / 9,
+            r = spread(since)
+          add(cx + Math.cos(a) * r, 0.05, -chaser.z + Math.sin(a) * r, 0.16 + 0.17 * r, 0.03, 0.26 * (1.2 - since / wave.ticks), 0xffd52e, 'plain', 0, 0, Math.PI / 2 - a)
+        }
+      const lit = marked(since)
+      if (lit > 0) for (const e of [-1, 1]) add(x + e * 0.13, 2.4 + 0.12 * Math.sin(tick * 0.25), -d, 0.4 * lit, 0.13, 0.13, 0xffd52e, 'plain', e * 0.8)
+    },
     /** Draw the flocks in sight. `front`: the runner's path distance, `z` the player's, `reach` how far birds are drawn. */
     birds(front: number, z: number, reach: number, time: number, add: Put, round: Put) {
       far = front < far - 12 ? front : Math.max(far, front)

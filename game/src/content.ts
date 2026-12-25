@@ -67,6 +67,9 @@ content.obstacles.register({ id: 'bundle', kind: 'cash', color: 0x72be75 })
 content.obstacles.register({ id: 'shield', kind: 'power', for: 'runner', color: 0x3fa9ff })
 content.obstacles.register({ id: 'magnet', kind: 'power', for: 'runner', color: 0xff4a3d })
 content.obstacles.register({ id: 'radio', kind: 'power', for: 'chaser', color: 0xffc928 })
+// From city-24: a coffee to go for the runner, a whistle for the chaser. Each fills its role's meter.
+content.obstacles.register({ id: 'coffee', kind: 'power', for: 'runner', color: 0xff9a3d })
+content.obstacles.register({ id: 'whistle', kind: 'power', for: 'chaser', color: 0xffc928 })
 // Street extras (city-13): an unbranded kick scooter and a road works barrier. Both block both roles.
 content.obstacles.register({ id: 'scooter', kind: 'scooter', color: 0x23b8a6 })
 content.obstacles.register({ id: 'works', kind: 'works', color: 0xe8452c })

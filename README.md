@@ -35,7 +35,7 @@ Captured from the game at phone size, Max quality.
 - **Two cities:** Kyiv, and Lviv along real streets: Rynok Square, Doroshenka, Pekarska, Sykhiv and more. Kyiv has a cable-stayed bridge over the river, Lviv has narrow cobbled streets. Choose one at the top of the menu.
 - **Catch me:** a caught runner's link lets a friend chase that very run.
 - **Challenge a friend:** a finished run becomes a link with the same street, the same wallet and your recording beside them.
-- **Sprint, lunge and pickups:** a ring fills as you run. Green, it gives the runner a sprint and the chaser a lunge. Shields and magnets lie on the road for the runner, radios for the chaser.
+- **Sprint, lunge and pickups:** a ring fills as you run. Green, it gives the runner a sprint and the chaser a lunge. Shields, magnets and coffee lie on the road for the runner, whistles for the chaser.
 - **On the street:** yellow arrows lead into a trail of five small bundles on a clear lane. Road works close two lanes out of three, and kick scooters cross from kerb to kerb. In a park the alley can part in two: a faster way with more officers, or a longer one with cash.
 - **In the courtyards:** cash lies before and after some parked cars. The middle lane past them is safe, the money is at the side.
 - **A new street every run:** Retry goes on to another street; *Same street* repeats the last one.
