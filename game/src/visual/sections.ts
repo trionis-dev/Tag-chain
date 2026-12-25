@@ -1,6 +1,7 @@
 // Scenery that only a run meets, loaded with one: the fork (docs/fork) and Kyiv's bridge (docs/city-sections).
 import type * as T from 'three'
 import { alley, parted } from '../fork'
+import { width } from '../path'
 import { plainStart, restyle } from '../cities/restyle'
 import { joins, length, sample, segments, type Route } from '../routes'
 import type { Mesher, UV } from '../skins/kit'
@@ -126,23 +127,38 @@ export function parting(kit: Kit, start: number, sheet?: T.Material) {
     lens(x, 4.1, d)
     box(x, 4.31, d, 0.34, 0.06, 0.34, 0x2f3a30)
   }
-  // The boards over the entry: chevrons on the shortcut's side, a bundle on the other.
+  // The boards over the entry, close enough to the middle for a phone held upright: an officer and chevrons, or bundles.
+  const board = start + 0.95
   box(0, 4.55, start + 1, 11.2, 0.16, 0.16, 0x23282a)
   for (const e of [-1, 1]) {
     const fast = e === short,
-      x = e * 2.75
-    box(x, 3.95, start + 0.95, 4.6, 1.1, 0.1, 0xf4f4f0)
-    box(x, 3.95, start + 0.88, 4.4, 0.92, 0.06, fast ? asphalt : green)
-    if (fast)
-      for (const k of [-1, 0, 1])
-        for (const t of [-1, 1]) box(x + k * 0.9, 3.95 + t * 0.15, start + 0.82, 0.5, 0.15, 0.04, 0xffffff, t * e * -0.75)
-    else {
-      box(x, 3.95, start + 0.83, 1.5, 0.6, 0.04, 0xd8f0c8)
-      box(x, 3.95, start + 0.8, 0.34, 0.6, 0.04, 0xf4f4f0)
+      x = e * 1.92
+    box(x, 3.72, board, 3.7, 1.5, 0.1, 0xf4f4f0)
+    box(x, 3.72, board - 0.07, 3.5, 1.3, 0.06, fast ? asphalt : green)
+    if (fast) {
+      // Two chevrons that point to the shortcut, and the officer who waits there: shoulders, face, cap with its peak.
+      for (const k of [0, 1])
+        for (const t of [-1, 1]) box(x + e * (0.45 + k * 0.7), 3.72 + t * 0.21, board - 0.13, 0.62, 0.2, 0.04, 0xffffff, t * e * -0.75)
+      const o = x - e * 0.85
+      box(o, 3.31, board - 0.13, 1.1, 0.44, 0.04, 0x23282a)
+      box(o, 3.71, board - 0.13, 0.48, 0.42, 0.04, 0xf2cfae)
+      box(o, 4.06, board - 0.14, 0.74, 0.3, 0.04, 0x23282a)
+      box(o, 3.92, board - 0.15, 0.6, 0.07, 0.04, 0xffffff)
+    } else
+      for (const dx of [-0.82, 0.82]) {
+        box(x + dx, 3.72, board - 0.13, 1.44, 0.84, 0.04, 0xd8f0c8)
+        box(x + dx, 3.72, board - 0.16, 0.38, 0.38, 0.04, 0x1f6a3c, Math.PI / 4)
+      }
+  }
+  // Arrows on each lane, in the colour of the alley it leads to: the middle lane goes the long way. They begin before the entry.
+  for (const k of [-1, 0, 1]) {
+    const e = k || -short,
+      tint = e === short ? asphalt : green
+    for (const j of [-13, -9, -5, -1, 3, 7]) {
+      const on = (l: number, x: number) => k * width(route, start + l) + x + e * alley * parted(l)
+      for (const t of [-0.75, 0.75])
+        mesh(paint).quad(point(on(j, t), 0.035, start + j), point(on(j + 1, 0), 0.035, start + j + 1), point(on(j + 1.9, 0), 0.035, start + j + 1.9), point(on(j + 0.9, t), 0.035, start + j + 0.9), [0, 0, 1, 1], tint)
     }
-    // Arrows on the ground that turn off towards each alley.
-    for (const j of [2.4, 4.6, 6.8])
-      sweep(paint, e * 1.5, e * 2.3, e * 2.2, e * 3, start + j, start + j + 1.3, 0.03, fast ? asphalt : green)
   }
 }
 
