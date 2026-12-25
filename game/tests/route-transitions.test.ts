@@ -51,8 +51,9 @@ it.each(cities)('$name: no impossible pair of neighbours in 500 courses, normal 
   for (const id of [...Object.keys(allowed), ...plain, ...inside]) if (id !== (town ? 'bridge' : 'lane')) expect(met, id).toContain(id)
 }, 120000)
 
-it('new runs are on city-22: city-20 with the rule for neighbours and weights that keep yards and forks coming; city-23 is its daily run', () => {
-  expect([current, dailySet]).toEqual(['city-22', 'city-23'])
+it('city-22 is city-20 with the rule for neighbours and weights that keep yards and forks coming; city-23 is its daily run', () => {
+  // New runs keep the rule.
+  for (const id of [current, dailySet]) expect(sets.get(id).joins).toBe(true)
   const before = sets.get('city-20')
   expect(sets.get('city-22')).toEqual({ ...before, id: 'city-22', joins: true, weights: { ...before.weights, street: 4, courtyard: 4, fork: 4 } })
   expect({ ...sets.get('city-23'), id: 'city-22' }).toEqual(sets.get('city-22'))
@@ -63,7 +64,7 @@ it('new runs are on city-22: city-20 with the rule for neighbours and weights th
     for (let i = 0; i < sections; i++) for (const c of r.typeAt(i).id) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193)
   }
   expect((h >>> 0).toString(16)).toBe('ba7046aa')
-  for (const s of sets.all()) expect(!!s.joins, s.id).toBe(['city-22', 'city-23'].includes(s.id))
+  for (const s of sets.all()) expect(!!s.joins, s.id).toBe(['city-22', 'city-23', 'city-24', 'city-25'].includes(s.id))
 })
 
 it('older sets keep their course; the looks a city adds fit their neighbours there too', () => {

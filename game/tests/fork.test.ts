@@ -5,7 +5,7 @@ import { config as c } from '../src/config'
 import { alley, fork, parted, swing } from '../src/fork'
 import { playback } from '../src/playback'
 import { create } from '../src/recordings'
-import { current, edge20, fork20, length, Route, sets, stages20 } from '../src/routes'
+import { current, dailySet, edge20, fork20, length, Route, sets, stages20 } from '../src/routes'
 import { actor, advance, apart, initial, step } from '../src/simulation'
 import type { Action, Role } from '../src/types'
 
@@ -23,7 +23,8 @@ function clear(seed = 1) {
   return { route, start }
 }
 
-it('city-20 is city-18 with forks and an edge of its own; no set before it has a fork', () => {
+it('city-20 is city-18 with forks and an edge of its own; no earlier set has a fork, and new runs keep it', () => {
+  for (const id of [current, dailySet]) expect(sets.get(id).fork).toBe(fork20)
   const { id: _a, edge, stages, weights, fork: law, ...now } = sets.get('city-20')
   const { id: _b, edge: _c, stages: _d, weights: old, ...before } = sets.get('city-18')
   expect(now).toEqual(before)

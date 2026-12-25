@@ -1,6 +1,6 @@
 # Concept
 
-The rules of the current game. Exact values live in `game/src/config.ts` and in the route set `city-22` (`game/src/routes.ts`); the daily run uses the same data as `city-23`.
+The rules of the current game. Exact values live in `game/src/config.ts` and in the route set `city-24` (`game/src/routes.ts`); the daily run uses the same data as `city-25`.
 
 ## Roles
 
@@ -41,7 +41,8 @@ Recordings stay in the player's browser. A challenge link carries one to another
 | Cars, scooters, road works | blocks | blocks |
 | Cash bundles, cash trails | collects | passes |
 | Shield, magnet | collects | passes |
-| Radio, which fills half the ring | passes | collects |
+| Coffee, which fills the ring | collects | passes |
+| Whistle, which fills the ring | passes | collects |
 
 Runs get harder by stage. Crossings, underpasses and the metro come later in a run, and rows of officers grow denser.
 

@@ -229,6 +229,12 @@ export function hud(bus: Bus, role: Role, law?: DashLaw, course?: Route, self?: 
   // The meter is explained the first time it turns green, when the move works; using it dismisses the line.
   let teach = !!law && hintsDue(localStorage, `dash-${role}`)
   bus.on('dash', (who) => who === role && !teach && showHint(-1))
+  // A coffee or a whistle: the ring it has just filled jumps and shines.
+  bus.on('pickup', (e) => {
+    if (e.role !== role || (e.id !== 'coffee' && e.id !== 'whistle')) return
+    const glow = e.id === 'coffee' ? '#ff9a3d' : '#ffdc2f'
+    ring?.animate([{ transform: 'none', boxShadow: `0 0 0 0 ${glow}` }, { transform: calm ? 'none' : 'scale(1.7)', boxShadow: `0 0 14px 6px ${glow}`, offset: 0.25 }, { transform: 'none', boxShadow: `0 0 0 14px ${glow}00` }], { duration: 700, easing: 'ease-out' })
+  })
   const cost = law ? (role === 'runner' ? law.sprint.cost : law.lunge.cost) : 0
   let step = -1,
     ready: boolean | undefined,

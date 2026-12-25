@@ -45,6 +45,7 @@ The notes below record why something was built and what was measured at the time
 | Cars and trams | [traffic](visual/traffic/README.md) |
 | People | [people](visual/people/README.md), [passers-by](visual/passers-by/README.md) |
 | Cash, dust, falls | [run effects](visual/run-effects/README.md) |
+| Coffee for the runner, a whistle for the chaser | [coffee and whistle](coffee-whistle/README.md) |
 | Flying cash, close calls, the shield, pigeons | [run feedback](run-feedback/README.md) |
 | Camera | [chase feel](chase-feel/README.md) |
 

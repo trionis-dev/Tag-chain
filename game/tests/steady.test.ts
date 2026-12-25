@@ -16,7 +16,7 @@ it('city-16 is city-14 without the opening, with steady stairs and its own tune;
   expect([dash, stages, edge]).toEqual([dash16, stages16, edge16])
   expect({ ...dash16, lunge: { ...dash16.lunge, speed: dash12.lunge.speed } }).toEqual(dash12)
   expect({ ...sets.get('city-17'), id: 'city-16' }).toEqual(sets.get('city-16'))
-  for (const s of sets.all()) expect(!!s.steady, s.id).toBe(['city-16', 'city-17', 'city-18', 'city-19', 'city-20', 'city-21', 'city-22', 'city-23'].includes(s.id))
+  for (const s of sets.all()) expect(!!s.steady, s.id).toBe(['city-16', 'city-17', 'city-18', 'city-19', 'city-20', 'city-21', 'city-22', 'city-23', 'city-24', 'city-25'].includes(s.id))
 })
 
 it('both roles keep their speed through every stairs and escalator; on city-14 they drop to 55 %', () => {

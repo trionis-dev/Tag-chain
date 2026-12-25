@@ -70,11 +70,11 @@ it('streak storage: round trip, corrupt data and throwing storage are tolerated'
   expect(readDaily(undefined).streak).toBe(0)
 })
 
-it('F1: validate accepts the daily opponent for several days and both roles (city-23, v4, within the cap)', () => {
+it('F1: validate accepts the daily opponent for several days and both roles (city-25, v4, within the cap)', () => {
   for (const day of days.slice(0, 3))
     for (const role of ['runner', 'chaser'] as Role[]) {
       const r = dailyOpponent(role, seedOf(day))
-      expect(r).toMatchObject({ v: 4, setId: 'city-23', seed: seedOf(day), role })
+      expect(r).toMatchObject({ v: 4, setId: 'city-25', seed: seedOf(day), role })
       expect(r.durationTicks).toBe(role === 'runner' ? 3696 : capTicks)
       expect(validate(JSON.parse(JSON.stringify(encode(r))))).toEqual(r)
       // Deterministic: everyone gets the same opponent that day.
@@ -87,21 +87,21 @@ it('a daily run against the daily opponent ends within the cap (player side on t
   for (const role of ['runner', 'chaser'] as Role[]) {
     const other = dailyOpponent(role, seed)
     const player = create(role === 'runner' ? 'chaser' : 'runner', other)
-    expect(player).toMatchObject({ v: 4, setId: 'city-23', seed })
+    expect(player).toMatchObject({ v: 4, setId: 'city-25', seed })
     const end = role === 'runner' ? playback(other, player) : playback(player, other)
     expect(end.result).not.toBeNull()
     expect(end.tick).toBeLessThanOrEqual(capTicks)
   }
 }, 60000)
 
-it('a stored daily (city-9) recording is kept and listed but never matched while the current set is city-22', async () => {
+it('a stored daily (city-9) recording is kept and listed but never matched while the current set is city-24', async () => {
   const data = new Map<string, string>()
   const store = new LocalRecordingStore({ getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) })
   const r = create('runner', dailyOpponent('chaser', seedOf(days[1])))
   r.durationTicks = 600
   await store.save(r)
   expect((await store.list())[0]).toEqual(r)
-  for (let i = 0; i < 4; i++) expect(await store.pickOpponent('chaser', r.meta.rating)).toMatchObject({ setId: 'city-22' })
+  for (let i = 0; i < 4; i++) expect(await store.pickOpponent('chaser', r.meta.rating)).toMatchObject({ setId: 'city-24' })
 })
 
 it('daily strings exist in both languages', () => {
