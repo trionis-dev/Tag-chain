@@ -107,10 +107,11 @@ export function readyHeroes(tier: Tier) {
 
 /** The colours a design's clothes bring; undefined for the usual ones, which are painted in the atlas. */
 export function dyeOf(design?: Design) {
-  const tint = (slot: string) => design?.equipment.find((i) => i.slot === slot)?.tint
-  const outfit = tint('outfit'),
-    cap = tint('cap')
-  return outfit === undefined && cap === undefined ? undefined : { outfit, cap }
+  const piece = (slot: string) => design?.equipment.find((i) => i.slot === slot)
+  const outfit = piece('outfit')?.tint,
+    fade = piece('outfit')?.fade,
+    cap = piece('cap')?.tint
+  return outfit === undefined && cap === undefined ? undefined : { outfit, cap, ...(fade === undefined ? {} : { fade }) }
 }
 /** Load both heroes for a tier, in the clothes of their designs. */
 export async function loadHeroes(tier: Tier, blob: T.Texture, env: T.Texture | null, speeds: Record<Role, number>, designs?: Record<Role, Design>) {

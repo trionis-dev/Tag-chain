@@ -28,6 +28,8 @@ export interface Facts {
   bribes: number
   /** Close calls. */
   near: number
+  /** Minutes of game time the run lasted. */
+  minutes: number
   /** Days in a row of the daily run. */
   streak: number
   /** This run beat a friend's challenge. */
@@ -37,20 +39,28 @@ export interface Facts {
 export interface Goal {
   id: string
   role: Role
-  kind: 'metres' | 'bribes' | 'near' | 'streak' | 'catch' | 'beat'
+  kind: 'metres' | 'minutes' | 'bribes' | 'near' | 'streak' | 'catch' | 'beat'
   n: number
   slot: 'outfit' | 'cap'
   /** Registry id of the piece (content.ts). */
   prize: string
 }
+/** Minutes free that open a piece of clothing on the way to the dawn (docs/dawn/README.md); the last one is the dawn itself. */
+export const steps = [2, 5, 10, 15, 20, 30]
 /** All goals, the easiest of each role first. The first of a role is within reach of a first evening. */
 export const goals: Goal[] = [
   { id: 'run-500', role: 'runner', kind: 'metres', n: 500, slot: 'outfit', prize: 'green' },
   { id: 'near-8', role: 'runner', kind: 'near', n: 8, slot: 'cap', prize: 'sun' },
   { id: 'pay-2', role: 'runner', kind: 'bribes', n: 2, slot: 'outfit', prize: 'red' },
+  { id: 'free-2', role: 'runner', kind: 'minutes', n: 2, slot: 'cap', prize: 'orange' },
   { id: 'run-1500', role: 'runner', kind: 'metres', n: 1500, slot: 'cap', prize: 'dark' },
   { id: 'daily-3', role: 'runner', kind: 'streak', n: 3, slot: 'outfit', prize: 'violet' },
+  { id: 'free-5', role: 'runner', kind: 'minutes', n: 5, slot: 'outfit', prize: 'sea' },
   { id: 'run-4000', role: 'runner', kind: 'metres', n: 4000, slot: 'outfit', prize: 'black' },
+  { id: 'free-10', role: 'runner', kind: 'minutes', n: 10, slot: 'cap', prize: 'snow' },
+  { id: 'free-15', role: 'runner', kind: 'minutes', n: 15, slot: 'outfit', prize: 'wine' },
+  { id: 'free-20', role: 'runner', kind: 'minutes', n: 20, slot: 'outfit', prize: 'cream' },
+  { id: 'free-30', role: 'runner', kind: 'minutes', n: 30, slot: 'outfit', prize: 'dawn' },
   { id: 'catch-1', role: 'chaser', kind: 'catch', n: 1, slot: 'outfit', prize: 'night' },
   { id: 'take-3', role: 'chaser', kind: 'bribes', n: 3, slot: 'outfit', prize: 'sand' },
   { id: 'beat-1', role: 'chaser', kind: 'beat', n: 1, slot: 'outfit', prize: 'winter' },

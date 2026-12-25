@@ -3,6 +3,7 @@
 import { clock } from './feedback'
 import type { Lang } from './strings'
 import { duelWords } from './duel-strings'
+import { goalStrings } from './goal-strings'
 import type { Verdict } from './challenge'
 import type { Role } from './types'
 /** Kept here for the card's callers; the HUD takes it from feedback.ts. */
@@ -25,6 +26,8 @@ export interface CardFacts {
   streak?: number
   /** A finished duel: the target and how it went. Absent: a solo run. */
   duel?: Verdict & { goal: number }
+  /** The runner stayed free to the end: 30 minutes. */
+  free?: boolean
   /** The run has a challenge link, so the card dares the reader to beat it. */
   dare?: boolean
   /** The link lets the reader chase this very run. */
@@ -41,7 +44,7 @@ export interface CardText {
   role: string
   metres: string
   rows: CardRow[]
-  /** Duel only: the outcome banner. */
+  /** The outcome banner: of a duel, or of a runner nobody caught. */
   verdict?: string
   /** With a challenge link: the call to beat this run. */
   dare?: string
@@ -79,6 +82,7 @@ export function cardRows(f: CardFacts): CardText {
     const line = outcome === 'draw' ? s.duelDraw : outcome === 'win' ? s.duelWin : f.role === 'runner' ? s.cardLoss : s.cardLate
     text.verdict = line.replace('{n}', String(Math.abs(margin)))
   }
+  if (f.free && !f.duel) text.verdict = goalStrings[f.lang].card
   if (f.dare) text.dare = dareText(f.lang, f.role, f.metres, f.chase)
   return text
 }
@@ -206,8 +210,8 @@ export function paintCard(pen: Pen, f: CardFacts, shot?: Snapshot) {
   })
   for (const row of card.rows) if (!row.value) write(row.label, mid, 930, 24, w - 60, pale)
   if (card.verdict) {
-    const win = f.duel!.outcome === 'win',
-      draw = f.duel!.outcome === 'draw'
+    const win = !f.duel || f.duel.outcome === 'win',
+      draw = f.duel?.outcome === 'draw'
     slab(pen, win ? green : draw ? '#ffffff' : red, [[36, 506], [w - 24, 494], [w - 36, 570], [24, 582]])
     write(card.verdict, mid, 540, 46, w - 110, win || draw ? navy : '#ffffff')
   }

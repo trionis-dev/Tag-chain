@@ -63,6 +63,9 @@ export function chaseCam(calm: () => boolean) {
     time = 0,
     down = false
   return {
+    /** View angle round the player and a last word on the camera: the dawn after a run sets them (dawn.ts). */
+    angle: 0,
+    shot: undefined as ((camera: T.Object3D) => void) | undefined,
     /** 0..1, read by the tests. */
     get trauma() {
       return trauma

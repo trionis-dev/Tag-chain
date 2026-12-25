@@ -17,7 +17,7 @@ import { endRun } from './skins/kit'
 import { apart, type initial, type Item } from './simulation'
 import type { Role } from './types'
 import { heroesFor, streetFor } from './visual/tiers'
-import { day, lookAt, newLook, runDay, weathers } from './visual/daytime'
+import { day, lookAt, newLook, runDay, runLook, weathers } from './visual/daytime'
 import type { Step } from './loading'
 import type { Particles } from './visual/particles'
 import { chaseCam, spotPhase, type ChaseCam } from './visual/chasecam'
@@ -211,7 +211,11 @@ export function render(
   function atmosphere(z: number, tick: number | null) {
     const place = placeAt(route, z)
     if (tick === null) lookAt(0, clear, look)
-    else lookAt(debug.minute ?? begin + tick / (config.hz * 60), debug.weather ? weathers.get(debug.weather) : run.weather, look)
+    else {
+      const sky = debug.weather ? weathers.get(debug.weather) : run.weather
+      if (debug.minute === null) runLook(begin, tick / (config.hz * 60), sky, look)
+      else lookAt(debug.minute, sky, look)
+    }
     // Share of open sky over the camera: 1 in the street (courtyard included), 0 in an underground hall.
     const sky = Math.min(1, place.sky / 0.35)
     for (const [light, base, color, ground] of lights) {
@@ -336,8 +340,9 @@ export function render(
   /** sub: share of the next simulation tick already elapsed (0..1), used by moving cars only. */
   function frame(state: ReturnType<typeof initial>, role: Role, dt: number, sub = 0) {
     if (!quiet) behind = false
-    // The game camera always follows from behind; a view angle exists only for the capture and budget tools.
-    const angle = (debug.angle ?? 0) % (2 * Math.PI)
+    // The game camera always follows from behind; a view angle exists only for the capture and budget tools
+    // and for the dawn after a run (dawn.ts), which also moves the camera.
+    const angle = (debug.angle ?? cam.angle) % (2 * Math.PI)
     if (debug.tick !== null) {
       state = { ...state, tick: debug.tick }
       sub = 0
@@ -404,6 +409,7 @@ export function render(
     }
     // The capture tools fix the view: they get the plain camera.
     if (debug.angle === null && debug.distance === null) cam.apply(camera, state, role, dt)
+    cam.shot?.(camera)
     clearFor(models[role].root.position, camera)
     fx?.update(player.z, state.tick, config.speed[role], (player.dashT ?? 0) > 0, !!state.result, dt)
     toon?.action(player, Math.abs(state.runner.z - state.chaser.z), !!state.result, dt, reducedMotion())

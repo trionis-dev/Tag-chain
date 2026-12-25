@@ -1,4 +1,5 @@
 import {debug} from './debug'
+import {capTicks,config as c} from './config'
 import {Route,length,current,segments} from './routes'
 import {undergroundKinds} from './visual/underground'
 import {initial,step} from './simulation'
@@ -78,4 +79,27 @@ function preview(types: string[] = undergroundKinds, from = 4) {
     return segments.get(k >= 0 && k % 2 === 0 ? types[k / 2] : 'street')
   }
   return types.map((type, k) => [type, from + 2 * k] as [string, number])
+}
+/**
+ * Debug only (`?debug&stage=N`) on a set with stages (rules 7): the state at the first section of stage N, at the
+ * runner's nominal tick there (traffic, vans and officers keep their absolute timing). `?debug&dawn`: half a minute before
+ * the end of a run, with cash for every bribe. Otherwise the state as given.
+ */
+export function staged(items: Route, state: ReturnType<typeof initial>) {
+  if (debug.on && debug.dawn) {
+    const tick = capTicks - 30 * c.hz,
+      z = (tick / c.hz) * c.speed.runner
+    return { ...state, runner: { ...state.runner, z: z + c.lead, wallet: 1e6 }, chaser: { ...state.chaser, z }, tick, free: tick }
+  }
+  const n = debug.on ? debug.stage : null
+  if (!n || !items.stages || n > items.stages.length) return state
+  const z = items.stages[n - 1].from * length
+  return {
+    ...state,
+    runner: { ...state.runner, z: z + c.lead },
+    chaser: { ...state.chaser, z },
+    tick: Math.round((z * c.hz) / c.speed.runner),
+    // Pressure counts from the staged start, as from a run's start.
+    free: Math.round((z * c.hz) / c.speed.runner),
+  }
 }

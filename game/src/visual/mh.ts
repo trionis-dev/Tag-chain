@@ -100,17 +100,20 @@ function surface(m: T.MeshStandardMaterial, baked: boolean, occlusion: boolean, 
     if (dye) {
       s.uniforms.dyeOutfit = { value: new T.Color(dye.outfit ?? 0) }
       s.uniforms.dyeCap = { value: new T.Color(dye.cap ?? 0) }
-      s.fragmentShader = 'uniform vec3 dyeOutfit, dyeCap;\n' + (print ? dyeUniform : dyeStreet(dye))(s.fragmentShader)
+      if (dye.fade !== undefined) s.uniforms.dyeFade = { value: new T.Color(dye.fade) }
+      s.fragmentShader = 'uniform vec3 dyeOutfit, dyeCap, dyeFade;\n' + (print ? dyeUniform : dyeStreet(dye))(s.fragmentShader)
     }
     s.fragmentShader = patchSurface(s.fragmentShader, s.uniforms, rim, occlusion)
   }
   // Undyed figures keep the program they had.
-  m.customProgramCacheKey = () => humanProgramKey(occlusion, !!print, rim) + (dye ? `-dye${+!!dye.outfit}${+!!dye.cap}` : '')
+  m.customProgramCacheKey = () => humanProgramKey(occlusion, !!print, rim) + (dye ? `-dye${+!!dye.outfit}${+!!dye.cap}${dye.fade === undefined ? '' : '-fade'}` : '')
   return m
 }
 /** Colours of the clothes a hero wears instead of the ones painted in the atlas (content.ts cosmetics). */
 export interface Dye {
   outfit?: number
+  /** Colour of the hem and the cuffs; `outfit` is then the colour of the shoulders. */
+  fade?: number
   cap?: number
 }
 const inside = (r: string) => `step( ${r}.x, u.x ) * step( u.x, ${r}.z ) * step( ${r}.y, u.y ) * step( u.y, ${r}.w )`
@@ -128,7 +131,7 @@ const dyeStreet = (dye: Dye) => (fragment: string) =>
       ${dye.outfit === undefined ? '' : `const vec4 shirt = vec4( 0.5, 0.592, 1.0, 1.0 ), sleeve = vec4( 0.866, 0.0, 1.0, 0.385 ), hood = vec4( 0.375, 0.25, 0.5, 0.375 );
       float cloth = max( ${inside('shirt')}, max( ${inside('sleeve')}, ${inside('hood')} ) );
       cloth *= smoothstep( 0.25, 0.6, ( diffuseColor.b - diffuseColor.r ) / max( diffuseColor.b, 0.002 ) );
-      diffuseColor.rgb = mix( diffuseColor.rgb, dyeOutfit * light / 0.125, cloth );`}
+      diffuseColor.rgb = mix( diffuseColor.rgb, ${dye.fade === undefined ? 'dyeOutfit' : `mix( dyeFade, dyeOutfit, max( ${inside('hood')}, smoothstep( 0.1, 0.8, u.x > 0.866 && u.y < 0.385 ? u.y / 0.385 : ( u.y - 0.592 ) / 0.408 ) ) )`} * light / 0.125, cloth );`}
       ${dye.cap === undefined ? '' : `const vec4 cap = vec4( 0.25, 0.25, 0.375, 0.375 );
       diffuseColor.rgb = mix( diffuseColor.rgb, dyeCap * light / 0.222, ${inside('cap')} );`}
     }`,

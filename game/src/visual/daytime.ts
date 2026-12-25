@@ -191,11 +191,37 @@ export function lookAt(clock: number, weather: Weather, out: Look) {
   out.night = clock >= sunset
   return out
 }
+/** The night of a run ends with it: from this minute the clock goes back through sunset to a low sun, and the sky clears. */
+export const dawnFrom = 27
+const low = 14.5,
+  rose = new T.Color(1.08, 0.74, 0.62),
+  eased = { id: '', sun: [0, 0, 0], fill: [0, 0, 0], grey: 0, sky: 0, far: 0 } as Weather
+/** The look of a run that began at clock `start`, `minute` minutes on. No allocation. */
+export function runLook(start: number, minute: number, weather: Weather, out: Look) {
+  const t = smooth(Math.min(1, Math.max(0, (minute - dawnFrom) / (config.maxMinutes - dawnFrom)))),
+    clock = start + minute
+  if (!t) return lookAt(clock, weather, out)
+  // Past the night key nothing changes any more, so every run leaves the same night.
+  const night = Math.min(28, clock),
+    clear = (n: number) => n + (1 - n) * t
+  eased.id = weather.id
+  for (const k of [0, 1, 2]) {
+    eased.sun[k] = clear(weather.sun[k])
+    eased.fill[k] = clear(weather.fill[k])
+  }
+  eased.sky = clear(weather.sky)
+  eased.far = clear(weather.far)
+  eased.grey = weather.grey * (1 - t)
+  lookAt(night + (low - night) * t, eased, out)
+  // The sky is ahead of the street: rose over the houses while the lamps still burn.
+  out.sky.lerp(rose, t)
+  return out
+}
 /** The look of a run at a tick; `minute` and `weather` override the run's own (debug captures). */
 export function dayLook(seed: number, tick: number, out: Look, minute: number | null = null, weather: string | null = null) {
   const day = runDay(seed)
-  const clock = minute ?? day.start + tick / (config.hz * 60)
-  return lookAt(clock, weather ? weathers.get(weather) : day.weather, out)
+  const sky = weather ? weathers.get(weather) : day.weather
+  return minute === null ? runLook(day.start, tick / (config.hz * 60), sky, out) : lookAt(minute, sky, out)
 }
 const luminance = (c: T.Color) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722
 /**

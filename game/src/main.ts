@@ -2,7 +2,7 @@ import './style.css'
 import { challengeUrl, readChallenge, type Challenge } from './challenge'
 import type { Duel, Track } from './duel'
 import { Bus, type Role, type Action, type RunRecording } from './types'
-import { config as c } from './config'
+import { capTicks, config as c } from './config'
 import { Route, current, length, tempoAt } from './routes'
 import { initial, step } from './simulation'
 import { autopilot, steer } from './bot'
@@ -221,6 +221,8 @@ async function title(error: ui.Trouble | null = null) {
     for (const code of [import('./hud'), runScenery(), import('./visual/tiles'), import('./visual/fleet'), import('./visual/pedestrians')]) code.catch(() => {})
   }
 }
+/** The state a run starts with: a playtest may ask for a later moment (endurance.ts). */
+const staged = (items: Route, state: ReturnType<typeof initial>) => hooks?.staged(items, state) ?? state
 /**
  * `daily`: today's daily run (`dailySet`, the day's seed, the scripted daily opponent) instead of matchmaking. `again`: the
  * same street against this opponent of the last run, on the player's word.
@@ -253,6 +255,7 @@ async function start(role: Role, daily = false, challengeSeed?: number, duel?: D
     const test = challengeSeed === undefined && debug.on && debug.set ? (await import('./trial')).trial(debug.set, opponent.seed, debug.stage, debug.metro) : null
     if (test) debug.stage = test.stage
     const items = new Route(test?.seed ?? opponent.seed, test?.set ?? opponent.setId ?? 'city-1')
+    if (debug.on) hooks ??= await import('./endurance')
     const accounts = role === 'runner' ? [recording, opponent] : [opponent, recording]
     const state = staged(items, initial(accounts[0].startWallet, accounts[1].startWallet))
     const [race, screen] = await Promise.all([duel && raceFor(duel), import('./hud'), runScenery()])
@@ -262,7 +265,6 @@ async function start(role: Role, daily = false, challengeSeed?: number, duel?: D
       { state, role },
       [{ id: 'music', weight: 1, optional: true, timeout: musicWait, run: () => music }],
     )
-    if (debug.on) hooks ??= await import('./endurance')
     play(recording, opponent, view, items, daily ? day : undefined, screen, challengeSeed, duel, race)
   } catch (error) {
     console.error(error)
@@ -354,6 +356,10 @@ function play(
   }
   if (duel && race) race.hud(ui.language(), bus, duel, race.track)
   let saving: Promise<boolean> | undefined
+  // The runner nobody caught sees the dawn over the city (dawn.ts, fetched in the last minute).
+  let dawn: Promise<void> | undefined,
+    sunrise: typeof import('./dawn') | undefined,
+    finale: import('./dawn').Finale | undefined
   function tick() {
     const actions = pending.splice(0)
     // Debug only (tools/shots.mjs): the local role plays itself with the autopilot, recorded as its inputs.
@@ -378,7 +384,9 @@ function play(
       for (const s of items.slots)
         for (const item of s.items)
           if (item.against && item.z === state.chaser.lastZ) bus.emit('stopped', item.obstacle.id === 'scarf' || item.obstacle.id === 'beret')
+    if (role === 'runner' && state.tick > capTicks - 60 * c.hz) dawn ??= import('./dawn').then((m) => void (sunrise = m), () => {})
     if (state.result) {
+      if (state.result === 'runner') finale = sunrise?.finale(ui.language(), items, state, content.themes.get(recording.mapThemeId).built, view.cam)
       detach()
       document.removeEventListener('visibilitychange', returned)
       recording.durationTicks = state.tick
@@ -429,10 +437,10 @@ function play(
     // The cars glide between ticks: the share of the next tick already elapsed (the clock runs ahead of the state).
     const sub = Math.min(1, Math.max(0, accumulator))
     // On a quickening clock a frame holds one tick or two: the runners glide between ticks too.
-    view.frame(items.tempo && !state.result ? glide(before, state, sub) : state, role, dt, sub)
     if (state.result) ended += real
+    view.frame(finale ? finale.at(ended) : items.tempo && !state.result ? glide(before, state, sub) : state, role, dt, sub)
     // A runner who got away gets time to turn and look back before the result screen; a catch lands first.
-    if (!state.result || ended < endBeat[state.result]) requestAnimationFrame(frame)
+    if (!state.result || ended < (finale?.seconds ?? endBeat[state.result])) requestAnimationFrame(frame)
     else {
       // The frame was drawn in this task, so the drawing buffer still holds it: keep it for the result screen.
       let still = ''
@@ -483,23 +491,6 @@ function glide(before: ReturnType<typeof initial>, state: ReturnType<typeof init
     return moved > 0 && moved < 0.5 ? { ...a, z: a.z + moved * sub } : a
   }
   return { ...state, runner: on('runner'), chaser: on('chaser') }
-}
-/**
- * Debug only (`?debug&stage=N`) on a set with stages (rules 7): the state at the first section of stage N, at the
- * runner's nominal tick there (traffic, vans and officers keep their absolute timing). Otherwise the state as given.
- */
-function staged(items: Route, state: ReturnType<typeof initial>) {
-  const n = debug.on ? debug.stage : null
-  if (!n || !items.stages || n > items.stages.length) return state
-  const z = items.stages[n - 1].from * length
-  return {
-    ...state,
-    runner: { ...state.runner, z: z + c.lead },
-    chaser: { ...state.chaser, z },
-    tick: Math.round((z * c.hz) / c.speed.runner),
-    // Pressure counts from the staged start, as from a run's start.
-    free: Math.round((z * c.hz) / c.speed.runner),
-  }
 }
 /** A duel link was opened: say what to beat and wait for the tap that starts it. */
 async function invite(link: Challenge) {

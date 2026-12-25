@@ -20,7 +20,7 @@ Recordings stay in the player's browser. A challenge link carries one to another
 - **Touch:** both in one lane with a gap under 1.15 m, or crossing in one lane within a tick. A runner who falls level with or behind the chaser is touched in any lane.
 - **Bribe:** a touched runner with enough cash pays the chaser automatically. The first bribe is $1,000, and each payment doubles the next. The runner is then immune for 2 seconds, and the chaser drops back by 1.5 seconds of running.
 - **Catch:** a touched runner who cannot pay loses.
-- **Escape:** a runner still free after 30 minutes of game time wins.
+- **Escape:** a runner still free after 30 minutes of game time wins. The night ends in the last three of them, and the run closes with a [dawn](dawn/README.md) over the city.
 - **Wallet:** the balance carries over between normal runs. The bribe price resets. A daily run starts the runner with $1,000 and leaves the saved wallet alone, as do challenges.
 
 ## Moves

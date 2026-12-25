@@ -1,5 +1,5 @@
 import { Registry, type Character, type Cosmetic, type MapTheme, type Obstacle, type Piece } from './registry'
-import type { Slot } from './types'
+import type { Role, Slot } from './types'
 /** Single registration point for content packs. */
 export const content = {
   characters: new Registry<Character>(),
@@ -20,18 +20,25 @@ export const defaults: Record<Slot, string> = {
 export const home = { theme: 'kyiv-day' }
 for (const slot of Object.keys(defaults) as Slot[]) content.cosmetics.register({ slot, id: defaults[slot] })
 // Clothes that goals open (goals.ts, wardrobe.ts). A recording names what its author wore, so an id stays once released.
-for (const [role, slot, id, tint] of [
+for (const [role, slot, id, tint, fade] of [
   ['runner', 'outfit', 'green', 0x2f9e57],
   ['runner', 'outfit', 'red', 0xc93434],
   ['runner', 'outfit', 'violet', 0x7d4bc4],
   ['runner', 'outfit', 'black', 0x2c2f38],
   ['runner', 'cap', 'sun', 0xf2c21a],
   ['runner', 'cap', 'dark', 0x25272e],
+  ['runner', 'cap', 'orange', 0xf0742a],
+  ['runner', 'outfit', 'sea', 0x1fa3a3],
+  ['runner', 'cap', 'snow', 0xeef0f4],
+  ['runner', 'outfit', 'wine', 0x8a2342],
+  ['runner', 'outfit', 'cream', 0xe9dcc0],
+  // The only one in two colours: the sky at dawn.
+  ['runner', 'outfit', 'dawn', 0xffa62e, 0xd8407e],
   ['chaser', 'outfit', 'night', 0x44557a],
   ['chaser', 'outfit', 'sand', 0xb9a072],
   ['chaser', 'outfit', 'winter', 0xd8dee4],
-] as const)
-  content.cosmetics.register({ role, slot, id, tint })
+] as [Role, Slot, string, number, number?][])
+  content.cosmetics.register({ role, slot, id, tint, fade })
 // Photo looks are separate chunks, downloaded only on the medium and high tiers.
 content.characters.register({
   id: 'runner',

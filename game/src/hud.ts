@@ -1,5 +1,7 @@
 // What is on the screen during a run: the HUD and the place signs. Loads with a run, apart from the menu's screens (ui.ts).
 import { fork } from './fork'
+import { goalStrings } from './goal-strings'
+import { steps } from './goals'
 import { strings, outcome, paid, funds as money } from './strings'
 import type { City } from './city'
 import { config as c, dangerLevel, type DashLaw } from './config'
@@ -216,6 +218,11 @@ export function hud(bus: Bus, role: Role, law?: DashLaw) {
       .join(':')
     score.textContent = Math.floor(e.metres) + s.m
     tick = e.tick
+    const minute = tick / 60 / c.hz
+    if (role === 'runner' && minute < c.maxMinutes && steps.includes(minute)) {
+      notify(goalStrings[language()].step.replace('{n}', String(minute)).replace('{m}', String(c.maxMinutes - minute)))
+      until = tick + 210
+    }
     if (bribed) notify(paid(language(), bribed, e.price))
     bribed = 0
     if (hint) showHint(hints.at(tick))
