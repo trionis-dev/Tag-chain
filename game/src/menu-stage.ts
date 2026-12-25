@@ -70,10 +70,12 @@ export function menuStage(lobby: HTMLElement, tier: Tier) {
     const scale = next.length ? 1 : 0.74
     cast = next.length ? next : [simple(scene, designs.runner), simple(scene, designs.chaser)]
     for (const [i, figure] of cast.entries()) {
-      const side = i ? 1 : -1
-      figure.root.position.set(side * 0.46, i ? 0.03 : 0, i ? 0 : 0.5)
-      figure.root.rotation.y = Math.PI - side * 0.32
-      figure.root.scale.setScalar(scale * (i ? 0.93 : 1))
+      // Same chase layout as the illustrations: the runner (i 0) leads on the right, closer to the camera;
+      // the chaser follows on the left, a little further back and smaller. Both keep their facing.
+      const runner = i === 0
+      figure.root.position.set(runner ? 0.46 : -0.46, 0, runner ? 0.5 : -0.1)
+      figure.root.rotation.y = Math.PI + (runner ? 0.32 : -0.32)
+      figure.root.scale.setScalar(scale * (runner ? 1 : 0.88))
       scene.add(figure.root)
     }
     draw()

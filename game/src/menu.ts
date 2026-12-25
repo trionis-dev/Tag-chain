@@ -35,6 +35,8 @@ function graphicsControl(g: Graphics, lang: Lang) {
 }
 
 const roles = ['runner', 'chaser'] as const
+/** Left to right on screen: the chaser follows from the van, the runner leads on the right. */
+const chaseOrder = ['chaser', 'runner'] as const
 const icon = (path: string) => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
   stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`
 const shirt = icon('M8 3a4 4 0 0 0 8 0l6 3-2 6-3-1v10H7V11l-3 1-2-6z')
@@ -53,7 +55,7 @@ export function openMenu(start: (role: Role, daily: boolean) => void, error: Tro
     <div class="panorama" aria-hidden="true">${themes.map(t =>
       `<img class="street" data-place="${t.cityId}" src="${art}${backdrop(t.id)}" alt="">`).join('')}</div>
     <div class="ground" aria-hidden="true"></div>
-    <div class="embers"></div><div class="cast">${roles.map(r =>
+    <div class="embers"></div><div class="cast">${chaseOrder.map(r =>
       `<span class="figure ${r}" aria-hidden="true"><img class="${r}" src="${art}${r}.webp" alt=""></span>`).join('')}<button class="view-toggle" type="button" aria-pressed="false">3D</button></div><div class="controls"></div></div>`
   const lobby = main.querySelector<HTMLElement>('.lobby')!
   const controls = lobby.querySelector<HTMLElement>('.controls')!
@@ -102,7 +104,7 @@ export function openMenu(start: (role: Role, daily: boolean) => void, error: Tro
       <h1>${lang === 'uk' ? s.name : `${s.first}-<em>${s.second}</em>`}</h1>
       <footer class="dock">
         ${problem ? `<strong role="alert">${problem}</strong>` : ''}
-        <div class="roles">${roles.map(r => `<button data-pick="${r}">${r === 'runner' ? s.runnerRole : s.chaserRole}</button>`).join('')}</div>
+        <div class="roles">${chaseOrder.map(r => `<button data-pick="${r}">${r === 'runner' ? s.runnerRole : s.chaserRole}</button>`).join('')}</div>
         ${roles.map(r => `<button class="play" id="${r}">${s.play}</button>`).join('')}
         <div class="extras"><button id="clothes">${shirt}${s.wardrobe}</button>
         ${daily ? `<button id="daily" aria-pressed="${today}">${calendar}${s.daily}${daily.streak ? s.dot + daily.streak : ''}</button>` : ''}</div>
