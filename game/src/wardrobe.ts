@@ -1,8 +1,8 @@
 // The wardrobe: every goal and the piece of clothing it opens. A lazy chunk, opened from the menu.
 import './wardrobe.css'
 import { content, defaults } from './content'
-import { goals, reached } from './goals'
-import { goalStrings, task } from './goal-strings'
+import { goals, progress, reached, totals, type Goal } from './goals'
+import { goalStrings, sofar, task } from './goal-strings'
 import { strings, type Lang } from './strings'
 import type { Role, Slot } from './types'
 import { wear, worn } from './wear'
@@ -19,11 +19,17 @@ export function wardrobe(lang: Lang, done: (changed: boolean) => void) {
   const s = strings[lang],
     w = goalStrings[lang],
     open = reached(localStorage),
+    all = totals(localStorage),
     before = JSON.stringify([worn(localStorage, 'runner'), worn(localStorage, 'chaser')])
   const root = document.createElement('article')
   root.className = 'wardrobe'
-  const piece = (role: Role, slot: Slot, id: string, on: boolean, fill: string, name: string, note: string, locked = false) =>
-    `<button type="button" data-role="${role}" data-slot="${slot}" data-id="${id}" aria-pressed="${on}"${locked ? ' disabled' : ''}><i class="${slot}" style="--c:${fill}"></i><b>${name}</b><span>${on ? w.worn : note}</span></button>`
+  const piece = (role: Role, slot: Slot, id: string, on: boolean, fill: string, name: string, note: string, locked = false, bar = '') =>
+    `<button type="button" data-role="${role}" data-slot="${slot}" data-id="${id}" aria-pressed="${on}"${locked ? ' disabled' : ''}><i class="${slot}" style="--c:${fill}"></i><b>${name}</b><span>${on ? w.worn : note}</span>${bar}</button>`
+  // How far a long goal that is still open has come.
+  const way = (g: Goal) => {
+    const done = open.has(g.id) ? undefined : progress(g, all)
+    return done === undefined ? '' : `<u style="--at:${((100 * done) / g.n).toFixed(1)}%">${sofar(lang, g, done)}</u>`
+  }
   const draw = () => {
     const rows = (['runner', 'chaser'] as const).map((role) => {
       const mine = worn(localStorage, role),
@@ -33,7 +39,7 @@ export function wardrobe(lang: Lang, done: (changed: boolean) => void) {
         .map((slot) => piece(role, slot, defaults[slot], mine[slot] === defaults[slot], hex(slot === 'cap' ? def.hat : def.jacket), w.usual, ''))
       const prizes = goals
         .filter((g) => g.role === role)
-        .map((g) => piece(role, g.slot, g.prize, mine[g.slot] === g.prize, colour(g.prize), w.pieces[g.prize], task(lang, g), !open.has(g.id)))
+        .map((g) => piece(role, g.slot, g.prize, mine[g.slot] === g.prize, colour(g.prize), w.pieces[g.prize], task(lang, g), !open.has(g.id), way(g)))
       return `<h3>${role === 'runner' ? s.runnerRole : s.chaserRole}</h3><div class="pieces">${usual.join('')}${prizes.join('')}</div>`
     })
     const at = root.scrollTop

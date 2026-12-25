@@ -32,11 +32,18 @@ for (const [role, slot, id, tint, fade] of [
   ['runner', 'cap', 'snow', 0xeef0f4],
   ['runner', 'outfit', 'wine', 0x8a2342],
   ['runner', 'outfit', 'cream', 0xe9dcc0],
+  ['runner', 'cap', 'mint', 0x5fd3a8],
+  ['runner', 'outfit', 'denim', 0x33507f],
+  ['runner', 'outfit', 'rose', 0xe884a8],
   // The only one in two colours: the sky at dawn.
   ['runner', 'outfit', 'dawn', 0xffa62e, 0xd8407e],
   ['chaser', 'outfit', 'night', 0x44557a],
   ['chaser', 'outfit', 'sand', 0xb9a072],
   ['chaser', 'outfit', 'winter', 0xd8dee4],
+  ['chaser', 'outfit', 'forest', 0x254f38],
+  ['chaser', 'outfit', 'brick', 0x743a2e],
+  ['chaser', 'outfit', 'coal', 0x33363d],
+  ['chaser', 'outfit', 'plum', 0x4d3757],
 ] as [Role, Slot, string, number, number?][])
   content.cosmetics.register({ role, slot, id, tint, fade })
 // Photo looks are separate chunks, downloaded only on the medium and high tiers.
