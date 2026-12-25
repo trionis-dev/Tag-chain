@@ -19,6 +19,16 @@ Checked on 360×740, 320×568 and 740×360 (touch), Ukrainian and English, by sc
 
 ![Result on its side: before, after](result-landscape.webp)
 
+## A run on a phone's side
+
+The panel stood in the middle and the notices over the player's head: on 740×360 they hid the road ahead and the runner. On a
+screen up to 480 px high the panel now sits in the left corner, the place sign in the right one, notices beside the panel and the
+close call under it. Upright nothing changes. Checked at 740×360, 568×320 and 915×412 in both languages.
+
+![On its side: before on the left, now on the right](on-its-side.webp)
+
+To check on a phone: that the corner clears the camera cutout, and that the panel is still read at a glance.
+
 **Paths:** again is one tap (Enter or Space on a keyboard); a challenge link is one tap to accept, and Menu leaves it.
 
 **Tests:** new in `ux.test.ts` (dash hint, both languages complete, the end line). Changed: one line in `rules5.test.ts` (the chaser's end text).
