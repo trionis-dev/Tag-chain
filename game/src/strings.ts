@@ -3,7 +3,7 @@ export const strings = {
   uk: {
     first: 'TAG',
     second: 'CHAIN',
-    name: 'Доганялки / У квача',
+    name: 'У квача',
     language: 'EN',
     city: 'Місто',
     runner: 'Тікати',
