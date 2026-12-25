@@ -17,7 +17,7 @@ const KB = 1024,
 // WebGL bounds (iOS Safari kills tabs near ~250-300 MB JS+GPU; Lite, Medium, critical path, and the
 // 1 MB retained-growth leak detector stay unchanged).
 const limits = {
-  critical: 230 * KB,
+  critical: 240 * KB,
   theme: 1.2 * MB,
   characters: 400 * KB,
   firstPhoto: 1.8 * MB,

@@ -27,7 +27,7 @@ Reports from any phone help; see the [playtest guide](playtest.md).
 | Starter tasks: string parity test, more edge-case tests, a new cap, a guide to the tools | [good first issues](https://github.com/trionis-dev/Tag-chain/labels/good%20first%20issue) |
 | Decide whether Medium stays a separate level, after the 30-minute session | this page |
 
-The start-up bundle is close to its 230 KB limit, so anything new in it means moving something else into a file loaded on demand.
+The start-up bundle limit is 240 KB, so anything new in it still means watching what loads with the first frame.
 
 ## Later
 
