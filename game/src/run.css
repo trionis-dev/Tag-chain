@@ -1,3 +1,13 @@
+/* A phone on its side: the panel goes to the corner and the notices to the top, so that nothing covers the player. */
+@media(max-height:480px) and (min-aspect-ratio:3/2){
+main{--panel:clamp(236px,34vw,290px)}
+main>aside{left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));transform:none;width:var(--panel);padding:8px 14px}
+main aside~#sign:not(:empty){top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right))}
+main aside~#sign.ways.ways{left:calc(max(12px,env(safe-area-inset-left)) + var(--panel) + 12px);margin:0 auto}
+main aside~output:not(:empty){top:calc(max(10px,env(safe-area-inset-top)) + 46px);left:calc(50% + var(--panel)/2)}
+main aside~#near{top:calc(max(10px,env(safe-area-inset-top)) + 146px)}
+main aside.duel~#near{top:calc(max(10px,env(safe-area-inset-top)) + 174px)}
+}
 /* What answers the player during a run (docs/run-feedback): notes flying to the wallet and the lit side of a close call. */
 .note{position:absolute;left:0;top:0;width:34px;height:18px;border-radius:3px;background:linear-gradient(100deg,#58c46b,#a8f0a6 55%,#58c46b);
 border:2px solid #1c6b35;box-shadow:0 0 0 1px #e9ffe2 inset,0 2px 6px #0005;opacity:0;will-change:transform,opacity;pointer-events:none}
