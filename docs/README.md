@@ -71,4 +71,4 @@ The notes below record why something was built and what was measured at the time
 | Home screen install | [install](install/README.md) |
 | Reviewing a pull request | [review checklist](review-checklist.md) |
 | Playtesting a build | [playtest guide](playtest.md) |
-| Contributing | [contribution guide](../CONTRIBUTING.md) |
+| Contributing | [contribution guide](../CONTRIBUTING.md), [contributor agreement](../CLA.md) |
