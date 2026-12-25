@@ -189,7 +189,7 @@ async function title(error: ui.Trouble | null = null) {
   let dispose: () => void
   try {
     const { openMenu } = await import('./menu')
-    dispose = openMenu(start, error, graphics(), dailyOn ? shownStreak(readDaily(localStorage), today()) : undefined)
+    dispose = openMenu(start, enter, error, graphics(), dailyOn ? shownStreak(readDaily(localStorage), today()) : undefined)
   } catch (problem) {
     console.error(problem)
     return ui.broken()
@@ -480,12 +480,21 @@ async function invite(link: Challenge) {
     const [m, view] = await Promise.all([import('./duel'), import('./duel-view')])
     const duel = m.open(link)
     if (!duel) return void title('link')
-    view.invite(ui.language(), duel, (d) => void start(d.role, false, d.seed, d), () => void title(), await m.pursuit(duel))
+    const chase = await m.pursuit(duel)
+    // Opened from the menu: its stage goes before the invitation takes the page.
+    closeMenu()
+    closeMenu = () => {}
+    view.invite(ui.language(), duel, (d) => void start(d.role, false, d.seed, d), () => void title(), chase)
     view.ahead(tier(), style)
   } catch (error) {
     console.error(error)
     void title('start')
   }
+}
+/** Go into a challenge, from the page address or the menu: numbers to beat are shown first, a seed alone starts at once. */
+function enter(link: Challenge) {
+  if (link.goal) void invite(link)
+  else void start(link.role, false, link.seed)
 }
 // Look-dev slice of the visual overhaul (docs/visual): a separate chunk, opened only with ?lookdev.
 const params = new URLSearchParams(location.search)
@@ -494,8 +503,7 @@ const challenge = readChallenge(location.search)
 if (params.get('bench') === '1') void import('./bench').then((m) => m.start(params.get('tier')))
 else if (params.has('lookdev')) void import('./visual/slice').then((m) => m.start())
 else if (challenge === 'bad') void title('link')
-else if (challenge?.goal) void invite(challenge)
-else if (challenge) void start(challenge.role, false, challenge.seed)
+else if (challenge) enter(challenge)
 else title()
 // Phone performance overlay (docs/visual/perf): a separate chunk, opened only with ?perf.
 if (perf.on && params.get('bench') !== '1') void import('./perf').then((m) => m.start(quality))

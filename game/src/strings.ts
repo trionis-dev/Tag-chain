@@ -148,6 +148,27 @@ export const strings = {
     daily: 'Забіг дня',
     dailyPick: 'Забіг дня: обери роль',
     dailyStreak: 'серія {n}',
+    // The menu's challenge screen. {n} is the number of the street (the seed).
+    dare: {
+      name: 'Виклик',
+      close: 'Закрити',
+      side: 'Роль',
+      fresh: 'Нова вулиця',
+      another: 'Інша',
+      about: 'За цим номером або посиланням друг біжить тією самою вулицею.',
+      send: 'Поділитися',
+      text: 'Кидаю виклик на вулиці № {n}. Біжи тією самою!',
+      join: 'Маєш виклик?',
+      entry: 'Номер або посилання',
+      go: 'Вперед',
+      problems: {
+        empty: 'Введи номер або встав посилання',
+        seed: 'Номер має бути від 1 до 999999',
+        reserved: 'Цей номер зайнятий самою грою. Спробуй інший',
+        link: 'Посилання пошкоджене або не від цієї гри. Скопіюй його ще раз',
+        set: 'Ця версія гри не знає вулиці цього виклику. Онови сторінку',
+      },
+    },
     // Result card (local PNG). No player name is ever drawn.
   },
   en: {
@@ -293,6 +314,26 @@ export const strings = {
     daily: 'Daily run',
     dailyPick: 'Daily run: pick a role',
     dailyStreak: 'streak {n}',
+    dare: {
+      name: 'Challenge',
+      close: 'Close',
+      side: 'Role',
+      fresh: 'New street',
+      another: 'Another',
+      about: 'With this number or link a friend runs the same street.',
+      send: 'Share',
+      text: 'I challenge you on street № {n}. Run the same one!',
+      join: 'Got a challenge?',
+      entry: 'Number or link',
+      go: 'Go',
+      problems: {
+        empty: 'Type a number or paste a link',
+        seed: 'The number must be from 1 to 999999',
+        reserved: 'The game keeps this number for itself. Try another',
+        link: 'This link is damaged or not from this game. Copy it again',
+        set: 'This version of the game does not know the street of this challenge. Reload the page',
+      },
+    },
   },
 }
 /** Supported UI languages. */

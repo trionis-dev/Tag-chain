@@ -1,6 +1,7 @@
 import { strings, type Lang } from './strings'
 import { content, defaults, home, writeCity } from './content'
 import type { Role } from './types'
+import type { Challenge } from './challenge'
 import { current } from './routes'
 import type { Setting } from './tier'
 import { styles, type Style } from './visual/style'
@@ -41,13 +42,14 @@ const icon = (path: string) => `<svg aria-hidden="true" viewBox="0 0 24 24" fill
   stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`
 const shirt = icon('M8 3a4 4 0 0 0 8 0l6 3-2 6-3-1v10H7V11l-3 1-2-6z')
 const calendar = icon('M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M9 15l2 2 4-4')
+const flag = icon('M5 21V4m0 1c5-3 9 3 14 0v9c-5 3-9-3-14 0')
 const sliders = icon('M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10M7 4h4v4H7zM13 10h4v4h-4zM7 16h4v4H7z')
 let settings = false
 let selected: Role = 'runner'
 let today = false
 
 /** One persistent stage per visit. Switching the language only rebuilds the controls. */
-export function openMenu(start: (role: Role, daily: boolean) => void, error: Trouble | null, graphics: Graphics, daily?: { streak: number; best: number }) {
+export function openMenu(start: (role: Role, daily: boolean) => void, enter: (link: Challenge) => void, error: Trouble | null, graphics: Graphics, daily?: { streak: number; best: number }) {
   const main = document.querySelector('main')!
   const themes = content.themes.all()
   const art = import.meta.env.BASE_URL + 'menu/'
@@ -91,7 +93,7 @@ export function openMenu(start: (role: Role, daily: boolean) => void, error: Tro
         ${problem ? `<strong role="alert">${problem}</strong>` : ''}
         <div class="roles">${chaseOrder.map(r => `<button data-pick="${r}">${r === 'runner' ? s.runnerRole : s.chaserRole}</button>`).join('')}</div>
         ${roles.map(r => `<button class="play" id="${r}">${s.play}</button>`).join('')}
-        <div class="extras"><button id="clothes">${shirt}${s.wardrobe}</button>
+        <div class="extras"><button id="clothes">${shirt}${s.wardrobe}</button><button id="dare">${flag}${s.dare.name}</button>
         ${daily ? `<button id="daily" aria-pressed="${today}">${calendar}${s.daily}${daily.streak ? s.dot + daily.streak : ''}</button>` : ''}</div>
       </footer>
       <div class="opts" id="settings" ${settings ? '' : 'hidden'}><label><input type="checkbox" id="music" ${musicOn() ? 'checked' : ''}>${s.music}</label>
@@ -109,6 +111,15 @@ export function openMenu(start: (role: Role, daily: boolean) => void, error: Tro
           applyTints()
         }
         controls.querySelector<HTMLButtonElement>('#clothes')?.focus({ preventScroll: true })
+      })
+    }))
+    button('#dare', () => void import('./challenge-menu').then(m => {
+      if (!lobby.isConnected || lobby.inert) return
+      lobby.inert = true
+      m.challengeMenu(lang, selected, link => { settings = today = false; enter(link) }, role => {
+        lobby.inert = false
+        pick(role)
+        controls.querySelector<HTMLButtonElement>('#dare')?.focus({ preventScroll: true })
       })
     }))
     button('#lang', () => { toggleLanguage(); draw() })

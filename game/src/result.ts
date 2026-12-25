@@ -13,50 +13,10 @@ import { readDaily } from './daily'
 import { verdict, type Goal } from './challenge'
 import type { CardFacts } from './card'
 import { run } from './hud'
+import { send } from './send-link'
 import { button, language } from './ui'
 import './way.css'
 const main = document.querySelector('main')!
-/**
- * Copy a link in the tap that asked for it. Without clipboard access the link appears in a selected field, ready to be
- * copied by hand, and this resolves to false.
- */
-async function copy(link: string) {
-  try {
-    await navigator.clipboard.writeText(link)
-    return true
-  } catch {
-    let field = main.querySelector<HTMLInputElement>('#link')
-    if (!field) {
-      field = document.createElement('input')
-      field.id = 'link'
-      field.readOnly = true
-      field.value = link
-      main.querySelector('.send')!.after(field)
-    }
-    field.focus({ preventScroll: true })
-    field.select()
-    try {
-      if (!document.execCommand('copy')) return false
-      field.remove()
-      return true
-    } catch {
-      return false
-    }
-  }
-}
-/** On a phone the link goes to its share sheet with a line of text (null: shown, nothing more to say); elsewhere it is copied. */
-async function send(link: string, words: () => Promise<string>) {
-  if (matchMedia('(pointer:coarse)').matches && typeof navigator.share === 'function')
-    try {
-      const text = await words()
-      await navigator.share({ text, url: link })
-      return null
-    } catch (error) {
-      // Closed by the player: not a failure.
-      if ((error as Error).name === 'AbortError') return null
-    }
-  return copy(link)
-}
 /** End screen after saving. `still` is the last frame of the run (image URL), shown behind the result. */
 export function result(
   role: Role,
@@ -140,7 +100,7 @@ export function result(
   const dare = main.querySelector<HTMLButtonElement>('#challenge')
   if (dare)
     dare.onclick = () =>
-      void send(link, () => cards.then((m) => m.dareText(lang, role, metres, chase))).then((ok) => {
+      void send(link, () => cards.then((m) => m.dareText(lang, role, metres, chase)), main.querySelector('.send')!).then((ok) => {
         if (ok === null) return
         dare.textContent = ok ? s.copied : s.copyManual
         if (ok) setTimeout(() => (dare.textContent = daring), 2500)
