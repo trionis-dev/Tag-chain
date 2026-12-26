@@ -137,6 +137,10 @@
 .lobby #city {margin-right:auto; min-width:0}
 .lobby #city button,.lobby .roles button {min-height:40px; padding:0 clamp(10px,4vw,24px); background:transparent; border:none; box-shadow:none}
 .lobby #city button[aria-pressed=true],.lobby #daily[aria-pressed=true] {background:var(--gold); color:var(--ink)}
+@media (max-width:400px) {
+  .lobby #city {flex:0 1 auto}
+  .lobby #city button {flex:1 1 0; min-width:0; white-space:normal; line-height:1.15; padding:3px 4px; letter-spacing:0; font-size:clamp(10px,3vw,14px)}
+}
 .lobby .roles {width:min(86%,380px); margin:0 auto}
 .lobby .roles button {flex:1 1 0}
 .lobby .roles button {font:bold italic 17px Arial,sans-serif}

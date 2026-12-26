@@ -38,7 +38,7 @@ it('replays a recording identically whichever city theme its run uses (F-06)', (
 
 it('adds a home city from its definition and content.ts only (F-03b)', () => {
   const kyiv = content.themes.get('kyiv-day')
-  expect(kyiv.name).toEqual({ uk: 'Київ', en: 'Kyiv' })
+  expect(kyiv.name).toEqual({ uk: 'Незламний Київ', en: 'Unbreakable Kyiv' })
   content.themes.register({ ...kyiv, id: 'f03-map', cityId: 'f03-city', name: { uk: 'Львів', en: 'Lviv' } })
   const previous = home.theme
   home.theme = 'f03-map'
