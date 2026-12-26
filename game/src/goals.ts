@@ -57,6 +57,7 @@ export const goals: Goal[] = [
   { id: 'free-2', role: 'runner', kind: 'minutes', n: 2, slot: 'cap', prize: 'orange' },
   { id: 'run-1500', role: 'runner', kind: 'metres', n: 1500, slot: 'cap', prize: 'dark' },
   { id: 'daily-3', role: 'runner', kind: 'streak', n: 3, slot: 'outfit', prize: 'violet' },
+  { id: 'near-15', role: 'runner', kind: 'near', n: 15, slot: 'cap', prize: 'cobalt' },
   { id: 'free-5', role: 'runner', kind: 'minutes', n: 5, slot: 'outfit', prize: 'sea' },
   { id: 'run-4000', role: 'runner', kind: 'metres', n: 4000, slot: 'outfit', prize: 'black' },
   { id: 'near-100', role: 'runner', kind: 'near', n: 100, sum: true, slot: 'cap', prize: 'mint' },

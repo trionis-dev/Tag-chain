@@ -1,3 +1,4 @@
+import { cobalt } from './cobalt'
 import { Registry, type Character, type Cosmetic, type MapTheme, type Obstacle, type Piece } from './registry'
 import type { Role, Slot } from './types'
 /** Single registration point for content packs. */
@@ -46,6 +47,7 @@ for (const [role, slot, id, tint, fade] of [
   ['chaser', 'outfit', 'plum', 0x4d3757],
 ] as [Role, Slot, string, number, number?][])
   content.cosmetics.register({ role, slot, id, tint, fade })
+content.cosmetics.register(cobalt)
 // Photo looks are separate chunks, downloaded only on the medium and high tiers.
 content.characters.register({
   id: 'runner',

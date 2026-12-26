@@ -111,7 +111,7 @@ Every export and public member has a JSDoc comment; a test enforces it. The rule
 2. Import it in `game/src/content.ts` and register once with `content.cosmetics.register(berry)`.
 3. Equip it through `defaults.cap = 'berry'` after registration, or set the cap ID on a new recording before load. Keep old IDs registered: saved recordings name them.
 
-To make it a reward, give the cosmetic a `role`, add a goal in `game/src/goals.ts` and name both in `game/src/goal-strings.ts`.
+To make it a reward, give the cosmetic a `role`, add a goal in `game/src/goals.ts` and name both in `game/src/goal-strings.ts`. `game/src/cobalt.ts`, the blue cap, is a whole example: its goal is `near-15`.
 
 ## Add a city map theme
 

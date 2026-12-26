@@ -1,5 +1,6 @@
 // Goals that open clothes, and what the players wear (docs/goals/README.md).
 import { describe, expect, it } from 'vitest'
+import { cobalt } from '../src/cobalt'
 import { content, defaults } from '../src/content'
 import { goalStrings, sofar, task } from '../src/goal-strings'
 import { collect, goals, goalsKey, meets, openGoal, progress, reached, totals, totalsKey, type Facts } from '../src/goals'
@@ -91,6 +92,21 @@ describe('goals', () => {
   })
 })
 describe('clothes', () => {
+  it('have the blue cap from a file of its own, and still every piece released before it', () => {
+    expect(content.cosmetics.get('cobalt')).toBe(cobalt)
+    expect(cobalt).toMatchObject({ id: 'cobalt', slot: 'cap', role: 'runner' })
+    expect(defaults).toEqual({ cap: 'standard', outfit: 'street', shoes: 'trainers', reaction: 'steady', dance: 'stride' })
+    // Saved recordings name these.
+    for (const id of ['standard', 'sun', 'dark', 'orange', 'snow', 'mint']) expect(content.cosmetics.get(id).slot).toBe('cap')
+    const caps = content.cosmetics.all().filter((p) => p.slot === 'cap' && p.tint !== undefined)
+    expect(new Set(caps.map((p) => p.tint)).size).toBe(caps.length)
+    // Fifteen close calls open it and put it on; the recording of the next run carries it.
+    const s = shelf()
+    expect(collect(s, run({ near: 14 }), reached(s)).map((g) => g.prize)).toEqual(['sun'])
+    expect(collect(s, run({ near: 15 }), reached(s)).map((g) => g.prize)).toEqual(['cobalt'])
+    const r = { ...create('runner'), cosmetics: worn(s, 'runner') }
+    expect(dyeOf(load(validate(JSON.parse(JSON.stringify(r)))))).toEqual({ cap: cobalt.tint })
+  })
   it('are worn only by their role, only in their slot, and only if they exist', () => {
     const s = shelf({ [wearKey]: JSON.stringify({ runner: { outfit: 'night', cap: 'green', shoes: 'gone' }, chaser: { outfit: 'winter' } }) })
     expect(worn(s, 'runner')).toEqual(defaults)

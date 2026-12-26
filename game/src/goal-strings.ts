@@ -40,7 +40,7 @@ export const goalStrings = {
     pieces: {
       green: 'зелене худі', red: 'червоне худі', violet: 'фіолетове худі', black: 'чорне худі', sun: 'жовта кепка', dark: 'чорна кепка',
       orange: 'помаранчева кепка', sea: 'бірюзове худі', snow: 'біла кепка', wine: 'вишневе худі', cream: 'кремове худі', dawn: 'худі «Світанок»',
-      mint: 'м’ятна кепка', denim: 'джинсове худі', rose: 'рожеве худі',
+      mint: 'м’ятна кепка', cobalt: 'синя кепка', denim: 'джинсове худі', rose: 'рожеве худі',
       night: 'нічна форма', sand: 'піщана форма', winter: 'зимова форма',
       forest: 'лісова форма', brick: 'цегляна форма', coal: 'вугільна форма', plum: 'сливова форма',
     } as Record<string, string>,
@@ -78,7 +78,7 @@ export const goalStrings = {
     pieces: {
       green: 'green hoodie', red: 'red hoodie', violet: 'violet hoodie', black: 'black hoodie', sun: 'yellow cap', dark: 'black cap',
       orange: 'orange cap', sea: 'teal hoodie', snow: 'white cap', wine: 'cherry hoodie', cream: 'cream hoodie', dawn: '“Dawn” hoodie',
-      mint: 'mint cap', denim: 'denim hoodie', rose: 'pink hoodie',
+      mint: 'mint cap', cobalt: 'blue cap', denim: 'denim hoodie', rose: 'pink hoodie',
       night: 'night uniform', sand: 'sand uniform', winter: 'winter uniform',
       forest: 'forest uniform', brick: 'brick uniform', coal: 'coal uniform', plum: 'plum uniform',
     } as Record<string, string>,
