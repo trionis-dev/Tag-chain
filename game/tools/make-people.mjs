@@ -456,3 +456,5 @@ const sheet = () => sharp(atlas, { raw: { width: SIZE, height: SIZE, channels: 3
 // sharp writes no metadata unless asked to.
 await sheet().webp({ quality: 82, effort: 6, smartSubsample: true }).toFile(join(out, 'people.webp'))
 await sheet().resize(SIZE / 2, SIZE / 2, { kernel: 'lanczos3' }).webp({ quality: 80, effort: 6, smartSubsample: true }).toFile(join(out, 'people-1k.webp'))
+// The distant figures of officers and soldiers, from the file just written.
+await import('./make-people-far.mjs')
