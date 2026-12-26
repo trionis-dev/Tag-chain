@@ -2,20 +2,20 @@
 
 One task is one branch from the current `main` and one pull request; take any free task.
 
-Every branch: `npm run verify` in `game/` is green before pushing; the critical path (HTML + JS + CSS, gzip) stays at or under 240 KB (231.6 KB on `main` now); released route sets, saved recordings and challenge links keep working; UK and EN strings stay in tables; notes and real captures of visual changes go in `docs/<step>/`.
+Every branch: `npm run verify` in `game/` is green before pushing; the critical path (HTML + JS + CSS, gzip) stays at or under 240 KB (231.5 KB on `main` now); released route sets, saved recordings and challenge links keep working; UK and EN strings stay in tables; notes and real captures of visual changes go in `docs/<step>/`.
 
-## 1. The runtime budget covers the Comic look and the dawn
+## 1. The scripts in `game/tools/` are written down in one place
 
-`docs/visual/perf/budget.md` records the memory and scene limits on set `city-26` in Kyiv and Lviv, and says the check does not cover the Comic look or the dawn. `npm run budget` plays the Classic look. The dawn comes only at the end of a 30-minute run; `?debug&dawn` starts a runner half a minute before it, and `?style=comic` chooses the Comic look for that page load.
+`game/README.md` names some of the commands, and the rest of `game/tools/` is described only at the top of each script. There is no `game/tools/README.md`.
 
-- Done when: the runtime budget can be measured with the Comic look, and through the dawn, in both cities and on all three tiers, without changing what the default Classic run measures.
-- The numbers go in `docs/visual/perf/budget.md`. If a memory or scene limit fails there, the change brings it back within that limit and leaves released route sets, saved recordings and the Classic look as they are.
-- Frame times from software rendering are not treated as phone results.
+- Done when: `game/tools/README.md` lists each script with a one-line purpose, the command that runs it, whether it needs Playwright with Chromium, and where it writes its output.
+- `game/README.md` links to that page.
+- The page has no personal details. `npm run check:privacy` and `npm run check:images` pass in `game/`.
 
-## 2. The short-run tip uses the string tables
+## 2. Registry and the frame-time ring have edge-case tests
 
-The one tip after a short run keeps its Ukrainian and English lines in `tipWords` in `game/src/tip.ts`. The other player-facing lines live in the string tables.
+`Registry` in `game/src/registry.ts` throws on a duplicate id and on an unknown id, and returns definitions in insertion order. `Ring` in `game/src/perf-stats.ts` keeps the last frames and feeds the percentiles. The current tests cover the ring keeping the last frames, and do not pin the duplicate-id throw, the unknown-id throw, insertion order, wrap-around past capacity together with `clear()`, or an empty ring.
 
-- Done when: those lines are in the string tables, with the same words for a finger and for a keyboard in both languages; the tip still picks the same advice, and a run longer than a minute, a duel and the chaser still show what they show now.
-- `game/tests/tip.test.ts` still passes, and a check covers that the moved lines stay in both languages.
-- The critical path stays at or under 240 KB.
+- Done when: tests cover a duplicate id, an unknown id, and insertion order of `all()`; and cover the ring wrapping past its capacity, `clear()`, and `nearestRank` on an empty ring.
+- The tests are deterministic and need no timers or DOM.
+- `npm run verify` in `game/` stays green, and the critical path stays at or under 240 KB.
