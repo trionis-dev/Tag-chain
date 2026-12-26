@@ -56,6 +56,11 @@ export type P3 = readonly [number, number, number]
  * reads the route and changes the picture alone, so every recording replays in every city.
  */
 export interface City {
+  /** River locations dress the full section instead of adding details to a street. */
+  river?: boolean
+  /** Optional location-specific appearances, built by the lazy city module. */
+  actor?: (role: import('./types').Role) => import('./look').Model
+  threats?: typeof import('./crowd').crowd
   /** The same route with the look the city gives its sections (Lviv has no metro). */
   view(route: Route): Route
   /** Street of section i. */

@@ -392,6 +392,10 @@ export function sign(course: Route, z: number, tick = 0, city?: City, lane = 0) 
     return
   }
   if (node.className) node.className = ''
+  if (city?.river) {
+    node.textContent = van ? strings[language()].boats : to?.name[language()] ?? ''
+    return
+  }
   node.textContent = van ? labels.van : extra ? labels[extra] : to ? to.name[language()] : near ? (labels[name] ?? '') : ''
 }
 

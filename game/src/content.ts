@@ -1,3 +1,4 @@
+import { strings } from './strings'
 import { cobalt } from './cobalt'
 import { Registry, type Character, type Cosmetic, type MapTheme, type Obstacle, type Piece } from './registry'
 import type { Role, Slot } from './types'
@@ -107,6 +108,15 @@ content.themes.register({
   props: ['trees', 'flags', 'lights'],
   photo: () => import('./skins/lviv').then((m) => m.load()),
   city: () => import('./cities/lviv').then((m) => m.lviv),
+})
+content.themes.register({
+  id: 'tisza-day',
+  cityId: 'tisza',
+  name: { uk: strings.uk.tisza, en: strings.en.tisza },
+  palette: { sky: 0x8dd3f2, road: 0x318e95, leaves: 0x518550 },
+  buildings: [0xd7c893],
+  props: ['trees'],
+  city: () => import('./cities/tisza').then(m => m.tisza),
 })
 /** Where the menu keeps the chosen city. */
 const cityKey = 'tag-chain.city.v1'

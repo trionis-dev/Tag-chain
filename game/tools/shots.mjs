@@ -634,6 +634,35 @@ if (process.argv[4] === 'metro') {
   await server.close()
   process.exit(0)
 }
+if (process.argv[4] === 'tisza') {
+  for (const role of ['runner', 'chaser']) {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.5, locale: 'uk-UA', isMobile: true, hasTouch: true })
+    page.on('pageerror', e => console.error(e.message))
+    await page.addInitScript(() => localStorage.setItem('tag-chain.hints', 'runner,chaser'))
+    await page.goto(base + '?tier=lite&debug')
+    await menu(page)
+    await page.click('[data-theme=tisza-day]')
+    await play(page, role, 'lite')
+    await page.evaluate(() => { window.tagChain.paused = true })
+    const [boat, duck] = await page.evaluate(() => {
+      const items = window.tagChain.route.slots.flatMap(s => s.items).filter(i => i.z > 16)
+      const rower = i => i.obstacle.kind === 'officer' && i.obstacle.id !== 'cap'
+      return [items.find(rower)?.z, items.find(i => !rower(i) && !['cash', 'power'].includes(i.obstacle.kind) && !i.flow)?.z]
+    })
+    for (const [label, distance, angle] of [[role, 14, 0], ...(role === 'runner' ? [['portrait', 15, Math.PI], ['oar', (boat ?? 55) - 6, 0], ['ducks', (duck ?? 45) - 5, 0]] : [])]) {
+      await page.evaluate(async opts => {
+        Object.assign(window.tagChain, opts)
+        for (let i = 0; i < 5; i++) await new Promise(requestAnimationFrame)
+      }, { distance, angle, tick: Math.round(distance * 60 / 11) })
+      await page.screenshot({ path: join(out, label + '.jpg'), quality: 90 })
+      console.log(label, distance)
+    }
+    await page.close()
+  }
+  await browser.close()
+  await server.close()
+  process.exit(0)
+}
 if (process.argv[4] === 'lviv') {
   // First and number of sections of each street and metres to its landmark (src/cities/lviv.ts): the default plan stands
   // 44 to 60 m before the landmark in the first section of the street that has a building line for it.

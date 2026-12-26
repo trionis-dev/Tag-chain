@@ -1474,6 +1474,10 @@ export function scenery(scene: T.Scene, route: Route, tier: Tier, photo?: Street
         if (baked) baked.section(s.index, kind, origin.x, origin.z, origin.yaw, bent)
         else moves.push([s.index, origin.x, origin.z, origin.yaw, bent])
       }
+      if (town?.river && dresser) {
+        town.dress(dresser, route, s, start)
+        continue
+      }
       const street = town?.street(s.index)
       ground = street?.setts ? setts : road
       const own = ['courtyard', 'park', 'fork', 'underpass'].includes(kind)
