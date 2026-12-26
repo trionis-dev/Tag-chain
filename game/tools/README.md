@@ -50,7 +50,7 @@ In the same browser without Playwright the update went through in 3 of 3 tries (
 |---|---|---|---|---|---|
 | `shots.mjs` | Screenshots of the game, on phone and desktop sizes | `npm run shots -- <folder> [tiers] [mode]` | yes | yes | JPEG files in the folder, by default `docs/v3/` |
 | `cast/shots.mjs` | The people of the game side by side, on the page `cast/index.html` drawn by `cast/preview.ts` | `node tools/cast/shots.mjs <folder>` | yes | no | JPEG files in the folder, by default `docs/v2/` |
-| `cast/game-shots.mjs` | The people of version 2 in a run. **Does not run now:** it waits for the 3D menu that the illustrated one replaced | `node tools/cast/game-shots.mjs <folder>` | yes | yes | JPEG files in the folder, by default `docs/v2/` |
+| `cast/game-shots.mjs` | Every officer, grandmother and woman of a run on Medium: behind the runner, in the orbit, at a strike | `node tools/cast/game-shots.mjs <folder>` | yes | yes | ten JPEG files in the folder, which has to be named |
 
 Always name a folder for captures: the defaults overwrite pictures of old reports. The modes of `shots.mjs` capture one subject each, for
 example `style` for both looks or `lviv` for Lviv; they are described at the top of the script.
