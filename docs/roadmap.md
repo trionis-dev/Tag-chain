@@ -2,7 +2,7 @@
 
 What is being worked on, what may follow, and what has shipped. Items are not promises, and there are no dates.
 
-**Current state.** Normal runs use the route set `city-26`, and the daily run uses the same rules as `city-27`. The game has two cities, challenge links, Classic and Comic looks and three quality levels. Recordings live in the player's browser; there is no server.
+**Current state.** Normal runs use the route set `city-26`, and the daily run uses the same rules as `city-27`. The game has locations chosen in the menu, challenge links, Classic and Comic looks and quality levels. Recordings live in the player's browser; there is no server.
 
 **Performance targets.** Max aims for 60 fps on a Pixel 6 Pro class phone. A Redmi 7 class phone stays supported on Lite and Medium. New visual work is built for Max and reaches Lite only when it costs nothing there.
 

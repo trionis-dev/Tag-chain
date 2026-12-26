@@ -2,7 +2,7 @@
   "name": "tag-chain",
   "private": true,
   "version": "1.0.0",
-  "description": "3D chase game in the browser on the streets of Kyiv and Lviv, built with TypeScript and three.js",
+  "description": "3D chase game in the browser, set in Ukrainian locations, built with TypeScript and three.js",
   "license": "GPL-3.0-only",
   "homepage": "https://trionis-dev.github.io/Tag-chain/",
   "repository": {
