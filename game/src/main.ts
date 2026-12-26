@@ -157,13 +157,16 @@ async function loadScreen(
   perf.phase = 'loading'
   const ms: Record<string, number> = {}
   // Photo looks: 0..40% of the bar when they still have to download.
-  const fetching = tier() !== 'lite' && !failed && !loaded.has(themeId)
+  const photo = !!content.themes.get(themeId).photo
+  const fetching = photo && tier() !== 'lite' && !failed && !loaded.has(themeId)
   ui.loading(0, fetching ? 'street' : 'scene')
   const share = fetching ? 0.4 : 0
   // The heroes' files download and decode beside the street's, not after them.
-  if (heroesFor(tier(), !failed)) import('./visual/hero').then((m) => m.readyHeroes(tier()), () => {})
-  const first = await runSteps([{ id: 'street', weight: 1, run: (r) => Promise.all([looksFor(themeId, r), styleCode(), cityOf(themeId)]) }], (f, id) => ui.loading(f * share, id), deadline)
+  if (photo && heroesFor(tier(), !failed)) import('./visual/hero').then((m) => m.readyHeroes(tier()), () => {})
+  const first = await runSteps([{ id: 'street', weight: 1, run: (r) => Promise.all([photo && looksFor(themeId, r), photo && styleCode(), cityOf(themeId)]) }], (f, id) => ui.loading(f * share, id), deadline)
   Object.assign(ms, first.ms)
+  const theme = content.themes.get(themeId)
+  if (theme.city && !photo && !theme.built) throw Error(theme.id)
   const looks = loaded.get(themeId)
   ui.loading(share, 'scene')
   let at = performance.now()
@@ -244,7 +247,7 @@ async function start(role: Role, daily = false, challengeSeed?: number, duel?: D
     const [race, screen] = await Promise.all([duel && raceFor(duel), import('./hud'), runScenery()])
     const view = await loadScreen(
       author.theme.id,
-      (looks) => render(designs, items, author.theme, looks ? tier() : 'lite', looks, race && ((scene) => race.rival(scene, items, author, role, race.track, race.end)), styled(), daily || challengeSeed !== undefined ? undefined : nextTurn(localStorage)),
+      (looks) => render(designs, items, author.theme, looks ? tier() : 'lite', looks, race && ((scene) => race.rival(scene, items, author, role, race.track, race.end)), author.theme.built?.river ? undefined : styled(), daily || challengeSeed !== undefined ? undefined : nextTurn(localStorage)),
       { state, role },
       [{ id: 'music', weight: 1, optional: true, timeout: musicWait, run: () => music }],
     )

@@ -55,7 +55,7 @@ export function openMenu(start: (role: Role, daily: boolean) => void, enter: (li
   const themes = content.themes.all()
   const art = import.meta.env.BASE_URL + 'menu/'
   main.innerHTML = `<div class="lobby">
-    <div class="panorama" aria-hidden="true">${themes.map(t =>
+    <div class="panorama" aria-hidden="true">${themes.filter(t => t.cityId !== 'tisza').map(t =>
       `<img class="street" data-place="${t.cityId}" src="${art}${backdrop(t.id)}" alt="">`).join('')}</div>
     <div class="ground" aria-hidden="true"></div>
     <div class="embers"></div><div class="cast">${chaseOrder.map(r =>
@@ -129,7 +129,7 @@ export function openMenu(start: (role: Role, daily: boolean) => void, enter: (li
     function showCity() {
       for (const b of cities) b.setAttribute('aria-pressed', String(b.dataset.theme === home.theme))
       for (const img of lobby.querySelectorAll<HTMLImageElement>('.street'))
-        img.classList.toggle('active', img.dataset.place === content.themes.get(home.theme).cityId)
+        img.classList.toggle('active', img.src.endsWith('/' + backdrop(home.theme)))
     }
     for (const b of cities) b.onclick = () => {
       home.theme = b.dataset.theme!

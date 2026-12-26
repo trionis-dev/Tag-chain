@@ -81,6 +81,11 @@ export function render(
   const moving = town?.live(scene, route, photo ? tier : 'lite')
   toon?.world(scene, camera)
   const model = (role: Role): Model => {
+    if (town?.actor) {
+      const actor = town.actor(role)
+      scene.add(actor.root)
+      return actor
+    }
     const look = photo && looks[role]
     return look ? look.build(scene, designs[role], tier) : character(scene, designs[role])
   }
@@ -120,7 +125,7 @@ export function render(
   /** While the loading screen draws warm-up frames, the debug stats (read by the tools) stay untouched. */
   let quiet = false
   const firstBatch = scene.children.length
-  const cast = crowd(scene, route, !!photo, photo?.cash, photo?.cast, photo?.faces, tier, town && ((i) => !!town.street(i).tram))
+  const cast = (town?.threats ?? crowd)(scene, route, !!photo, photo?.cash, photo?.cast, photo?.faces, tier, town && ((i) => !!town.street(i).tram))
   const bundles = scene.getObjectByName('cash') as T.InstancedMesh
   let grab = 0
   const batches = photo ? scene.children.slice(firstBatch) : undefined
@@ -399,8 +404,8 @@ export function render(
     const eye = path(x * 0.74 + way(role, back) + Math.sin(angle) * radius, back)
     const aim = path(x * 0.78 + way(role, ahead), ahead)
     const height = Math.min(ground(route, z) + place.eye - 1.18 * arc * (place.eye / 3.05), ceilingAt(route, back) - 0.25)
-    camera.position.set(eye.x, height, eye.z)
-    camera.lookAt(aim.x, ground(route, ahead) + 1.03, aim.z)
+    camera.position.set(eye.x, height - (town?.river ? 0.85 * arc : 0), eye.z)
+    camera.lookAt(aim.x, ground(route, ahead) + (town?.river ? 1.03 - 0.48 * arc : 1.03), aim.z)
     // The view grows to what is built ahead (scenery.ts `look`).
     const far = city.look(back)
     if (far !== camera.far) {
