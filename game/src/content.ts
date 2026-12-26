@@ -92,7 +92,7 @@ content.obstacles.register({ id: 'works', kind: 'works', color: 0xe8452c })
 content.themes.register({
   id: 'kyiv-day',
   cityId: 'kyiv',
-  name: { uk: 'Київ', en: 'Kyiv' },
+  name: { uk: 'Незламний Київ', en: 'Unbreakable Kyiv' },
   palette: { sky: 0x65ccff, road: 0x657298, leaves: 0x69bb47 },
   buildings: [0xffcd85, 0xf29778, 0x77cabc, 0xffdb9c, 0x93afd9],
   props: ['trees', 'flags', 'lights'],
@@ -101,7 +101,7 @@ content.themes.register({
 content.themes.register({
   id: 'lviv-day',
   cityId: 'lviv',
-  name: { uk: 'Львів', en: 'Lviv' },
+  name: { uk: 'Фортеця Львів', en: 'Fortress Lviv' },
   palette: { sky: 0x74c4f2, road: 0x6a6764, leaves: 0x5fa548 },
   buildings: [0xe9c98f, 0xd9a48a, 0xb9c9a6, 0xe8dcc0, 0xc9b6a8],
   props: ['trees', 'flags', 'lights'],
