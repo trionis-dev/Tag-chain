@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Tag Chain",
   "short_name": "Tag Chain",
-  "description": "Runner and chaser on the streets of Kyiv.",
+  "description": "3D-гра «У квача» в браузері на українських локаціях.",
   "lang": "uk",
   "start_url": "./",
   "scope": "./",

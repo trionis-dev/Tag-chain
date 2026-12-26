@@ -8,5 +8,5 @@ it('names the Ukrainian game «У квача» in the menu subtitle', () => {
 })
 
 it('uses «у квача» in the share title', () => {
-  expect(html).toContain('<meta property="og:title" content="Tag Chain: у квача вулицями Києва та Львова" />')
+  expect(html).toContain('<meta property="og:title" content="Tag Chain: 3D-гра «У квача» в браузері на українських локаціях" />')
 })

@@ -59,6 +59,6 @@ The camera follows the player from behind for the whole run. There is no orbit a
 
 ## Setting
 
-Streets of Ukrainian cities. Kyiv is the default, and Lviv has streets and landmarks of its own. Some straight streets become a bridge in Kyiv and a narrow cobbled street in Lviv. The city changes the picture, never the course, so every recording replays in either.
+Ukrainian locations. Kyiv is the default, and a location can have streets, surroundings and landmarks of its own. Some straight streets become a bridge in Kyiv and a narrow cobbled street in Lviv. The location changes the picture, never the course, so every recording replays in any of them.
 
 What may come next is in the [roadmap](roadmap.md).
