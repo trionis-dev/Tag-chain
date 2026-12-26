@@ -1,4 +1,5 @@
 /** One piece of advice after a short run, from what the runner did in it. Loads with the result screen. */
+import { duelWords } from './duel-strings'
 import type { Lang } from './strings'
 
 /** What a run is asked about. */
@@ -23,21 +24,8 @@ export function tip(d: Doings): Tip | undefined {
   if (!d.cash) return 'cash'
   if (!d.dashes) return 'dash'
 }
-/** Words of the advice: `touch` for a finger, `keys` for a keyboard where they differ. {n} is the number of knocks. */
-export const tipWords: Record<Lang, Record<Tip, { touch: string; keys?: string }>> = {
-  uk: {
-    steer: { touch: 'Порада: свайпай убік, щоб оминати людей і машини', keys: 'Порада: стрілки ← → оминають людей і машини' },
-    hits: { touch: 'Порада: зіткнення гальмують, їх було {n}. Міняй смугу раніше' },
-    cash: { touch: 'Порада: забігай на пачки готівки, ними відкупишся' },
-    dash: { touch: 'Порада: коли кільце зелене, свайп угору дає ривок', keys: 'Порада: коли кільце зелене, пробіл дає ривок' },
-  },
-  en: {
-    steer: { touch: 'Tip: swipe sideways to get past people and cars', keys: 'Tip: the ← → keys take you past people and cars' },
-    hits: { touch: 'Tip: {n} knocks slowed you down. Change lanes sooner' },
-    cash: { touch: 'Tip: run over the cash bundles, they pay the bribe' },
-    dash: { touch: 'Tip: when the ring is green, swipe up to sprint', keys: 'Tip: when the ring is green, Space sprints' },
-  },
-}
+/** Words of the advice, from the table of the result screen: `keys` for a keyboard where they differ from `touch`. */
+export const tipWords: Record<Lang, Record<Tip, { touch: string; keys?: string }>> = { uk: duelWords('uk').tips, en: duelWords('en').tips }
 /** The advice in words. */
 export function tipText(lang: Lang, t: Tip, hits: number, finger: boolean) {
   const w = tipWords[lang][t]

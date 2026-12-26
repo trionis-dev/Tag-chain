@@ -14,6 +14,13 @@ const words = {
     dayChaser: 'Рекорд дня: {n} м. Спіймай раніше',
     dayAgain: 'Вулиця дня та сама до півночі. Побий свій рекорд',
     dayCatch: 'Вулиця дня та сама до півночі. Спіймай утікача',
+    // One piece of advice after a short run (tip.ts): for a finger, and for a keyboard where it differs. {n} knocks.
+    tips: {
+      steer: { touch: 'Порада: свайпай убік, щоб оминати людей і машини', keys: 'Порада: стрілки ← → оминають людей і машини' },
+      hits: { touch: 'Порада: зіткнення гальмують, їх було {n}. Міняй смугу раніше' },
+      cash: { touch: 'Порада: забігай на пачки готівки, ними відкупишся' },
+      dash: { touch: 'Порада: коли кільце зелене, свайп угору дає ривок', keys: 'Порада: коли кільце зелене, пробіл дає ривок' },
+    },
     // Challenge duels: the invitation, the HUD line, the result and the card. {n} is whole metres.
     duel: 'Виклик',
     duelRunner: 'Пробіжи далі, ніж {n}',
@@ -59,6 +66,12 @@ const words = {
     dayChaser: 'Best of the day: {n} m. Catch sooner',
     dayAgain: 'The street stays until midnight. Beat your best',
     dayCatch: 'The street stays until midnight. Catch the runner',
+    tips: {
+      steer: { touch: 'Tip: swipe sideways to get past people and cars', keys: 'Tip: the ← → keys take you past people and cars' },
+      hits: { touch: 'Tip: {n} knocks slowed you down. Change lanes sooner' },
+      cash: { touch: 'Tip: run over the cash bundles, they pay the bribe' },
+      dash: { touch: 'Tip: when the ring is green, swipe up to sprint', keys: 'Tip: when the ring is green, Space sprints' },
+    },
     duel: 'Challenge',
     duelRunner: 'Run farther than {n}',
     duelChaser: 'Catch the runner in under {n}',
