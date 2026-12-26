@@ -98,11 +98,11 @@ Changes made by the tool: meshes simplified to the triangle counts above; arms t
 
 ## People in the way (`src/visual/people/`)
 
-Built by `tools/make-people.mjs` from the Rocketbox avatar library (MIT, copyright (c) 2020 Microsoft; sources, commit and licence text in `assets-src/visual/rocketbox/`). The licence notice ships with the game as `public/third-party-notices.txt` and must stay there. Medium and max draw them near the player; lite and far figures keep the shapes of `crowd.ts`.
+Built by `tools/make-people.mjs` from the Rocketbox avatar library (MIT, copyright (c) 2020 Microsoft; sources, commit and licence text in `assets-src/visual/rocketbox/`). The licence notice ships with the game as `public/third-party-notices.txt` and must stay there. Medium and max draw them near the player, and officers and soldiers at any distance: `tools/make-people-far.mjs` adds a reduced mesh of those four to `people.bin`. Lite and the other far figures keep the shapes of `crowd.ts`.
 
 | File | Size | Bytes | Made from |
 |---|---:|---:|---|
-| people.bin | 8 figures, 2,700 to 3,132 triangles each | 455,204 | obstacle ids: `navy` Police_Male_03, `leather` Security_Male_01, `cap` Military_Male_02, `pixel` Military_Male_05, `scarf` Female_Adult_06, `beret` Business_Female_03, `trench` Female_Adult_09, `puffer` Female_Adult_14 |
+| people.bin | 8 figures, 2,700 to 3,132 triangles each; the four officers and soldiers again with 355 to 360 | 484,948 | obstacle ids: `navy` Police_Male_03, `leather` Security_Male_01, `cap` Military_Male_02, `pixel` Military_Male_05, `scarf` Female_Adult_06, `beret` Business_Female_03, `trench` Female_Adult_09, `puffer` Female_Adult_14 |
 | people.webp | 2048² | 455,554 | body and head sheet of each figure, max |
 | people-1k.webp | 1024² | 134,568 | the same sheet, medium |
 

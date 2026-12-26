@@ -10,7 +10,7 @@ import type { Rect, Surf } from './shape'
 import { camoRect, trouserRect } from './cloth'
 import type { streetTiles } from './tiles'
 import { cullable } from './cull'
-import { peopleRig, type People } from './people'
+import { peopleRig, type Figure, type People, type Range } from './people'
 
 type Kind = 'walker' | 'officer' | 'grandmother' | 'woman' | 'runner'
 /** Textures the street already downloaded and keeps: `cast` fabric atlas, `cloth` panels (pixel pattern), `faces`. */
@@ -183,6 +183,8 @@ export function pedestrians(scene: T.Scene, max: boolean, tiles: Pick<ReturnType
   // Room on Max for everyone within its longer near range: whoever is refused is drawn as a block figure, and people changed
   // back and forth between the two while only five fitted.
   const capacity = max ? 12 : 7
+  /** Places per officer kind for the distant figures: more of one kind are never in sight at once (tests/far-people.test.ts). */
+  const farCapacity = 8
   const photo = !!maps.cast
   const cloth = photo && !!maps.cloth
   const { people } = maps
@@ -190,9 +192,9 @@ export function pedestrians(scene: T.Scene, max: boolean, tiles: Pick<ReturnType
   const outfits = people ? [joggerOutfit] : [woman, officerOutfit(cloth), grandmother, joggerOutfit]
   const group = new T.Group()
   scene.add(group)
-  function batch(geometry: T.BufferGeometry, material: T.Material, actor = true) {
+  function batch(geometry: T.BufferGeometry, material: T.Material, actor = true, places = capacity) {
     if (actor) tiles.attach(material, 'actor')
-    const mesh = new T.InstancedMesh(geometry, material, capacity)
+    const mesh = new T.InstancedMesh(geometry, material, places)
     mesh.frustumCulled = false
     mesh.layers.set(1)
     mesh.count = 0
@@ -223,20 +225,29 @@ export function pedestrians(scene: T.Scene, max: boolean, tiles: Pick<ReturnType
   })
   // The modelled people share one atlas and one palette texture: a block of rows per figure.
   const joints = 13
-  const shared = people && new Float32Array(people.figures.length * capacity * joints * 16)
-  const rows = shared && new T.DataTexture(shared, joints * 4, people.figures.length * capacity, T.RGBAFormat, T.FloatType)
+  const figures = people?.figures ?? [], distant = figures.filter((f) => f.far)
+  const rowCount = figures.length * capacity + distant.length * farCapacity
+  const shared = people && new Float32Array(rowCount * joints * 16)
+  const rows = shared && new T.DataTexture(shared, joints * 4, rowCount, T.RGBAFormat, T.FloatType)
   if (rows) rows.needsUpdate = true
-  const modelled = (people?.figures ?? []).map((figure, k) => {
+  /** One figure drawn from one of its triangle lists, posed from `places` palette rows starting at `first`. */
+  function model(figure: Figure, range: Range, first: number, places: number) {
     const { geometry, scale, carry, pivots } = figure
     const { root, rig, skeleton } = peopleRig(figure)
-    const block = capacity * joints * 16
-    const palette = shared!.subarray(k * block, (k + 1) * block)
-    const mesh = batch(geometry, peopleMaterial(people!.map, rows!, k * capacity, content.obstacles.get(figure.id).kind === 'officer'))
-    cullable([mesh], [{ array: palette, stride: joints * 16, touch: () => (rows!.needsUpdate = true) }], 1.5)
-    return { mesh, root, rig, skeleton, palette, texture: rows!, triangles: geometry.index!.count / 3, dress: undefined, scale, carry, sole: pivots[9][1], face: [0, 0] as const }
-  })
-  const bodies = [...built, ...modelled]
-  const byId = new Map(modelled.map((body, k) => [people!.figures[k].id, body]))
+    const row = joints * 16
+    const palette = shared!.subarray(first * row, (first + places) * row)
+    const mesh = batch(geometry, peopleMaterial(people!.map, rows!, first, content.obstacles.get(figure.id).kind === 'officer'), true, places)
+    // The near and the distant mesh share the geometry: each names its list right before it is drawn (and outlined).
+    mesh.onBeforeRender = () => geometry.setDrawRange(range.start, range.count)
+    cullable([mesh], [{ array: palette, stride: row, touch: () => (rows!.needsUpdate = true) }], 1.5)
+    return { mesh, root, rig, skeleton, palette, texture: rows!, triangles: range.count / 3, dress: undefined, scale, carry, sole: pivots[9][1], face: [0, 0] as const }
+  }
+  const modelled = figures.map((figure, k) => model(figure, figure.near, k * capacity, capacity))
+  /** Officers and soldiers beyond the near range: the same people, clothes and poses with a tenth of the triangles. */
+  const far = distant.map((figure, k) => model(figure, figure.far!, figures.length * capacity + k * farCapacity, farCapacity))
+  const bodies = [...built, ...modelled, ...far]
+  const byId = new Map(modelled.map((body, k) => [figures[k].id, body]))
+  const farById = new Map(far.map((body, k) => [distant[k].id, body]))
   /** Lit atlas surface posed from the figure's rows of the shared palette. */
   function peopleMaterial(map: T.Texture, palette: T.DataTexture, first: number, blocks: boolean) {
     const mat = new T.MeshLambertMaterial({ map })
@@ -365,11 +376,16 @@ export function pedestrians(scene: T.Scene, max: boolean, tiles: Pick<ReturnType
   const size = new T.Vector3()
   const matrix = new T.Matrix4()
   const look = { yaw: 0, pitch: 0 }
+  /**
+   * Draw one person; false when there is no place left. `away`: the distant figure, which only officers and soldiers have
+   * and which takes no near slot and no contact patch.
+   */
   function put(kind: Kind, x: number, y: number, z: number, yaw: number, distance: number, toward: number,
-    lean = 0, swing = 0, fall = 0, reach = 0, time = 0, seed = 0, interest = 1, id = '', shade = 1) {
-    if (patches.count >= capacity) return false
+    lean = 0, swing = 0, fall = 0, reach = 0, time = 0, seed = 0, interest = 1, id = '', shade = 1, away = false) {
+    const distantBody = away ? farById.get(id) : undefined
+    if (away ? !distantBody || distantBody.mesh.count >= farCapacity : patches.count >= capacity) return false
     const jogs = kind === 'runner'
-    const body = byId.get(id) ?? (people ? (jogs ? built[0] : modelled[0]) : built[kind === 'officer' ? 1 : kind === 'grandmother' ? 2 : jogs ? 3 : 0])
+    const body = distantBody ?? byId.get(id) ?? (people ? (jogs ? built[0] : modelled[0]) : built[kind === 'officer' ? 1 : kind === 'grandmother' ? 2 : jogs ? 3 : 0])
     const { mesh, rig, root, skeleton, palette, dress, scale, carry, sole } = body
     const stoop = kind === 'grandmother' ? 0.16 : jogs ? 0.12 : 0
     step(rig, distance / scale, jogs, carry, stoop, Math.sin(time * 0.9 + seed), sole)
@@ -387,6 +403,7 @@ export function pedestrians(scene: T.Scene, max: boolean, tiles: Pick<ReturnType
     if (dress) wear(dress, n, kind, id, body.face)
     matrix.makeRotationY(yaw).scale(size.setScalar(scale)).setPosition(x, y, z)
     mesh.setMatrixAt(mesh.count++, matrix)
+    if (away) return true
     // The patch grows in over the first metres inside the near range, so it does not pop in at the boundary.
     matrix.makeRotationY(yaw).scale(size.set(0.95 * scale * shade, 1, 0.85 * scale * shade)).setPosition(x, y + 0.014, z)
     patches.setMatrixAt(patches.count++, matrix)
@@ -431,7 +448,7 @@ export function pedestrians(scene: T.Scene, max: boolean, tiles: Pick<ReturnType
     }
     people?.map.dispose()
   }
-  return { group, capacity, begin, put, end, dispose, bodies, patches, textures: [...new Set(bodies.map(b => b.texture)), ...(people ? [people.map] : [])], triangles: bodies.map(b => b.triangles),
+  return { group, capacity, farCapacity, begin, put, end, dispose, bodies, patches, textures: [...new Set(bodies.map(b => b.texture)), ...(people ? [people.map] : [])], triangles: bodies.map(b => b.triangles),
     /** The uniform's pixel-pattern sheet, when the near officers wear it (the far figures borrow it: crowd.ts). */
     cloth: cloth ? maps.cloth : undefined,
     /** The modelled people are in: far officers take the colours of their near figures (crowd.ts). */

@@ -51,6 +51,7 @@ In the same browser without Playwright the update went through in 3 of 3 tries (
 | `shots.mjs` | Screenshots of the game, on phone and desktop sizes | `npm run shots -- <folder> [tiers] [mode]` | yes | yes | JPEG files in the folder, by default `docs/v3/` |
 | `cast/shots.mjs` | The people of the game side by side, on the page `cast/index.html` drawn by `cast/preview.ts` | `node tools/cast/shots.mjs <folder>` | yes | no | JPEG files in the folder, by default `docs/v2/` |
 | `cast/game-shots.mjs` | Every officer, grandmother and woman of a run on Medium: behind the runner, in the orbit, at a strike | `node tools/cast/game-shots.mjs <folder>` | yes | yes | ten JPEG files in the folder, which has to be named |
+| `cast/far-shots.mjs` | The four officers of a run from 44 m to 7 m, at the same places on every build | `node tools/cast/far-shots.mjs <folder> [tiers] [styles]` | yes | yes | PNG files in the folder, which has to be named |
 
 Always name a folder for captures: the defaults overwrite pictures of old reports. The modes of `shots.mjs` capture one subject each, for
 example `style` for both looks or `lviv` for Lviv; they are described at the top of the script.
@@ -67,6 +68,7 @@ They write into the source tree, so look at the diff before a commit. Sources an
 | `make-courtyard.mjs` | The courtyard sheet; part of `make-assets.mjs` | `node tools/make-courtyard.mjs` | no | `src/skins/assets/` |
 | `make-humans.mjs` | Models of the runner and the chaser, and two figures for the preview page | `MH_SRC=<folder> node tools/make-humans.mjs [name ...]`; `--medium` alone makes the smaller atlases without sources | no | `src/visual/humans/` |
 | `make-people.mjs` | Models of the people in the way | `RB_SRC=<folder> node tools/make-people.mjs` | no | `src/visual/people/` |
+| `make-people-far.mjs` | Distant figures of officers and soldiers, made from the near ones; part of `make-people.mjs` | `node tools/make-people-far.mjs` | no | `src/visual/people/people.bin` |
 | `make-icons.mjs` | Home screen icons | `node tools/make-icons.mjs [--preview <file.png>]` | no | `public/` |
 
 ## Parts of other scripts

@@ -15,6 +15,8 @@ interface Header {
   id: string
   vertices: number
   indices: number
+  /** Length of the second, short triangle list, for the figure at a distance (officers and soldiers; tools/make-people-far.mjs). */
+  far?: number
   min: [number, number, number]
   size: [number, number, number]
   /** World metres per file unit (the hips of every file stand at 0.94). */
@@ -24,12 +26,20 @@ interface Header {
   /** The 13 pivots of skins/poses.ts in the rest pose, in the figure's own space. */
   pivots: [number, number, number][]
 }
+/** Part of a geometry's index. */
+export interface Range {
+  start: number
+  count: number
+}
 export interface Figure {
   id: string
   scale: number
   carry: boolean
   pivots: [number, number, number][]
+  /** Holds both triangle lists; its own draw range is the near one. */
   geometry: T.BufferGeometry
+  near: Range
+  far?: Range
 }
 export interface People {
   figures: Figure[]
@@ -53,7 +63,10 @@ export function decodePeople(buffer: ArrayBuffer): Figure[] {
     const normal = new Int8Array(buffer, next(n * 4), n * 4)
     const uv = new Uint16Array(buffer, next(n * 4), n * 2)
     const bones = new Uint8Array(buffer, next(n * 4), n * 4)
-    const index = new Uint16Array(buffer, next(h.indices * 2), h.indices)
+    // Both lists in one index: a distant figure adds no geometry.
+    const index = new Uint16Array(h.indices + (h.far ?? 0))
+    index.set(new Uint16Array(buffer, next(h.indices * 2), h.indices))
+    if (h.far) index.set(new Uint16Array(buffer, next(h.far * 2), h.far), h.indices)
     const position = new Float32Array(n * 3)
     for (let i = 0; i < n * 3; i++) position[i] = h.min[i % 3] + (q[i] / 65535) * h.size[i % 3]
     const joint = new Uint16Array(n * 4), weight = new Float32Array(n * 4)
@@ -69,8 +82,9 @@ export function decodePeople(buffer: ArrayBuffer): Figure[] {
     geometry.setAttribute('skinIndex', new T.BufferAttribute(joint, 4))
     geometry.setAttribute('skinWeight', new T.BufferAttribute(weight, 4))
     geometry.setIndex(new T.BufferAttribute(index, 1))
+    geometry.setDrawRange(0, h.indices)
     geometry.computeBoundingSphere()
-    return { id: h.id, scale: h.scale, carry: h.carry, pivots: h.pivots, geometry }
+    return { id: h.id, scale: h.scale, carry: h.carry, pivots: h.pivots, geometry, near: { start: 0, count: h.indices }, far: h.far ? { start: h.indices, count: h.far } : undefined }
   })
 }
 

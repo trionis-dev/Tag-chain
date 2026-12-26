@@ -33,10 +33,16 @@ const camoDensity = 2.2
  */
 export const crowdProbe: { on: ((seed: number, how: 'near' | 'far' | 'detail' | 'eye', x: number, d: number) => void) | null } = { on: null }
 
-/** Colours at a distance of the modelled people who do not wear the pixel pattern (visual/people.ts): coat, legs, cap. */
+/**
+ * Colours of the modelled officers and soldiers (visual/people.ts): coat, legs, cap. Their distant figures are the same
+ * models; these are for the simple shape that stands in when more of one kind are in sight than have a place.
+ */
 const plain: Record<string, { coat: number; legs: number; cap: number }> = {
   navy: { coat: 0x2c3a5e, legs: 0x26314e, cap: 0x26314e },
-  leather: { coat: 0x5c6577, legs: 0x26282e, cap: 0x2a2f3a },
+  leather: { coat: 0x4f5463, legs: 0x26282e, cap: 0x2a2f3a },
+  // The mean colours of the field pattern on the atlas, lifted for the grey fabric cells.
+  cap: { coat: 0x858462, legs: 0x979468, cap: 0x7f7a5b },
+  pixel: { coat: 0x898765, legs: 0x8f8c62, cap: 0x7f7a5b },
 }
 
 /** Who rides the scooters. */
@@ -105,7 +111,9 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
     const off = Math.abs(-z - origin)
     // Keep slots for the close pavement and joggers regardless of draw order.
     const near = tier === 'max' ? 25 : 14
-    if (batch3d && location && Math.abs(x) <= 10 && Math.abs(-z-origin) <= near) {
+    const close = Math.abs(x) <= 10 && off <= near
+    // Officers and soldiers beyond that range, or refused a place in it, are the same models with fewer triangles.
+    if (batch3d && location && (close || (batch3d.modelled && def.kind === 'officer'))) {
       // People out of the narrow portrait view (more than about 25 degrees off the line from the camera to the
       // runner, or behind it) rank after everyone in view.
       let range = camera ? Math.hypot(location.x - camera.x, location.z - camera.z) : 0
@@ -114,7 +122,7 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
         const aim = Math.hypot(ax, az)
         if (aim > 0.1 && range > 0.1 && (ax * (location.x - camera.x) + az * (location.z - camera.z)) / (aim * range) < 0.9) range += 40
       }
-      if (seenCount < seen.length) seen[seenCount++] = range
+      if (close && seenCount < seen.length) seen[seenCount++] = range
       const yaw = location.yaw + (f > 0 ? Math.PI : 0) + turn
       const dx = (target?.x ?? location.x) - location.x
       const dz = (target?.z ?? location.z) - location.z
@@ -125,21 +133,24 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
         (1 - T.MathUtils.smoothstep(Math.abs(toward),1.4 + 1.2 * stare,2 + 1.2 * stare)) : 0
       const kind = def.kind === 'officer' || def.kind === 'runner' ? def.kind :
         id === 'scarf' || id === 'beret' ? 'grandmother' : 'woman'
-      if (range <= cutoff && batch3d.put(kind,location.x,(floor?.(-z) ?? 0) + hop,location.z,yaw,distance,
+      const put = (away: boolean) => batch3d!.put(kind,location.x,(floor?.(-z) ?? 0) + hop,location.z,yaw,distance,
         Math.max(-1.3,Math.min(1.3,toward)),lean,swing,fall * f,reach + hop * 5,seconds,seed,interest,id,
-        clamp((near - Math.abs(-z-origin)) / 3))) {
+        clamp((near - off) / 3),away)
+      const full = close && range <= cutoff && put(false)
+      if (full || (batch3d.modelled && def.kind === 'officer' && put(true))) {
         if (lean) for (let s = -1; s <= 1; s += 2)
           add(x + lean * 0.3, 2.15 + s * 0.069, z, 0.23, 0.065, 0.09, 0xffbf22, 'plain', -s * lean * 0.71)
-        crowdProbe.on?.(seed, 'near', x, -z)
+        crowdProbe.on?.(seed, full ? 'near' : 'far', x, -z)
         return
       }
     }
     const police = def.kind === 'officer',
       jogger = def.kind === 'runner',
-      // Medium and Max: every officer wears the chaser's pixel-pattern uniform at every distance, as the near batch does.
+      // Medium and Max: until the models are in, every officer wears the chaser's pixel-pattern uniform at every distance, as
+      // the near batch does; after that nobody does.
       plainly = batch3d?.modelled && police ? plain[id] : undefined,
       uniform = photo && police && !plainly,
-      pixel = uniform || id === 'pixel' || id === 'hoodie-pixel'
+      pixel = uniform || (id === 'pixel' && !plainly) || id === 'hoodie-pixel'
     const look = looks[uniform ? 'pixel' : id]
     const head = x + lean * 0.34 + fall * 0.55
     const top = 1.69 - Math.abs(fall) * 0.36
@@ -165,7 +176,7 @@ export function people(scene: T.Scene, photo: boolean, map?: T.Texture, cast?: T
       if (!plainest) round(head,1.78*k,z,.255*k,.19*k,.27*k,look.hair)
       if(uniform && !plainest)add(head,1.86,z,.27,.09,.28,camo ? 0xffffff : 0x5f6b45,'ripstop')
       if (uniform && camo && !plainest) camoCell(blocks, camoRect)
-      if (plainly && !plainest) add(head, 1.86, z, .27, .09, .28, plainly.cap, 'ripstop')
+      if (plainly) add(head, 1.86, z, .27, .09, .28, plainly.cap, 'ripstop')
       if (!plainest) for(let s=-1;s<=1;s+=2){round(body+s*.26*k*(photo?.85:1),1.15*k,z,.15*k*(photo?.85:1),.78*k,.18*k,tint,coatCell,s*.11,s*.26*Math.sin(walk))
         if (camo) camoCell(curves, camoRect)}
       if(lean)add(head+lean*.27,2.13,z,.25,.09,.11,0xffbf22)
