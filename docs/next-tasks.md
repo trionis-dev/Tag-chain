@@ -2,23 +2,24 @@
 
 One task is one branch from the current `main` and one pull request; take any free task.
 
-Every branch: `npm run verify` in `game/` is green before pushing; the critical path (HTML + JS + CSS, gzip) stays at or under 240 KB (231.6 KB on `main` now); released route sets, saved recordings and challenge links keep working; UK and EN strings stay in tables; notes and real captures of visual changes go in `docs/<step>/`.
+Every branch: `npm run verify` in `game/` is green before pushing; the critical path (HTML + JS + CSS, gzip) stays at or under 240 KB (231.7 KB on `main` now); released route sets, saved recordings and challenge links keep working; UK and EN strings stay in tables; notes and real captures of visual changes go in `docs/<step>/`.
 
-## 1. The share card download saves the file and lets the object URL go
+## 1. The reduced-motion preference is read live, and is off when the browser cannot say
 
-`downloadCard` in `game/src/card.ts` is the fallback when the share sheet cannot take the result card. It makes an object URL for the PNG, clicks a link whose `download` is the file name, and then revokes that URL. `offerCard` is tested; no test calls `downloadCard` directly.
+`reducedMotion` in `game/src/motion.ts` tells the camera, the speed effects and the dawn whether the system asks for reduced motion. It keeps one media query for the page and reads `matches` on every call. A browser without `matchMedia` counts as no such request. No test calls `reducedMotion`.
 
-- Done when: a test calls `downloadCard` and checks that the link points at an object URL made from that file, that `download` is the file name, that the click happens, and that the same URL is revoked afterwards.
-- The test is deterministic and does not download a real file. The click can be the function the caller passes in.
-- The way the card is shared or saved, and the file name, stay as they are unless a test shows a fault.
+- Done when: tests show that it is false when `matchMedia` is missing, false when the query does not match, and true while the query matches.
+- A change of the preference is seen on the next call, and `matchMedia` is asked once, for `(prefers-reduced-motion: reduce)`.
+- The tests are deterministic and do not need a real browser preference.
+- The camera, the speed effects and the look of a run stay as they are unless a test shows a fault.
 - `npm run verify` in `game/` stays green, and the critical path stays at or under 240 KB.
 
-## 2. Vibration stays quiet while the page is hidden, and before the first tap
+## 2. A page whose storage is missing still gets the stand-in
 
-`game/src/haptics.ts` vibrates on a catch, a bribe, cash, a hit and a near miss. It does nothing while the page is hidden. The browser's own `vibrate` is also skipped until the page has had a real tap, because some browsers refuse and log a vibration before that. `game/tests/ux.test.ts` covers the switch and the patterns of the run events, and does not cover a hidden page or a page that has not been tapped yet.
+`standIn` in `game/src/shelf.ts` puts a `localStorage` in memory on a page whose own storage cannot be read, so the game plays and only forgets on the next visit. `game/tests/lang.test.ts` covers a storage that throws when it is read, and a storage that works and is left alone. It does not cover a page that has no `localStorage` at all, or `clear()` and a `key` past the end of the stand-in.
 
-- Done when: tests show that a hidden page gets no vibration, and that the browser's `vibrate` is not called while `userActivation.hasBeenActive` is false.
-- A page that is visible again can vibrate, and a page that has been tapped can vibrate.
-- The tests are deterministic and do not need a real phone.
-- When vibration happens, and the patterns, stay as they are unless a test shows a fault.
+- Done when: a test shows that a scope with no `localStorage` receives the stand-in, and that the stand-in keeps what is written until `clear()`, and returns null for a `key` past the end.
+- A storage that works is still left alone, and a storage that throws when it is read still gets the stand-in.
+- The tests are deterministic and do not need a real browser.
+- What the game keeps, and when it forgets, stay as they are unless a test shows a fault.
 - `npm run verify` in `game/` stays green, and the critical path stays at or under 240 KB.
