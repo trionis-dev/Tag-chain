@@ -18,6 +18,8 @@ The build is served below `/Tag-chain/` (GitHub Pages). For another host or path
 
 ## Tools
 
+The commands used most. [`tools/README.md`](tools/README.md) lists every script, what it needs and where it writes.
+
 Tools marked * need Playwright with Chromium, which is not a project dependency: `npm install --no-save playwright@1 && npx playwright install chromium`.
 
 | Command | Purpose |
