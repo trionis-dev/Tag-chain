@@ -4,6 +4,8 @@
 // Frame times are enforced on this browser. Report the renderer separately from phone results.
 // Options of the runtime part: `--city lviv` plays in that city (default kyiv), `--tier lite` measures one tier, and
 // `--scene` stops after calls, triangles, geometries and textures (about a minute instead of a quarter of an hour).
+// `--style comic` plays in the Comic look. `--dawn` measures the end of a runner's 30 minutes instead of a chaser's run: the
+// scene over whole dawns, then memory over 50 of them. Without these options nothing of the default run changes.
 import { createRequire } from 'node:module'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
@@ -245,12 +247,15 @@ if (!process.argv.includes('--static-only')) {
   const option = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined)
   const city = option('--city') ?? 'kyiv',
     only = option('--tier'),
-    sceneOnly = process.argv.includes('--scene')
+    style = option('--style') ?? 'classic',
+    sceneOnly = process.argv.includes('--scene'),
+    dawn = process.argv.includes('--dawn')
   // Lviv has no metro: what is underground in Kyiv is drawn as streets there, and its own section is the narrow street.
   const open = ['street', 'pavement', 'turn', 'crossing', 'courtyard', 'park', 'fork']
   const sections = { kyiv: [...open, 'bridge', 'underpass', 'arcade', 'underpass-turn', 'concourse'], lviv: [...open, 'lane'] }[city]
   if (!sections) throw Error(`--city: ${city} is not one of kyiv, lviv`)
   if (only && !profiles[only]) throw Error(`--tier: ${only} is not one of ${Object.keys(profiles).join(', ')}`)
+  if (!['classic', 'comic'].includes(style)) throw Error(`--style: ${style} is not one of classic, comic`)
   const { preview } = await import('vite')
   const server = await preview({ root: join(here, '..'), preview: { port: Number(process.env.PORT ?? 4318), strictPort: true }, logLevel: 'warn' })
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
@@ -266,7 +271,7 @@ if (!process.argv.includes('--static-only')) {
         const path = new URL(r.url()).pathname
         if (/\/assets\/[^/]+\.(webp|avif|ktx2)$/.test(path)) requested.add(imageName(path).replace(/\.ktx2$/, ''))
       })
-      await page.goto(server.resolvedUrls.local[0] + '?tier=' + tier + '&debug')
+      await page.goto(server.resolvedUrls.local[0] + '?tier=' + tier + '&debug' + (style === 'classic' ? '' : '&style=' + style) + (dawn ? '&dawn' : ''))
       const heap = async () => {
         await cdp.send('HeapProfiler.collectGarbage')
         const m = await cdp.send('Runtime.getHeapUsage')
@@ -289,11 +294,14 @@ if (!process.argv.includes('--static-only')) {
         return low
       }
       // The menu is illustrated and opens no WebGL context: the tier, the renderer and the canvas exist only in a run.
-      // Play as the chaser through the menu's own controls: its start button shows once the role is picked.
-      await page.click('[data-pick=chaser]', { timeout: 60000 })
-      await page.click('#chaser')
+      // Play as the chaser through the menu's own controls: its start button shows once the role is picked. The dawn is the runner's.
+      const role = dawn ? 'runner' : 'chaser'
+      await page.click(`[data-pick=${role}]`, { timeout: 60000 })
+      await page.click('#' + role)
       await page.waitForSelector('aside', { timeout: 120000 })
       await page.waitForFunction((t) => window.tagChain.endurance !== null && window.tagChain.stats.tier === t, tier, { timeout: 120000 })
+      // Half a minute is left before the dawn: hold it while the rest of the scene arrives.
+      if (dawn) await page.evaluate(() => void (window.tagChain.paused = true))
       // The detailed heroes and cars may join after the start: measure the full scene, never the one without them.
       if (tier !== 'lite') await page.waitForFunction(() => window.tagChain.stats.heroes && window.tagChain.stats.traffic, null, { timeout: 180000 })
       console.log(
@@ -304,44 +312,55 @@ if (!process.argv.includes('--static-only')) {
           return gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)
         }),
       )
-      const frames = await page.evaluate(async () => {
-        const s = window.tagChain.stats
-        for (let i = 0; i < 20; i++) await new Promise(requestAnimationFrame)
-        s.frames.length = 0
-        for (let i = 0; i < 120; i++) await new Promise(requestAnimationFrame)
-        window.tagChain.paused = true
-        return s.frames.slice().sort((a, b) => a - b)
-      })
-      const med = frames[frames.length >> 1],
-        p95 = frames[Math.floor(frames.length * 0.95)]
-      console.log(tier, 'Chromium ms median/p95', med, p95)
-      // Frame budget in tenths of a millisecond to account for rAF timestamp precision.
-      if (!sceneOnly) check(tier + ' p95 frame time (0.1ms)', Math.round(p95 * 10), Math.round(10000 / fps), 'count')
-      const samples = await page.evaluate(async () => {
-        const d = window.tagChain
-        const frames = []
-        const next = () => new Promise(requestAnimationFrame)
-        for (const angle of [0, Math.PI / 2, Math.PI, 1.5 * Math.PI]) {
-          d.angle = angle
-          await next()
-          await next()
-          frames.push({ ...d.stats, frames: [] })
-        }
-        d.angle = null
-        const long = d.endurance()
-        if (long.tick !== 108000 || long.slots !== 3) throw Error('endurance')
-        // The underground variants are in no released set yet: sample them through the capture-only override.
-        return [...frames, ...long.samples, ...d.underground()]
-      })
-      for (const name of sections) {
-        const subset = samples.filter((s) => s.section === name)
-        if (!subset.length) failures.push(tier + ' missing ' + name)
+      let samples = []
+      if (dawn) {
+        // Whole dawns on streets of their own: each ends on another bridge, landmark or street.
+        for (let i = 0; i < 4; i++) samples.push(...(await playDawn(page, true)))
         for (const [key, limit] of [
           ['calls', calls],
           ['triangles', tris],
-        ]) {
-          const peak = Math.max(...subset.map((s) => s[key]))
-          check(tier + ' ' + name + ' ' + key, peak, limit, 'count')
+        ])
+          check(tier + ' dawn ' + key, Math.max(...samples.map((s) => s[key])), limit, 'count')
+      } else {
+        const frames = await page.evaluate(async () => {
+          const s = window.tagChain.stats
+          for (let i = 0; i < 20; i++) await new Promise(requestAnimationFrame)
+          s.frames.length = 0
+          for (let i = 0; i < 120; i++) await new Promise(requestAnimationFrame)
+          window.tagChain.paused = true
+          return s.frames.slice().sort((a, b) => a - b)
+        })
+        const med = frames[frames.length >> 1],
+          p95 = frames[Math.floor(frames.length * 0.95)]
+        console.log(tier, 'Chromium ms median/p95', med, p95)
+        // Frame budget in tenths of a millisecond to account for rAF timestamp precision.
+        if (!sceneOnly) check(tier + ' p95 frame time (0.1ms)', Math.round(p95 * 10), Math.round(10000 / fps), 'count')
+        samples = await page.evaluate(async () => {
+          const d = window.tagChain
+          const frames = []
+          const next = () => new Promise(requestAnimationFrame)
+          for (const angle of [0, Math.PI / 2, Math.PI, 1.5 * Math.PI]) {
+            d.angle = angle
+            await next()
+            await next()
+            frames.push({ ...d.stats, frames: [] })
+          }
+          d.angle = null
+          const long = d.endurance()
+          if (long.tick !== 108000 || long.slots !== 3) throw Error('endurance')
+          // The underground variants are in no released set yet: sample them through the capture-only override.
+          return [...frames, ...long.samples, ...d.underground()]
+        })
+        for (const name of sections) {
+          const subset = samples.filter((s) => s.section === name)
+          if (!subset.length) failures.push(tier + ' missing ' + name)
+          for (const [key, limit] of [
+            ['calls', calls],
+            ['triangles', tris],
+          ]) {
+            const peak = Math.max(...subset.map((s) => s[key]))
+            check(tier + ' ' + name + ' ' + key, peak, limit, 'count')
+          }
         }
       }
       const max = (key) => Math.max(...samples.map((s) => s[key]))
@@ -353,23 +372,30 @@ if (!process.argv.includes('--static-only')) {
         await page.close()
         continue
       }
+      // A dawn cannot be held, so its memory is read while one plays.
+      const playing = dawn ? playDawn(page, true) : undefined
+      if (dawn) await page.waitForSelector('.dawn', { timeout: 120000 })
       const live = await heap()
+      await playing
       // Include decoded CPU and GPU copies, plus a conservative allowance for geometry, buffers and compositor.
       check(tier + ' estimated JS+GPU', live + realGpu[tier] + cpuHeld[tier] + 32 * MB, ram * MB)
       let warm = 0
       const warmup = 10
       for (let i = 1; i <= 50; i++) {
-        await page.evaluate(() => {
-          Object.assign(window.tagChain, { paused: false, timeScale: 100000 })
-          document.querySelector('#retry')?.click()
-        })
-        await page.waitForFunction(
-          (n) =>
-            document.querySelector('#retry') &&
-            window.tagChain.endurance === null &&
-            JSON.parse(localStorage.getItem('tag-chain.v3') || '[]').length === n,
-          i,
-        )
+        if (dawn) await playDawn(page)
+        else {
+          await page.evaluate(() => {
+            Object.assign(window.tagChain, { paused: false, timeScale: 100000 })
+            document.querySelector('#retry')?.click()
+          })
+          await page.waitForFunction(
+            (n) =>
+              document.querySelector('#retry') &&
+              window.tagChain.endurance === null &&
+              JSON.parse(localStorage.getItem('tag-chain.v3') || '[]').length === n,
+            i,
+          )
+        }
         if (i === warmup) warm = await settled()
       }
       const after = await settled()
@@ -381,7 +407,7 @@ if (!process.argv.includes('--static-only')) {
       const own = city === 'kyiv' ? [] : [...requested].filter((n) => cityImages.includes(n))
       const want = new Set([...loads[tier], ...own])
       const extra = [...requested].filter((n) => !want.has(n)).sort()
-      const never = city === 'kyiv' ? loads[tier].filter((n) => !requested.has(n)) : []
+      const never = city === 'kyiv' && !dawn ? loads[tier].filter((n) => !requested.has(n)) : []
       console.log(tier, 'requested images:', [...requested].sort().join(' ') || '(none)')
       check(tier + ' requested images missing from loads', extra.length, 0, 'count')
       check(tier + ' listed images never requested', never.length, 0, 'count')
@@ -393,6 +419,37 @@ if (!process.argv.includes('--static-only')) {
     await browser.close()
     await server.close()
   }
+}
+/**
+ * From a run held or finished near its 30 minutes (`?debug&dawn`): play to the dawn, then on to the result. Returns what each
+ * frame of the dawn drew. `whole`: all of it; otherwise it is skipped with a tap after a second, as a player may.
+ */
+async function playDawn(page, whole = false) {
+  await page.evaluate(() => {
+    Object.assign(window.tagChain, { paused: false, timeScale: 1, auto: true })
+    document.querySelector('#retry')?.click()
+  })
+  await page.waitForFunction(() => !document.querySelector('#retry') && window.tagChain.endurance && window.tagChain.stats.tick > 0, null, { timeout: 120000 })
+  // The dawn is its own file, asked for in the last minute: let it arrive before the clock runs.
+  await page.waitForTimeout(300)
+  const seen = await page.evaluate(async (whole) => {
+    const d = window.tagChain,
+      seen = [],
+      start = performance.now()
+    d.timeScale = 100000
+    let from = 0
+    while (!document.querySelector('#retry') || d.endurance) {
+      await new Promise(requestAnimationFrame)
+      if (performance.now() - start > 120000) throw Error('dawn: no result screen')
+      if (!document.querySelector('.dawn')) continue
+      from ||= performance.now()
+      seen.push({ ...d.stats, frames: [] })
+      if (!whole && performance.now() - from > 1000) dispatchEvent(new Event('pointerdown'))
+    }
+    return seen
+  }, whole)
+  if (!seen.length) throw Error('dawn: the run ended without one')
+  return seen
 }
 console.table(rows)
 if (failures.length) {

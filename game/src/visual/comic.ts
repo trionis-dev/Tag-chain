@@ -90,11 +90,25 @@ const graded = `
   #else
     gl_FragColor.rgb = comicGrade( gl_FragColor.rgb, vFogDepth, 0.0 );
   #endif
-  #ifdef COMIC_RIM
-    // Lite figures: the line is drawn inside the body, where it turns away from the camera.
+  #if defined( COMIC_RIM ) && !defined( FLAT_SHADED )
+    // Round figures on lite and medium: the line is drawn inside the body, where it turns away from the camera.
     float comicFacing = abs( dot( normalize( vNormal ), normalize( vViewPosition ) ) );
     float comicSoft = clamp( fwidth( comicFacing ), 0.02, 0.2 );
     gl_FragColor.rgb = mix( vec3( 0.05, 0.03, 0.11 ), gl_FragColor.rgb, smoothstep( 0.5 - comicSoft, 0.5 + comicSoft, comicFacing ) );
+  #endif
+  #ifdef COMIC_EDGE
+  {
+    // Boxes on lite and medium: a line along each edge whose other side is out of sight, as wide as a hull's would be.
+    vec3 comicSide = vec3( 1.0 ) - 2.0 * step( comicAt, vec3( 0.0 ) );
+    vec3 comicIn = comicHalf - comicSide * comicAt;
+    vec3 comicHidden = step( comicSide * comicEye, comicIn );
+    // The face itself is an edge to nobody.
+    vec3 comicFace = step( comicIn, vec3( min( comicIn.x, min( comicIn.y, comicIn.z ) ) ) );
+    vec3 comicWide = min( vec3( min( vFogDepth * 0.0036, 0.04 ) ), comicHalf * 0.4 );
+    vec3 comicSoft = max( fwidth( comicIn ), vec3( 1e-4 ) );
+    vec3 comicLine = comicHidden * ( 1.0 - comicFace ) * ( 1.0 - smoothstep( comicWide - comicSoft * 0.5, comicWide + comicSoft * 0.5, comicIn ) );
+    gl_FragColor.rgb = mix( gl_FragColor.rgb, vec3( 0.05, 0.03, 0.11 ), max( comicLine.x, max( comicLine.y, comicLine.z ) ) );
+  }
   #endif
 #elif defined( COMIC_SKY )
 {
@@ -104,9 +118,30 @@ const graded = `
 }
 #endif
 `
+/** Boxes of one metre, scaled by their instance: the point and the eye in the box's own axes, in metres. */
+const edgePars = `
+#ifdef COMIC_EDGE
+varying vec3 comicAt;
+varying vec3 comicHalf;
+varying vec3 comicEye;
+#endif
+`
+const edgeVertex = `
+#if defined( COMIC_EDGE ) && defined( USE_INSTANCING )
+{
+  mat3 comicAxes = mat3( modelViewMatrix * instanceMatrix );
+  vec3 comicSize = max( vec3( length( comicAxes[0] ), length( comicAxes[1] ), length( comicAxes[2] ) ), vec3( 1e-4 ) );
+  comicHalf = comicSize * 0.5;
+  comicAt = position * comicSize;
+  comicEye = -mvPosition.xyz * comicAxes / comicSize;
+}
+#endif
+`
 /** The changed chunks. Light bumps are dropped: they would break the steps into speckle. */
 const changes: Partial<Record<keyof typeof T.ShaderChunk, (chunk: string) => string>> = {
-  fog_pars_fragment: (c) => c + functions,
+  fog_pars_vertex: (c) => c + edgePars,
+  fog_vertex: (c) => c + edgeVertex,
+  fog_pars_fragment: (c) => c + functions + edgePars,
   map_fragment: (c) => c.replace('texture2D( map, vMapUv )', `texture2D( map, vMapUv, ${flatten} )`),
   normal_fragment_maps: () => '',
   opaque_fragment: (c) => c + banded,
@@ -156,13 +191,21 @@ export function installChunks() {
 
 const ink = new T.Color(0.05, 0.03, 0.11)
 /**
- * Line widths: actors on every tier; lamps, trees and street furniture a finer line on max only. `rim`: the runner and
- * the chaser get their line in the shader. Their two hulls (6,300 triangles) do not fit lite's budget of 15,000.
+ * Line widths: actors on every tier; lamps, trees and street furniture a finer line on max only. `shaded`: figures and
+ * boxes get their line in the shader and only vehicles, trams and bundles a hull. Hulls of the figures (up to 25,000
+ * triangles on a full pavement) do not fit the budgets of lite (15,000) and medium (60,000).
  */
-const lines: Record<Tier, { actors: InkWidth; world?: InkWidth; rim?: boolean }> = {
-  lite: { actors: { share: 0.0036, most: 0.04 }, rim: true },
-  medium: { actors: { share: 0.0034, most: 0.04 } },
+const lines: Record<Tier, { actors: InkWidth; world?: InkWidth; shaded?: boolean }> = {
+  lite: { actors: { share: 0.0036, most: 0.04 }, shaded: true },
+  medium: { actors: { share: 0.0034, most: 0.04 }, shaded: true },
   max: { actors: { share: 0.0034, most: 0.04 }, world: { share: 0.0022, most: 0.03 } },
+}
+/** The shader line that suits a mesh: `COMIC_EDGE` for instanced unit boxes, `COMIC_RIM` for round figures. */
+function shaderLine(n: T.Object3D) {
+  if (n instanceof T.BatchedMesh || n instanceof T.SkinnedMesh) return 'COMIC_RIM'
+  if (!(n instanceof T.InstancedMesh)) return
+  if (n.geometry instanceof T.BoxGeometry && n.name !== 'cash') return 'COMIC_EDGE'
+  if (n.geometry instanceof T.SphereGeometry || n.geometry.getAttribute('skinIndex')) return 'COMIC_RIM'
 }
 /** Sky by the sine of the height: a pale horizon into a deep saturated blue. */
 const horizon = new T.Color(0x9fe4ff),
@@ -208,11 +251,15 @@ export function comic(renderer: T.WebGLRenderer, scene: T.Scene, tier: Tier) {
     },
     /** Outline the runner, chaser, officers, passers-by, vehicles and bundles under `root` that have no line yet. */
     actors(root: T.Object3D, camera: T.Camera) {
-      if (lineSet.rim)
+      if (lineSet.shaded)
         root.traverse((n) => {
-          if (!(n instanceof T.BatchedMesh)) return
-          ;(n.material as Defined).defines = { COMIC_RIM: '' }
+          const line = outlines.has(n) ? undefined : shaderLine(n)
+          if (!line) return
           outlines.skip(n)
+          // Skin first, then cut-out hair: only the closed skin has a line.
+          const { material } = n as T.Mesh
+          const own = (Array.isArray(material) ? material[0] : material) as T.Material & Defined
+          if (!own.transparent && !(own instanceof T.ShaderMaterial)) own.defines = { ...own.defines, [line]: '' }
         })
       outlines.adopt(root, scene, camera, lineSet.actors)
     },
