@@ -13,12 +13,21 @@ export function keyMap(dash = false): Record<string, Action> {
 /** A short thumb flick: at least this far (CSS px) and released within this many ms counts below `config.swipe`. */
 export const flick = { px: 12, ms: 250 }
 /**
+ * The lane a stroke of the finger asks for, or undefined. Sideways wins a diagonal: up to 50° from the horizontal against
+ * the swipe up (the dash), up to 60° against the swipe down, which means nothing.
+ */
+function lane(dx: number, dy: number): Action | undefined {
+  if (Math.abs(dx) * (dy < 0 ? 1.19 : 1.73) < Math.abs(dy) || !dx) return
+  return dx > 0 ? 'R' : 'L'
+}
+/**
  * Swipe recogniser on plain numbers (CSS px, ms), so tests can feed it points. One action per touch at most: it
- * decides on the move that crosses `config.swipe`, else on release for a quick flick. A cancelled touch (the phone
- * took it for its back or app-switch gesture) is judged like a release, without the time limit, so a lane change
- * the player started from the screen edge is not lost. A vertical swipe ends the touch without an action, except a
- * swipe up when `dash` is on (rules 9), which sends `S` on the move only (F11: never on a release or cancel, so the
- * phone's home gesture from the bottom edge is not a dash). A new finger replaces the old one.
+ * decides on the move that crosses `config.swipe`, or already at `flick.px` when that comes quickly and level; else on
+ * release for a quick flick. A cancelled touch (the phone took it for its back or app-switch gesture) is judged like a
+ * release, without the time limit, so a lane change the player started from the screen edge is not lost. A swipe up ends
+ * the touch: with `dash` on (rules 9) it sends `S`, on the move only (F11: never on a release or cancel, so the phone's
+ * home gesture from the bottom edge is not a dash). After a stretch down the touch goes on from there, for a thumb that
+ * swings down before it goes sideways; from then on only a whole swipe counts. A new finger replaces the old one.
  */
 export class Swipe {
   private id = -1
@@ -27,6 +36,8 @@ export class Swipe {
   private t = 0
   private lastX = 0
   private lastY = 0
+  /** The touch has already gone down by a swipe: no flick any more. */
+  private sunk = false
   /** `send` receives at most one action per touch. */
   constructor(
     private send: (action: Action) => void,
@@ -38,17 +49,27 @@ export class Swipe {
     this.x = this.lastX = x
     this.y = this.lastY = y
     this.t = t
+    this.sunk = false
   }
-  /** The tracked finger moved: decide once it crossed the swipe threshold. */
-  move(id: number, x: number, y: number) {
+  /** The tracked finger moved: decide once it crossed the swipe threshold, or sooner on a quick, level stroke (`t` given). */
+  move(id: number, x: number, y: number, t = Infinity) {
     if (id !== this.id) return
     this.lastX = x
     this.lastY = y
     const dx = x - this.x,
       dy = y - this.y
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < config.swipe) return
-    if (Math.abs(dx) > Math.abs(dy)) this.send(dx > 0 ? 'R' : 'L')
-    else if (this.dash && dy < 0) this.send('S')
+    const side = lane(dx, dy)
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < config.swipe) {
+      // Its release would count as a flick anyway: a finger that goes on is not made to wait for the rest of the way.
+      if (!side || this.sunk || Math.abs(dx) < flick.px || Math.abs(dx) < 2 * Math.abs(dy) || t - this.t > flick.ms) return
+    }
+    if (side) this.send(side)
+    else if (dy > 0) {
+      this.x = x
+      this.y = y
+      this.sunk = true
+      return
+    } else if (this.dash) this.send('S')
     this.id = -1
   }
   /** Release or cancel of the tracked finger: a quick flick, or a swipe the moves did not decide. */
@@ -59,8 +80,9 @@ export class Swipe {
     const dx = (cancelled ? this.lastX : x) - this.x,
       dy = (cancelled ? this.lastY : y) - this.y
     const far = Math.abs(dx) >= config.swipe
-    const quick = Math.abs(dx) >= flick.px && (cancelled || t - this.t <= flick.ms)
-    if (Math.abs(dx) > Math.abs(dy) && (far || quick)) this.send(dx > 0 ? 'R' : 'L')
+    const quick = !this.sunk && Math.abs(dx) >= flick.px && (cancelled || t - this.t <= flick.ms)
+    const side = lane(dx, dy)
+    if (side && (far || quick)) this.send(side)
   }
 }
 /** Buttons that lie where the thumb swipes: pause and sound. */
@@ -136,7 +158,7 @@ export function controls(canvas: HTMLCanvasElement, send: (action: Action) => vo
     } catch {}
   })
   pointer('pointermove', (e) => {
-    swipe.move(e.pointerId, e.clientX, e.clientY)
+    swipe.move(e.pointerId, e.clientX, e.clientY, e.timeStamp)
     buttons.move(e.clientX, e.clientY)
   })
   pointer('pointerup', (e) => {
