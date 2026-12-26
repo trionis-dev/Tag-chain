@@ -1,7 +1,7 @@
 // Result card: the picture is built from the run's numbers only. It has no player name, and it is shared
 // as a file or downloaded. Nothing here opens a network request.
-import { expect, it } from 'vitest'
-import { bestCombo, cardFile, cardFileName, cardPx, cardRows, offerCard, paintCard, snapshot, type CardFacts, type Pen } from '../src/card'
+import { afterEach, expect, it, vi } from 'vitest'
+import { bestCombo, cardFile, cardFileName, cardPx, cardRows, downloadCard, offerCard, paintCard, snapshot, type CardFacts, type Pen } from '../src/card'
 import { strings } from '../src/strings'
 
 const facts = (over: Partial<CardFacts> = {}): CardFacts => ({
@@ -243,4 +243,40 @@ it('has no picture without an image address', async () => {
   expect(await snapshot('')).toBeUndefined()
   // No image decoder here (as in a page that cannot read the picture): the card goes on without it.
   expect(await snapshot('data:image/webp;base64,AAAA')).toBeUndefined()
+})
+/** What downloadCard does to the page, in order; no file leaves the test. */
+const downloads = () => {
+  const log: string[] = []
+  const made: unknown[] = []
+  vi.stubGlobal('URL', {
+    createObjectURL: (blob: unknown) => {
+      log.push('make blob:' + made.push(blob))
+      return 'blob:' + made.length
+    },
+    revokeObjectURL: (url: string) => log.push('revoke ' + url),
+  })
+  vi.stubGlobal('document', {
+    createElement: (tag: string) => ({ tag, href: '', download: '', click() { log.push(`click ${this.tag} ${this.href} ${this.download}`) } }),
+  })
+  return { log, made }
+}
+afterEach(() => void vi.unstubAllGlobals())
+it('downloads the card through an object URL of that very file and lets the URL go after the click', () => {
+  const { log, made } = downloads()
+  const file = new File(['png'], cardFileName, { type: 'image/png' })
+  downloadCard(file, (a) => log.push(`given ${a.href} ${a.download}`))
+  expect(made).toEqual([file])
+  expect(made[0]).toBe(file)
+  expect(log).toEqual(['make blob:1', `given blob:1 ${cardFileName}`, 'revoke blob:1'])
+})
+it('clicks the link itself when nobody else does, with an address of its own each time', () => {
+  const { log } = downloads()
+  for (const name of ['one.png', 'two.png']) downloadCard(new File(['png'], name))
+  expect(log).toEqual(['make blob:1', 'click a blob:1 one.png', 'revoke blob:1', 'make blob:2', 'click a blob:2 two.png', 'revoke blob:2'])
+})
+it('is where a card ends up that the share sheet cannot take', async () => {
+  const { log } = downloads()
+  const file = new File(['png'], cardFileName, { type: 'image/png' })
+  expect(await offerCard(file, { canShare: () => false, share: async () => {} }, downloadCard, 'TAG CHAIN')).toBe('download')
+  expect(log).toEqual(['make blob:1', `click a blob:1 ${cardFileName}`, 'revoke blob:1'])
 })
