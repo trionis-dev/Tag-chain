@@ -1,5 +1,7 @@
 # Concept
 
+[English](concept.md) | [Українська](concept.uk.md)
+
 The rules of the current game. Exact values live in `game/src/config.ts` and in the route set `city-26` (`game/src/routes.ts`); the daily run uses the same data as `city-27`.
 
 ## Roles

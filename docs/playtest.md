@@ -1,5 +1,7 @@
 # Playtest guide
 
+[English](playtest.md) | [Українська](playtest.uk.md)
+
 How to try a build and report what you found.
 
 ## Where to play
