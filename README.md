@@ -2,8 +2,8 @@
 
 **English** | [Українська](README.uk.md)
 
-**A 3D chase game in the browser, on the streets of Kyiv and Lviv** (Ukrainian: «У квача»).
-Run away or chase, then send your run to a friend as a link: they race your **recording** on the same street.
+**A 3D chase game in the browser, set in Ukrainian locations** (Ukrainian: «У квача»).
+Run away or chase, then send your run to a friend as a link: they race your **recording** on the same course.
 
 [![CI](https://github.com/trionis-dev/Tag-chain/actions/workflows/ci.yml/badge.svg)](https://github.com/trionis-dev/Tag-chain/actions/workflows/ci.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
@@ -32,21 +32,18 @@ Captured from the game at phone size, Max quality.
 
 ## What's in the Game
 
-- **One changing run:** streets, crossings, courtyards, parks, underpasses and the metro, with an hour and weather that differ from run to run.
-- **Two cities:** Kyiv, and Lviv along real streets: Rynok Square, Doroshenka, Pekarska, Sykhiv and more. Kyiv has a cable-stayed bridge over the river, Lviv has narrow cobbled streets. Choose one at the top of the menu.
-- **Catch me:** a caught runner's link lets a friend chase that very run.
-- **Challenge a friend:** a finished run becomes a link with the same street, the same wallet and your recording beside them. *Challenge* in the menu picks a new street to run and share, or takes a friend's number or link.
-- **Sprint, lunge and pickups:** a ring fills as you run. Green, it gives the runner a sprint and the chaser a lunge. Shields, magnets and coffee lie on the road for the runner, whistles for the chaser.
-- **On the street:** yellow arrows lead into a trail of five small bundles on a clear lane. Road works close two lanes out of three, and kick scooters cross from kerb to kerb. In a park the alley can part in two: a faster way with more officers, or a longer one with cash.
-- **In the courtyards:** cash lies before and after some parked cars. The middle lane past them is safe, the money is at the side.
-- **A new street every run:** Retry goes on to another street; *Same street* repeats the last one.
-- **Daily run:** one street a day and $1,000 to start with, the same for everyone, with a streak. The rules are those of normal runs.
-- **The chain:** your finished runs are saved in your browser and come back once each as **opponents** when you play the other role. Otherwise scripted opponents play. There is no server yet, so other people's runs reach you only through challenge links.
-- **Pace:** the run quickens up to 1.3 times. A chaser who stays in the runner's lane is pulled along by the slipstream.
-- **Goals and clothes:** goals of one run and of many open hoodies, caps and uniforms in the wardrobe. They change looks only.
-- **Two looks:** Classic (the default) and Comic, switched in the menu.
-- **Three quality levels:** Lite, Medium and Max. New players start on Max, which steps down if frames drop; Auto picks one for your device.
-- **Ukrainian and English**, music and sound, a result card to share. It can be added to the home screen, and files already downloaded are kept for the next visit.
+The game is in active development: new locations, routes and gameplay features keep being added. The core of the game:
+
+- **Locations with their own character:** each location has its own setting and look, chosen in the menu.
+- **A changing course:** every run gets its own route, hour and weather.
+- **Async challenges:** a finished run becomes a link with the same course, the same wallet and your **recording** beside the friend who opens it. A caught runner's link lets a friend chase that very run.
+- **The chain:** your finished runs are saved in your browser and come back once each as **opponents** when you play the other role. Otherwise scripted opponents play.
+- **Daily run:** one course a day, the same for everyone, with a streak.
+- **Variety in a run:** sprints and lunges, pickups, obstacles and forks, with the pace rising as the run goes on.
+- **Goals and rewards:** goals open new looks in the wardrobe.
+- **Made for phones and computers:** several looks and quality levels, Ukrainian and English, music and sound, and a result card to share. It can be added to the home screen and keeps working offline.
+
+The rules are in [docs/concept.md](docs/concept.md), and what comes next is in the [roadmap](docs/roadmap.md) and [docs/next-tasks.md](docs/next-tasks.md).
 
 ## Quick Start
 
