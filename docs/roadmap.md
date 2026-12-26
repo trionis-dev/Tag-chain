@@ -13,10 +13,11 @@ Checks on real phones. Balance has been tuned with bots, and phone measurements 
 | Item | Where |
 |---|---|
 | 30-minute session: heat, throttling, quality drops | [phone measurements](visual/perf/README.md) |
-| Whether the choice at a fork is clear at first sight | [forks](fork/README.md) |
+| Whether new players choose a way at a fork on purpose, now that the sign, the boards and the lanes show it | [forks](fork/README.md) |
+| One-handed swipes, and swipes that start on the pause or the sound button | [pause](pause/README.md) |
+| Sound after a real call and after a locked screen | [sound](sound/README.md) |
 | Feel of the quicker clock, slipstream, sprint and lunge | [quicker chase](quicker-chase/README.md), [sprint](sprint/README.md) |
 | Whether the hints are enough for a first-time player | [first run](first-run/README.md) |
-| Full runtime budget on the current route sets | `game/tools/check-budget.mjs` |
 
 Reports from any phone help; see the [playtest guide](playtest.md).
 
@@ -44,6 +45,14 @@ Newest first. All of it is on the public site.
 
 | What | Where |
 |---|---|
+| Full runtime budget on set `city-26` in both cities: memory and scene within every limit | [runtime budget](visual/perf/budget.md) |
+| The panel in the corner when the phone is on its side | [first run](first-run/README.md) |
+| A fork that shows which lane leads where | [forks](fork/README.md) |
+| Sound that comes back after a call and stays off in a pause | [sound](sound/README.md) |
+| A language that is remembered | `game/src/lang.ts` |
+| Goals that add up over many runs | [goals](goals/README.md) |
+| A best of the day and the number of the try in the daily run | [best of the day](daily-best/README.md) |
+| Pausing, starting over and leaving a run | [pause](pause/README.md) |
 | Hits that match the picture: cars with their real size, a lane change that takes its time: sets `city-26` and `city-27` | [collisions](collisions/README.md) |
 | Coffee that fuels a sprint and a whistle that points the runner out: sets `city-24` and `city-25` | [coffee and whistle](coffee-whistle/README.md) |
 | Cash that flies to the wallet, a lit edge on a close call, a visible shield, pigeons and startled passers-by | [run feedback](run-feedback/README.md) |

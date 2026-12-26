@@ -9,4 +9,6 @@
 7. If the phone gets hot or the game stutters, say when (the panel counts minutes from opening the page).
 8. Note also: phone model, battery percent at start and end, and whether the charger was plugged in.
 
+Memory and scene limits in both cities, measured without a phone: [runtime budget](budget.md).
+
 What the panel says: frame times (p50 typical, p95 the slow 5 %, worst), the share of frames over 16.7 ms and 33.3 ms, the tier and where it came from, every automatic tier drop with its minute and reason, the per-minute line (rising numbers mean the phone is throttling), loading times and the overlay's own cost. Nothing is sent anywhere.
