@@ -25,6 +25,38 @@ describe('perf overlay statistics', () => {
     expect(ring.read(summary()).n).toBe(0)
   })
 
+  it('ring wraps past its size any number of times, and starts afresh after clear()', () => {
+    const ring = new Ring(3)
+    const kept = () => [...ring.values].sort((a, b) => a - b)
+    for (let ms = 1; ms <= 3; ms++) ring.push(ms)
+    expect([ring.count, ring.head]).toEqual([3, 0])
+    for (let ms = 4; ms <= 11; ms++) ring.push(ms)
+    expect([ring.count, ring.head]).toEqual([3, 2])
+    expect(kept()).toEqual([9, 10, 11])
+    expect(ring.read(summary())).toMatchObject({ n: 3, p50: 10, p95: 11, worst: 11 })
+    // Reading sorts a copy: the next frame still replaces the oldest one.
+    ring.push(12)
+    expect(kept()).toEqual([10, 11, 12])
+    ring.clear()
+    expect([ring.count, ring.head]).toEqual([0, 0])
+    // Old frames still lie in the buffer and must not come back with the first new one.
+    ring.push(5)
+    expect(ring.read(summary())).toMatchObject({ n: 1, p50: 5, p95: 5, worst: 5, over: 0, over2: 0 })
+    expect(benchStats(ring)).toEqual({ frames: 1, avgMs: 5, p1LowMs: 5, minMs: 5, maxMs: 5 })
+  })
+
+  it('an empty ring reads as zeros, also over an old summary and after clear()', () => {
+    const zero = summary()
+    const ring = new Ring(4)
+    expect(ring.read({ n: 9, p50: 9, p95: 9, worst: 9, over: 9, over2: 9 })).toEqual(zero)
+    for (const ms of [50, 60, 70, 80, 90]) ring.push(ms)
+    ring.clear()
+    expect(ring.read(summary())).toEqual(zero)
+    for (const p of [0, 0.5, 0.95, 1]) expect(nearestRank(ring.values, ring.count, p)).toBe(0)
+    expect(nearestRank([], 0, 0.5)).toBe(0)
+    expect(benchStats(ring)).toEqual({ frames: 0, avgMs: 0, p1LowMs: 0, minMs: 0, maxMs: 0 })
+  })
+
   it('histogram percentiles are within one bin of the exact value and keep the exact worst past the range', () => {
     const h = new Histograms(2)
     const values: number[] = []
