@@ -19,6 +19,15 @@ Checked on 360×740, 320×568 and 740×360 (touch), Ukrainian and English, by sc
 
 ![Result on its side: before, after](result-landscape.webp)
 
+## One tip after a short run
+
+A runner caught within a minute used to see how far away the dawn is. Now that place says the one thing that would have helped,
+the plainest first: steer at all, change lanes sooner after two knocks or more, pick up cash, sprint. A run that did all of it, or lasted
+longer, shows the way to the dawn as before. Duels and the chaser have no tip. The rule and its words are in `game/src/tip.ts`.
+
+![Three short runs and their tips](tip.webp)
+
+To check with new players: whether the tip names what they felt went wrong. The order is a guess.
 ## A run on a phone's side
 
 The panel stood in the middle and the notices over the player's head: on 740×360 they hid the road ahead and the runner. On a

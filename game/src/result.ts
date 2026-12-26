@@ -14,7 +14,8 @@ import { verdict, type Goal } from './challenge'
 import type { CardFacts } from './card'
 import { run } from './hud'
 import { send } from './send-link'
-import { button, language } from './ui'
+import { shortRun, tip, tipText } from './tip'
+import { button, language, touch } from './ui'
 import './way.css'
 const main = document.querySelector('main')!
 /** End screen after saving. `still` is the last frame of the run (image URL), shown behind the result. */
@@ -99,7 +100,11 @@ export function result(
   }
   // How far into the night a caught runner got, with the steps that open clothes. A duel has a target of its own.
   const end30 = c.maxMinutes * 60 * c.hz
-  const way = role === 'runner' && !free && !duel
+  // After a short run the night is far off: what would have helped says more.
+  const advice = role === 'runner' && !free && !duel && ticks < shortRun * c.hz ? tip(run) : undefined
+  const way = advice
+    ? `<p class="tip">${tipText(lang, advice, run.hits, touch())}</p>`
+    : role === 'runner' && !free && !duel
     ? `<div class="way"><span>${w.left.replace('{m}', clock(end30 - ticks, c.hz))}</span><div style="--at:${((100 * ticks) / end30).toFixed(1)}%">${steps.map((n) => `<i${ticks >= n * 60 * c.hz ? ' class="on"' : ''} style="left:${(100 * n) / c.maxMinutes}%"></i>`).join('')}</div></div>`
     : ''
   // A counter that stayed at zero says nothing: left out.
