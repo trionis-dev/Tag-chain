@@ -1,8 +1,10 @@
 # Next tasks
 
+[English](next-tasks.md) | [Українська](next-tasks.uk.md)
+
 One task is one branch from the current `main` and one pull request; take any free task.
 
-Every branch: `npm run verify` in `game/` is green before pushing; the critical path (HTML + JS + CSS, gzip) stays at or under 240 KB (231.7 KB on `main` now); released route sets, saved recordings and challenge links keep working; `prefers-reduced-motion` is respected; UK and EN strings stay in tables; notes and real captures of visual changes go in `docs/<step>/`.
+Every branch: `npm run verify` in `game/` is green before pushing; the critical path (HTML + JS + CSS, gzip) stays at or under 240 KB; released route sets, saved recordings and challenge links keep working; `prefers-reduced-motion` is respected; UK and EN strings stay in tables; notes and real captures of visual changes go in `docs/<step>/`.
 
 Tasks 1 to 7 and 10 change only the view or the sound: the simulation, the route sets and the recordings stay as they are. Tasks 8 and 9 change the course, so they go into a new route set only.
 

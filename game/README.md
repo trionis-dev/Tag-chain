@@ -1,5 +1,7 @@
 # Tag Chain: game code
 
+[English](README.md) | [Українська](README.uk.md)
+
 The browser game, written in TypeScript with three.js and built with Vite. For what the game is, see the [project README](../README.md); for the rules, see the [concept](../docs/concept.md).
 
 ## Run and build

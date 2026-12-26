@@ -1,5 +1,7 @@
 # Tools
 
+[English](README.md) | [Українська](README.uk.md)
+
 Every script in this folder: what it is for, how to run it and what it leaves behind. Run them from `game/` after `npm ci`. The top
 of each script describes its options in full.
 
