@@ -1,6 +1,6 @@
 # Documentation
 
-Start with the [game rules](concept.md) and the [roadmap](roadmap.md). To build or extend the game, see [`game/README.md`](../game/README.md).
+Start with the [game rules](concept.md) and the [roadmap](roadmap.md) ([українською](roadmap.uk.md)). To build or extend the game, see [`game/README.md`](../game/README.md).
 
 The notes below record why something was built and what was measured at the time. Numbers belong to the route set and build they name. The current behaviour is described in the game rules and in the code.
 
