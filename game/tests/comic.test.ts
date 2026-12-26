@@ -86,39 +86,55 @@ describe('comic view', () => {
     expect(a.comicMood.value).toBe(b.comicMood.value)
     undo()
   })
-  it('outlines actors once, leaves shadows alone, and the world only on max', () => {
-    for (const tier of ['medium', 'max'] as const) {
+  it('outlines actors and the world once on max, and leaves shadows alone', () => {
+    const { renderer, compiled, drawn } = fake(), { scene, camera, lamp, officer, shadow } = set()
+    const view = comic(renderer, scene, 'max')
+    view.world(scene, camera)
+    scene.add(officer, shadow)
+    view.actors(scene, camera)
+    view.actors(scene, camera)
+    expect(compiled.length).toBe(2)
+    expect(compiled.every((m) => m.name === 'ink' && m.side === T.BackSide)).toBe(true)
+    // The meshes keep their own materials after the hulls are compiled.
+    expect((officer.material as T.Material).name).toBe('')
+    for (const mesh of [officer, shadow, lamp]) paint(mesh, renderer, scene, camera)
+    expect(drawn.length).toBe(2)
+    // An override pass (the shade bake) draws no line.
+    paint(officer, renderer, scene, camera, new T.MeshBasicMaterial())
+    expect(drawn.length).toBe(2)
+    view.dispose()
+  })
+  it('lite and medium draw the line of figures and boxes in the shader, and only vehicles twice', () => {
+    vi.stubGlobal('document', { body: { style: { setProperty() {} } } })
+    for (const tier of ['lite', 'medium'] as const) {
       const { renderer, compiled, drawn } = fake(), { scene, camera, lamp, officer, shadow } = set()
       const view = comic(renderer, scene, tier)
       view.world(scene, camera)
-      scene.add(officer, shadow)
+      const lambert = () => new T.MeshLambertMaterial()
+      const plain = new T.BufferGeometry().copy(new T.ConeGeometry() as T.BufferGeometry)
+      const walkers = plain.clone().setAttribute('skinIndex', new T.BufferAttribute(new Uint16Array(4), 4))
+      const batched = new T.BatchedMesh(1, 24, 0, lambert())
+      const head = new T.InstancedMesh(new T.SphereGeometry(), lambert(), 2)
+      const walker = new T.InstancedMesh(walkers, lambert(), 2)
+      const hero = new T.SkinnedMesh(plain.clone(), [lambert(), lambert()])
+      const car = new T.InstancedMesh(plain, lambert(), 2)
+      ;(head.material as { defines?: object }).defines = { KEPT: '' }
+      const all = [batched, head, walker, hero, car, officer, shadow]
+      scene.add(...all)
       view.actors(scene, camera)
       view.actors(scene, camera)
-      expect(compiled.length).toBe(tier === 'max' ? 2 : 1)
-      expect(compiled.every((m) => m.name === 'ink' && m.side === T.BackSide)).toBe(true)
-      // The meshes keep their own materials after the hulls are compiled.
-      expect((officer.material as T.Material).name).toBe('')
-      paint(officer, renderer, scene, camera)
-      paint(shadow, renderer, scene, camera)
-      paint(lamp, renderer, scene, camera)
-      expect(drawn.length).toBe(tier === 'max' ? 2 : 1)
-      // An override pass (the shade bake) draws no line.
-      paint(officer, renderer, scene, camera, new T.MeshBasicMaterial())
-      expect(drawn.length).toBe(tier === 'max' ? 2 : 1)
+      for (const mesh of [...all, lamp]) paint(mesh, renderer, scene, camera)
+      expect(compiled.length).toBe(1)
+      expect(drawn).toEqual(compiled)
+      const line = (m: T.Material) => Object.keys((m as { defines?: object }).defines ?? {})
+      expect(line(officer.material as T.Material)).toContain('COMIC_EDGE')
+      expect(line(head.material as T.Material)).toEqual(expect.arrayContaining(['KEPT', 'COMIC_RIM']))
+      for (const m of [batched.material, walker.material, (hero.material as T.Material[])[0]]) expect(line(m as T.Material)).toContain('COMIC_RIM')
+      // Cut-out hair, shadows, vehicles and the place have none of it.
+      for (const m of [(hero.material as T.Material[])[1], shadow.material, car.material, lamp.material])
+        expect(line(m as T.Material).filter((k) => k.startsWith('COMIC'))).toEqual([])
       view.dispose()
     }
-  })
-  it('lite draws the line of its runner and chaser in the shader, without a second draw', () => {
-    const { renderer, compiled } = fake(), { scene, camera } = set()
-    vi.stubGlobal('document', { body: { style: { setProperty() {} } } })
-    const view = comic(renderer, scene, 'lite')
-    view.world(scene, camera)
-    const figure = new T.BatchedMesh(1, 24, 0, new T.MeshLambertMaterial())
-    scene.add(figure)
-    view.actors(scene, camera)
-    expect(compiled.length).toBe(0)
-    expect((figure.material as { defines?: object }).defines).toHaveProperty('COMIC_RIM')
-    view.dispose()
     vi.unstubAllGlobals()
   })
   it('disposal frees every material and geometry it made, on a style switch and on each restart', () => {

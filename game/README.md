@@ -22,7 +22,7 @@ Tools marked * need Playwright with Chromium, which is not a project dependency:
 
 | Command | Purpose |
 |---|---|
-| `npm run check:budget` * | Size, texture and scene budgets on `dist/`, then 50 completed runs per tier. `-- --static-only` skips the browser part. Frame times are informational |
+| `npm run check:budget` * | Size, texture and scene budgets on `dist/`, then 50 completed runs per tier. `-- --static-only` skips the browser part, `--style comic` and `--dawn` measure the Comic look and the end of a 30-minute run. Frame times are informational |
 | `npm run budget` * | The same checks with frame-time limits enforced |
 | `npm run check:webgl` * | WebGL errors and live GPU memory of a run on every tier and look |
 | `npm run check:invariants` | Terminology and a deterministic simulation |

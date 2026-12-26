@@ -171,6 +171,8 @@ export function inkLines(renderer: T.WebGLRenderer, colour: T.Color) {
   return {
     /** Live hull materials (tests). */
     made,
+    /** True once a mesh has its line or was left without one. */
+    has: (n: T.Object3D) => seen.has(n),
     /** Leave what is under `root` now without lines. */
     skip(root: T.Object3D) {
       root.traverse((n) => void seen.add(n))
