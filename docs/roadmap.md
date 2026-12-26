@@ -1,8 +1,10 @@
 # Roadmap
 
+[English](roadmap.md) | [Українська](roadmap.uk.md)
+
 What is being worked on, what may follow, and what has shipped. Items are not promises, and there are no dates.
 
-**Current state.** Normal runs use the route set `city-26`, and the daily run uses the same rules as `city-27`. The game has locations chosen in the menu, challenge links, Classic and Comic looks and quality levels. Recordings live in the player's browser; there is no server.
+**Current state.** Normal runs use the route set `city-26`, and the daily run uses the same rules as `city-27`. The menu offers the locations Unbreakable Kyiv and Fortress Lviv, and more locations are on the way. The game has challenge links, Classic and Comic looks and several quality levels. Recordings live in the player's browser; there is no server.
 
 **Performance targets.** Max aims for 60 fps on a Pixel 6 Pro class phone. A Redmi 7 class phone stays supported on Lite and Medium. New visual work is built for Max and reaches Lite only when it costs nothing there.
 
@@ -17,7 +19,8 @@ Checks on real phones. Balance has been tuned with bots, and phone measurements 
 | One-handed swipes, and swipes that start on the pause or the sound button | [pause](pause/README.md) |
 | Sound after a real call and after a locked screen | [sound](sound/README.md) |
 | Feel of the quicker clock, slipstream, sprint and lunge | [quicker chase](quicker-chase/README.md), [sprint](sprint/README.md) |
-| Whether the hints are enough for a first-time player | [first run](first-run/README.md) |
+| Whether the hints and the tip after a short run are enough for a first-time player | [first run](first-run/README.md) |
+| A river location, the Tisza, in review before it reaches the public site | this page |
 
 Reports from any phone help; see the [playtest guide](playtest.md).
 
@@ -25,10 +28,12 @@ Reports from any phone help; see the [playtest guide](playtest.md).
 
 | Item | Where |
 |---|---|
-| Starter tasks: string parity test, more edge-case tests, a new cap, a guide to the tools | [good first issues](https://github.com/trionis-dev/Tag-chain/labels/good%20first%20issue) |
+| Locations beyond city streets, starting with the Tisza river | this page |
+| The feel and the variety of a run: the body in a sprint, a camera that looks ahead, a short hold of the picture on a hit or a catch, hazards heard from the side they come from, close calls in a row, speed felt at the edges, stretches of tension and short breathers, mirrored sections, climbs and descents, and a gently curved horizon as an experiment | [next tasks](next-tasks.md) |
+| Tests for the reduced-motion preference and for a page without storage | [next tasks](next-tasks.md) |
 | Decide whether Medium stays a separate level, after the 30-minute session | this page |
 
-The start-up bundle limit is 240 KB, so anything new in it still means watching what loads with the first frame.
+The critical path (HTML, JS and CSS, gzip) is limited to 240 KB, so anything new in it still means watching what loads with the first frame. New locations keep their code and pictures outside it.
 
 ## Later
 
@@ -37,7 +42,7 @@ The start-up bundle limit is 240 KB, so anything new in it still means watching 
 | Denser crowd and more light effects on Max, if the measurements leave room | [rendering decision](visual/decision.md) |
 | A bent transfer tunnel in the metro | [metro](metro/decision.md) |
 | A server for recordings, so that other people's runs arrive without a link | [remote store](../game/README.md#swap-in-a-remote-store) |
-| More cities and cosmetics | [extension guides](../game/README.md#add-a-cosmetic) |
+| More locations and cosmetics | [extension guides](../game/README.md#add-a-cosmetic) |
 
 ## Shipped
 
@@ -45,6 +50,14 @@ Newest first. All of it is on the public site.
 
 | What | Where |
 |---|---|
+| Descriptions of the game in general terms, so that new locations and features do not date them | [README](../README.md), [README українською](../README.uk.md) |
+| The locations named Unbreakable Kyiv and Fortress Lviv | `game/src/content.ts` |
+| Officers and soldiers that look the same from afar as close by | [officers at a distance](far-people/README.md) |
+| A blue cap for close calls in a row in one run | [goals](goals/README.md) |
+| Starter tasks: a guide to every script in `game/tools`, tests of the registry and the frame-time ring, a comparison of the goal and duel words in both languages, and more tests of links, the share card and vibration | [tools](../game/tools/README.md) |
+| The Comic look and the dawn measured, and the Comic look fitted into its limits | [Comic look](visual/comic/README.md), [runtime budget](visual/perf/budget.md) |
+| Swipes that got lost or came late now steer | [swipes](swipes/README.md) |
+| One tip after a short run | [first run](first-run/README.md) |
 | Full runtime budget on set `city-26` in both cities: memory and scene within every limit | [runtime budget](visual/perf/budget.md) |
 | The panel in the corner when the phone is on its side | [first run](first-run/README.md) |
 | A fork that shows which lane leads where | [forks](fork/README.md) |
@@ -86,6 +99,8 @@ Newest first. All of it is on the public site.
 |---|---|---|
 | Released route sets | Frozen. New content comes in new sets | Older recordings and challenge links replay as they were played |
 | Rules of the daily run | The same data as normal runs, under a set name of its own | One set of rules to learn, and daily recordings are not matched as opponents of normal runs |
+| Locations | A location changes the look, not the course or the rules | Every saved recording and challenge link works in every location |
+| Critical path | HTML, JS and CSS that load with the first frame stay at or under 240 KB gzip; new locations load on demand | The game starts quickly on a phone |
 | Camera | Follows from behind for the whole run | The cost of an orbit goes to the look of the run itself |
 | Bribe price | Doubles after every payment, for the whole run | The player has already learnt the rule, and it lets every run end |
 | An error-free runner | The chaser's edge grows slowly until the runner's next hit or bribe | Skilled runs stay under pressure |
