@@ -4,18 +4,22 @@ One task is one branch from the current `main` and one pull request; take any fr
 
 Every branch: `npm run verify` in `game/` is green before pushing; the critical path (HTML + JS + CSS, gzip) stays at or under 240 KB (231.5 KB on `main` now); released route sets, saved recordings and challenge links keep working; UK and EN strings stay in tables; notes and real captures of visual changes go in `docs/<step>/`.
 
-## 1. The scripts in `game/tools/` are written down in one place
+## 1. A new cap follows the registry extension guide
 
-`game/README.md` names some of the commands, and the rest of `game/tools/` is described only at the top of each script. There is no `game/tools/README.md`.
+`game/README.md` ("Add a cosmetic") shows a cap named `berry` in `game/src/berry.ts`, registered once in `game/src/content.ts`. That file is an example: `berry` is not registered. The caps already in the game are the default `standard` and the goal prizes `sun`, `dark`, `orange`, `snow` and `mint`.
 
-- Done when: `game/tools/README.md` lists each script with a one-line purpose, the command that runs it, whether it needs Playwright with Chromium, and where it writes its output.
-- `game/README.md` links to that page.
-- The page has no personal details. `npm run check:privacy` and `npm run check:images` pass in `game/`.
+- Done when: one new cap is exported as a typed `Cosmetic` with a one-line JSDoc comment, from its own definition file, and registered once in `game/src/content.ts`.
+- Existing cosmetic ids stay registered, and the default loadout stays `standard`. Saved recordings and challenge links keep the clothes they name.
+- The cap has no real-world brand, logo or emblem.
+- A test checks that the new id is registered and can be looked up. If the cap is visible on the default preview, a capture from `shots.mjs` goes with the change.
+- `npm run verify` in `game/` stays green, and the critical path stays at or under 240 KB.
 
-## 2. Registry and the frame-time ring have edge-case tests
+## 2. The goal and duel word tables keep the same keys in Ukrainian and English
 
-`Registry` in `game/src/registry.ts` throws on a duplicate id and on an unknown id, and returns definitions in insertion order. `Ring` in `game/src/perf-stats.ts` keeps the last frames and feeds the percentiles. The current tests cover the ring keeping the last frames, and do not pin the duplicate-id throw, the unknown-id throw, insertion order, wrap-around past capacity together with `clear()`, or an empty ring.
+`game/tests/ux.test.ts` checks that `strings.uk` and `strings.en` have the same keys, no empty lines, and the same `{n}` placeholders. The wardrobe and goal lines live in `game/src/goal-strings.ts`, and the challenge, daily and share lines live in `game/src/duel-strings.ts`. The tip lines of the duel table are already compared in `game/tests/tip.test.ts`; the rest of those two tables is not compared as a whole.
 
-- Done when: tests cover a duplicate id, an unknown id, and insertion order of `all()`; and cover the ring wrapping past its capacity, `clear()`, and `nearestRank` on an empty ring.
+- Done when: a test walks `goalStrings.uk` and `goalStrings.en`, and the Ukrainian and English duel word tables, and fails if a key is missing on one side, a line is empty, or a placeholder such as `{n}` or `{m}` is on one side only.
+- The test does not rewrite player-facing copy unless a mismatch is actually found. If one is found, the fix keeps the canonical terms and the Ukrainian title "У квача".
+- Put the check in the tests that already cover goals and duels, or in a new test file. Leave `game/tests/ux.test.ts` as it is.
 - The tests are deterministic and need no timers or DOM.
 - `npm run verify` in `game/` stays green, and the critical path stays at or under 240 KB.
